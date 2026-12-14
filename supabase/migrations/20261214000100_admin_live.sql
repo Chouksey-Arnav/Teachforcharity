@@ -1,5 +1,10 @@
 -- ===========================================================================
--- Admin console: live updates, and the program's admin account
+-- Admin console: simple sign-in, live updates, and the program's admin account
+--
+-- 0. Admin powers follow the admin role alone. Two-factor sign-in is no
+--    longer required (the program owner chose a simpler email, then password
+--    sign-in). The console's sign-in proves the admin email's inbox with a
+--    one-time code before any password can be set for it.
 --
 -- 1. A private Realtime channel, "admin:live". Whenever a statement changes
 --    one of the program's tables, the database broadcasts one tiny message
@@ -8,13 +13,21 @@
 --    can leak through it. The console hears the ping and re-reads its pages
 --    as the signed-in admin, so row-level security still decides what shows.
 --
---    Only a fully signed-in admin (role admin plus a two-factor check in the
---    last 12 hours, private.is_admin()) may join the channel. Nobody may send
+--    Only a signed-in admin (private.is_admin()) may join the channel. Nobody may send
 --    on it from the browser: there is no insert policy for this topic.
 --
 -- 2. smartcrickai@gmail.com becomes an admin, if that account already exists
---    and its email is confirmed. Admin powers still need two-factor sign-in.
+--    and its email is confirmed.
 -- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0. Admin = role admin (service role keeps full access)
+-- ---------------------------------------------------------------------------
+create or replace function private.is_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select auth.jwt() ->> 'role'), '') = 'service_role'
+      or exists (select 1 from public.profiles where id = (select auth.uid()) and role = 'admin')
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 1. The broadcast
@@ -99,3 +112,32 @@ begin
       jsonb_build_object('from', v_old, 'to', 'admin', 'by', 'migration 20261214000100'));
   end if;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Helpers for the console's email-then-password sign-in
+-- ---------------------------------------------------------------------------
+-- The service key has no direct access to profiles (20261014000200), so the
+-- sign-in reads and sets the admin role through these. Only the service role
+-- (the website's server) can call them.
+create or replace function public.admin_signin_role(p_email text)
+returns text language sql stable security definer set search_path = '' as $$
+  select role::text from public.profiles where email = lower(btrim(p_email)) limit 1
+$$;
+
+create or replace function public.admin_signin_promote(p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_old public.user_role;
+begin
+  if coalesce((select auth.jwt() ->> 'role'), '') <> 'service_role' then
+    raise exception 'Not allowed.' using hint = 'FORBIDDEN';
+  end if;
+  select role into v_old from public.profiles where id = p_user;
+  if not found then raise exception 'User not found.' using hint = 'NOT_FOUND'; end if;
+  if v_old = 'admin' then return; end if;
+  update public.profiles set role = 'admin', partner_id = null where id = p_user;
+  perform private.audit('user.role', 'profile', p_user::text,
+    jsonb_build_object('from', v_old, 'to', 'admin', 'by', 'admin email sign-in'));
+end $$;
+
+revoke execute on function public.admin_signin_role(text), public.admin_signin_promote(uuid) from public, anon, authenticated;
+grant execute on function public.admin_signin_role(text), public.admin_signin_promote(uuid) to service_role;

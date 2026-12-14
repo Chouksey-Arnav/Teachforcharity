@@ -32,7 +32,7 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Admin pages: sign in on the admin page, remembering where they were headed
-  // (e.g. a safety-alert email link). The page itself checks the admin role and two-factor.
+  // (e.g. a safety-alert email link). The page itself checks the admin role.
   if (!signedIn && (path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login") {
     const to = request.nextUrl.clone();
     to.pathname = "/admin/login";

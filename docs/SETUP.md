@@ -71,7 +71,6 @@ the server log says exactly which variable is missing.
 - **Turn off public sign-ups:** Authentication → Sign In / Providers → **Allow new users to sign up: OFF**. The site creates every account itself after the emailed code (with the service-role key, which isn't affected by this switch). Leaving it on lets anyone with the public key create accounts directly through the API, skipping the emailed code and the breached-password check. **Don't** turn off the **Email** provider itself (Authentication → Sign In / Providers → Email). That switch also disables password sign-in and would lock everyone out.
 - Authentication → Providers → Email: keep **Confirm email** ON. Minimum password length 8.
 - Turn on **leaked password protection** (Authentication → Attack Protection). The site already checks passwords against known breaches when they're set; this is a second check inside Supabase.
-- **Multi-factor:** Authentication → Multi-Factor → make sure **TOTP (authenticator app)** is enabled. Admins need it (§4).
 
 ---
 
@@ -85,23 +84,17 @@ the server log says exactly which variable is missing.
 
 ## 4. The admin console (`/admin`)
 
-Admins are normal accounts with role `admin`, and every admin uses two-factor sign-in with an authenticator app (Google Authenticator, 1Password, Authy…). There's no shared password.
+Admins are normal accounts with role `admin`. They sign in with their email, then their password. Two-factor sign-in is not required.
 
-1. **Make the first admin.** Sign up on the site like anyone else, then in the Supabase **SQL Editor** run:
-   ```sql
-   update public.profiles set role = 'admin' where email = 'you@example.org';
-   ```
-2. Go to `https://YOUR-URL/admin/login`, sign in with that account's password, and scan the QR code with your authenticator app. From then on, admin sign-in asks for the 6-digit code. Admin powers last 12 hours after a code, then it asks again.
-3. **Admin → Settings & health**: add at least one **alert email**. Safety reports and serious safety-scan flags are emailed there. Until one is set, nobody is notified.
-4. More admins: they sign up, then an existing admin enters their email and picks **Admin** under **Admin → Settings → Partner reviewers** (the same form sets any role). Each sets up their own authenticator on first admin sign-in.
+1. **The program's admin (`smartcrickai@gmail.com`).** Go to `https://YOUR-URL/admin/login` and enter that email. The first time, the site emails a 6-digit code to it; enter the code with the password you want, and you're in. That creates the account if it doesn't exist and makes it an admin. Next time, the site asks only for the password. **Forgot it?** On the password step, choose "Email me a code to set a new one". To use a different admin email, set `ADMIN_EMAIL` in Vercel (comma-separated for more than one) and redeploy.
+2. **Alert emails.** **Admin → Settings & health**: add at least one **alert email**. Safety reports and serious safety-scan flags are emailed there. Until one is set, nobody is notified.
+3. **More admins:** they sign up, then an existing admin enters their email and picks **Admin** under **Admin → Settings → Partner reviewers** (the same form sets any role). They sign in at `/admin/login` with their email and password.
 
-**Lost authenticator.** Another admin opens **Admin → Settings → Admins** and clicks **Reset two-factor** next to them, and the person sets up a new one at their next sign-in. If you're the only admin, remove the factor in Supabase (Authentication → Users → the user → **Multi-factor** → delete), then sign in at `/admin/login` to set up a new one.
+**Getting to the sign-in page.** The site has no visible admin link. On a computer with a mouse, right-click any empty background on any page and it opens `/admin/login` (hold Shift for the browser's normal menu). Right-clicking text, links, buttons, pictures or form fields works as usual, and phones are unaffected. You can also type `/admin/login` directly. This is only a shortcut: the page still needs the admin email and its password.
 
-**Getting to the sign-in page.** The site has no visible admin link. On a computer with a mouse, right-click any empty background on any page and it opens `/admin/login` (hold Shift for the browser's normal menu). Right-clicking text, links, buttons, pictures or form fields works as usual, and phones are unaffected. You can also type `/admin/login` directly. This is only a shortcut: the page still needs an admin account's password and a two-factor code.
+**The migration.** `20261214000100_admin_live.sql` makes `smartcrickai@gmail.com` an admin right away if that account already exists with a confirmed email. Either way, step 1 works.
 
-**The program's admin account.** Migration `20261214000100_admin_live.sql` makes `smartcrickai@gmail.com` an admin if that account already exists with a confirmed email. If it doesn't exist yet when you apply the migration, sign up with that email first, then run the update in step 1 with that address.
-
-**Live updates.** The console updates the moment the database changes. The database sends a tiny ping (just the table name) on a private Realtime channel, `admin:live`, that only a two-factor admin session can join, and the open page re-reads its data. If the connection drops, the status in the top right says so and the page re-reads every 30 seconds until it's back. Nothing to configure; it uses the project's built-in Realtime.
+**Live updates.** The console updates the moment the database changes. The database sends a tiny ping (just the table name) on a private Realtime channel, `admin:live`, that only a signed-in admin can join, and the open page re-reads its data. If the connection drops, the status in the top right says so and the page re-reads every 30 seconds until it's back. Nothing to configure; it uses the project's built-in Realtime.
 
 Partner reviewers (who verify volunteer hours) are regular accounts. Ask them to sign up, then enter their email under **Admin → Settings → Partner reviewers**. Reviewers don't need two-factor. They can only see and verify hours.
 
@@ -147,7 +140,7 @@ To rotate the secret, update `tfac_cron_secret` the same way, set the same value
 
 - Run `supabase/tests/e2e_program_test.sql` in the SQL Editor. Expected output: `ERROR: ALL TESTS PASSED (rolled back): ...` (it deliberately errors to roll back all test data).
 - Sign up a test tutor and family with real inboxes you control, and walk one lesson through request → accept → log → confirm → verify.
-- Run `supabase/tests/v2_program_test.sql` and `supabase/tests/v3_program_test.sql` the same way (v3: two-factor admins, parent-first sign-up, the student's note and invitation page, email-verified consent, tutor parent approval, Meet gating, weekly lessons, email confirmations, waitlist, hour verification links, push).
+- Run `supabase/tests/v2_program_test.sql` and `supabase/tests/v3_program_test.sql` the same way (v3: admin role, parent-first sign-up, the student's note and invitation page, email-verified consent, tutor parent approval, Meet gating, weekly lessons, email confirmations, waitlist, hour verification links, push).
 - On the sign-up page choose **student** with a parent email you control: the student can't make an account, and the parent gets an invitation. Open the invitation page from that email, sign up as the parent, add the student and sign consent: tutor matches and lesson requests unlock straight away.
 - Sign up a test tutor with a parent email you control and approve from the emailed parent link, then approve the tutor in **Admin → People**.
 - **Admin → Emails** should show everything as `sent`. **Admin → Settings & health** should be all green.

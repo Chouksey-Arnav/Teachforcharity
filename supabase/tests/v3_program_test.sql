@@ -83,27 +83,17 @@ begin
   update public.profiles set role = 'admin' where id = adm;
   update public.profiles set role = 'reviewer', partner_id = (select id from public.partners where is_current) where id = rev;
 
-  -- ===== 1. Admin powers need a fresh two-factor session =====
+  -- ===== 1. Admin powers follow the admin role (two-factor optional since 20261214000100) =====
   perform private.enqueue_email('someone@example.test', 'Someone', 'new_message', '{}'::jsonb, null);
   perform pg_temp.act_as(adm, 'aal1');
-  if private.is_admin() then raise exception 'FAIL admin without two-factor counted as admin'; end if;
-  if private.is_reviewer() then raise exception 'FAIL admin without two-factor counted as reviewer'; end if;
-  if pg_temp.hint_of('select public.admin_people()') <> 'FORBIDDEN' then raise exception 'FAIL password-only admin read people'; end if;
-  if exists (select 1 from public.email_outbox) then raise exception 'FAIL password-only admin read the email outbox'; end if;
-  if exists (select 1 from public.profiles where id = fam) then raise exception 'FAIL password-only admin read another profile'; end if;
-
-  perform pg_temp.act_as(adm, 'aal2', null);
-  if private.is_admin() then raise exception 'FAIL aal2 without a TOTP entry counted as admin'; end if;
-
-  perform pg_temp.act_as(adm, 'aal2', 13 * 3600);
-  if private.is_admin() then raise exception 'FAIL stale (13h) two-factor counted as admin'; end if;
+  if not private.is_admin() then raise exception 'FAIL password-signed-in admin refused'; end if;
+  if not private.is_reviewer() then raise exception 'FAIL admin not a reviewer'; end if;
+  if (select count(*) from public.admin_people(null, null, 50, 0)) < 3 then raise exception 'FAIL admin cannot list people'; end if;
+  if not exists (select 1 from public.profiles where id = fam) then raise exception 'FAIL admin cannot read profiles'; end if;
+  if not exists (select 1 from public.email_outbox) then raise exception 'FAIL admin cannot read the email outbox'; end if;
 
   perform pg_temp.act_as(adm, 'aal2', 60);
-  if not private.is_admin() then raise exception 'FAIL fresh two-factor admin refused'; end if;
-  if not private.is_reviewer() then raise exception 'FAIL two-factor admin not a reviewer'; end if;
-  if (select count(*) from public.admin_people(null, null, 50, 0)) < 3 then raise exception 'FAIL two-factor admin cannot list people'; end if;
-  if not exists (select 1 from public.profiles where id = fam) then raise exception 'FAIL two-factor admin cannot read profiles'; end if;
-  if not exists (select 1 from public.email_outbox) then raise exception 'FAIL two-factor admin cannot read the email outbox'; end if;
+  if not private.is_admin() then raise exception 'FAIL two-factor admin refused'; end if;
   j := public.admin_health();
   j := public.admin_cron_http();
 
@@ -114,6 +104,10 @@ begin
 
   perform pg_temp.act_as(fam, 'aal2', 60);
   if private.is_admin() then raise exception 'FAIL non-admin with two-factor counted as admin'; end if;
+  perform pg_temp.act_as(fam, 'aal1');
+  if private.is_admin() then raise exception 'FAIL non-admin counted as admin'; end if;
+  if pg_temp.hint_of('select public.admin_people()') <> 'FORBIDDEN' then raise exception 'FAIL family read people'; end if;
+  if exists (select 1 from public.email_outbox) then raise exception 'FAIL family read the email outbox'; end if;
   if pg_temp.hint_of('select public.admin_person(''' || adm || ''')') <> 'FORBIDDEN' then raise exception 'FAIL family read admin_person'; end if;
 
   -- reviewers don't need two-factor to verify hours
@@ -125,7 +119,7 @@ begin
   if pg_temp.hint_of('select public.admin_health()') <> 'DENIED' then raise exception 'FAIL anon could call admin_health'; end if;
   execute 'reset role';
   if to_regclass('public.admin_login_attempts') is not null then raise exception 'FAIL shared-password rate limiter still exists'; end if;
-  log := log || 'admin two-factor ok; ';
+  log := log || 'admin role ok; ';
 
   -- ===== 2. New-device sign-in alerts =====
   perform pg_temp.act_as(fam);

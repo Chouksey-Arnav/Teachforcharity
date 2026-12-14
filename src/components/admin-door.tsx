@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
  * on the site and it opens /admin/login.
  *
  * This is only a door, not a lock. Anyone who lands on /admin/login still has
- * to sign in with an admin account's password and a two-factor code, and the
+ * to sign in with the admin email and its password, and the
  * database refuses admin data to every other session on its own.
  *
  * It stays out of the way of a normal right-click:

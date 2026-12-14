@@ -10,8 +10,8 @@ export function AdminPage({ title, description, actions, children }: { title: Re
     <div>
       <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="display text-[clamp(30px,3.4vw,42px)] text-ink">{title}</h1>
-          {description && <p className="mt-2 max-w-3xl text-[14.5px] leading-relaxed text-muted">{description}</p>}
+          <h1 className="display text-[clamp(26px,2.6vw,30px)] text-ink">{title}</h1>
+          {description && <p className="mt-1.5 max-w-3xl text-[14px] leading-relaxed text-muted">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -29,8 +29,8 @@ export function Stat({ label, value, hint, href, tone = "neutral" }: { label: st
         href && "hover:-translate-y-px hover:shadow-lift",
       )}
     >
-      <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">{label}</p>
-      <p className={cn("mt-2 font-serif text-[34px] font-[560] leading-none tracking-[-0.02em] tabular-nums", tone === "danger" ? "text-clay-800" : tone === "warn" ? "text-brass-800" : "text-ink")}>{value}</p>
+      <p className="text-[12.5px] font-medium text-muted">{label}</p>
+      <p className={cn("mt-2 text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums", tone === "danger" ? "text-clay-800" : tone === "warn" ? "text-brass-800" : "text-ink")}>{value}</p>
       {hint && <p className="mt-1.5 text-[12px] text-muted">{hint}</p>}
     </div>
   );

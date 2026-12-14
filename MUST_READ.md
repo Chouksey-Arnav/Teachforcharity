@@ -1,6 +1,11 @@
 # MUST READ — before any UI/UX change
 
-**Every screen in this app uses the HeyLemon (heylemon.ai) landing-page design system: its fonts, type scale, colors, shapes and animations.** That covers the public site, sign-in, onboarding, dashboards, admin, emails' call-to-action wording, and anything you add later. Don't introduce a second look. If a new screen needs something this system doesn't have, build it from these parts.
+**The app has two looks, and only two.**
+
+- **The public site, sign-in and onboarding** use the HeyLemon (heylemon.ai) landing-page design system: its fonts, type scale, colors, shapes and animations (sections 1 to 5 below).
+- **Everything after sign-in** (the dashboards for students, parents, tutors and reviewers, and the admin console) uses the quieter **app interior** (section 6), inspired by kolly.ai's app: white pages, a light grey sidebar, hairline cards, sans-serif headings and no glow. It is built from the same tokens and components, re-tuned inside `.app-shell`.
+
+Don't introduce a third look. If a new screen needs something neither has, build it from these parts.
 
 AI agents and contributors: this file is a rule, not a suggestion. If a change you're asked to make conflicts with it, say so before making it.
 
@@ -48,12 +53,28 @@ Every animation must respect `prefers-reduced-motion` (handled globally in `glob
 
 ## 5. Checklist for every UI pull request
 
-- [ ] Headlines use `display` (Source Serif 4), labels use `eyebrow` (Geist Mono), text is Inter.
+- [ ] Headlines use `display`, labels use `eyebrow`, text is Inter (public pages render these in Source Serif 4 and Geist Mono; signed-in pages render them per section 6).
 - [ ] Only theme tokens; no new hex colors, fonts or shadows.
 - [ ] Buttons are the shared pill `Button`; inputs are the shared `Field` components.
 - [ ] Entry animation is `animate-rise` or `animate-fade`, and reduced motion still works.
 - [ ] It looks right at 375px wide with no horizontal scroll, and in print where relevant.
 - [ ] Text contrast is AA or better (run `tests/e2e/a11y.mjs`).
+
+## 6. App interior (signed-in pages)
+
+The dashboard layout (`src/app/dashboard/layout.tsx`) and the admin console layout (`src/app/admin/(console)/layout.tsx`) wrap everything in `.app-shell` (`src/app/globals.css`, "App interior"). Inside it the same tokens mean different things, so pages need no changes of their own:
+
+| Token or class | Inside `.app-shell` |
+|---|---|
+| `bg-paper` / `bg-paper-2` | white page / light grey sidebar and wells |
+| `display`, `lm-h3`, `font-serif` | Inter, semibold, no italic accent. Page titles are `display text-[clamp(26px,2.6vw,30px)]` (use `PageHeader` / `AdminPage`) |
+| `eyebrow` and small `font-mono uppercase` labels | small sentence-case grey labels |
+| `shadow-card`, `rounded-2xl` | a hairline-weight shadow, 14px corners: cards read as bordered lists, not floating tiles |
+| `bg-glow` | a neutral grey chip, not lemon. Counts and badges are ink pills with white text |
+| `lm-wash`, `lm-frost` | no painted sky; frost becomes a plain white bordered card |
+| Sidebar rows | `app-nav-item` (8px corners, grey fill when active) and `app-nav-label` group labels |
+
+The wordmark stays serif (`.wordmark`). Buttons are still the shared ink pills. Don't hard-code colors to fight the scope; if something reads wrong inside it, fix the scope in `globals.css`.
 
 ## Reference
 

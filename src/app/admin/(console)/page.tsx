@@ -110,10 +110,10 @@ export default async function AdminOverview() {
       </Panel>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <Panel title="The database right now" action={<span className="font-mono text-[11px] uppercase tracking-[0.14em] text-faint">rows per table</span>}>
+        <Panel title="The database right now" action={<span className="text-[12px] text-faint">Rows per table</span>}>
           <TableTiles tiles={tiles} />
         </Panel>
-        <Panel title="Live changes" action={<span className="font-mono text-[11px] uppercase tracking-[0.14em] text-faint">since you opened this</span>} flush>
+        <Panel title="Live changes" action={<span className="text-[12px] text-faint">Since you opened this page</span>} flush>
           <LiveFeed />
         </Panel>
       </div>

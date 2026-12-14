@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
  * what's in it. On a ping this re-reads the current page as the signed-in
  * admin, so row-level security still decides what the console shows.
  *
- * Only a two-factor admin session can join the channel; the database checks
+ * Only an admin session can join the channel; the database checks
  * that when the browser joins. If the connection drops, the console falls back
  * to re-reading every 30 seconds until it's back.
  */
@@ -189,7 +189,7 @@ export function LiveFeed() {
           <span className="min-w-0 truncate">
             <span className="font-medium">{TABLE_LABEL[e.table] ?? e.table}</span> <span className="text-muted">{OP_LABEL[e.op] ?? e.op}</span>
           </span>
-          <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.14em] text-faint">{ago(now - e.at)}</span>
+          <span className="shrink-0 text-[12px] tabular-nums text-faint">{ago(now - e.at)}</span>
         </li>
       ))}
     </ul>
@@ -206,8 +206,8 @@ export function TableTiles({ tiles }: { tiles: { table: string; count: number | 
         const changed = lastByTable[t.table];
         const fresh = changed !== undefined && now - changed < 8000;
         const body = (
-          <div className={cn("h-full rounded-2xl border px-3.5 py-3 transition-colors duration-700", fresh ? "border-brass-300 bg-brass-50" : "border-ink/10 bg-paper")}>
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">{TABLE_LABEL[t.table] ?? t.table}</p>
+          <div className={cn("h-full rounded-2xl border px-3.5 py-3 transition-colors duration-700", fresh ? "border-ink/25 bg-paper-2" : "border-line bg-paper")}>
+            <p className="text-[12.5px] font-medium text-muted">{TABLE_LABEL[t.table] ?? t.table}</p>
             <p className="mt-1.5 font-serif text-[24px] font-[560] leading-none tabular-nums text-ink">{t.count === null ? "—" : t.count.toLocaleString()}</p>
             <p className="mt-1 text-[11.5px] text-muted">{changed !== undefined ? `changed ${ago(now - changed)}` : t.count === null ? "read through the console pages" : " "}</p>
           </div>

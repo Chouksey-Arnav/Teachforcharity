@@ -16,7 +16,7 @@ export function LogoMark({ className, inverted }: { className?: string; inverted
 
 export function Wordmark({ className, inverted }: { className?: string; inverted?: boolean }) {
   return (
-    <span className={cn("font-serif text-[21px] leading-none tracking-tight", inverted ? "text-paper" : "text-ink", className)}>
+    <span className={cn("wordmark font-serif text-[21px] leading-none tracking-tight", inverted ? "text-paper" : "text-ink", className)}>
       Teach <span className={cn("italic", inverted ? "text-brass-300" : "text-brass-700")}>for a</span> Cause
     </span>
   );

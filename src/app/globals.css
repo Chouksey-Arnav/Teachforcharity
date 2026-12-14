@@ -555,3 +555,108 @@
   }
   .lm-wave i { height: 9px; }
 }
+
+/* ===========================================================================
+   App interior: everything after sign-in (dashboards for students, parents,
+   tutors and reviewers, and the admin console). Quieter than the public site:
+   white pages, a light grey sidebar, hairline cards, sans-serif headings and
+   no glow. Applied by wrapping a layout in `.app-shell`; the public site,
+   sign-in and onboarding keep the landing look. See MUST_READ.md §6.
+   =========================================================================== */
+@layer components {
+  .app-shell {
+    --color-paper: #ffffff;
+    --color-paper-2: #f7f7f5;
+    --color-paper-3: #efefec;
+    --color-cream: #ffffff;
+    --color-card: #ffffff;
+    --color-ink: #1a1a19;
+    --color-ink-2: #31312f;
+    --color-muted: #5c5c58; /* 6.6:1 on white */
+    --color-faint: #6b6b66; /* 5.3:1 on white, 5.0:1 on paper-2 */
+    --color-line: #ebebe7;
+    --color-line-2: #dcdcd7;
+    --color-glow: #ecece8; /* neutral chip instead of lemon */
+    --font-serif: var(--font-sans);
+    --radius-2xl: 14px;
+    --radius-3xl: 18px;
+    --shadow-card: 0 1px 2px rgb(26 26 25 / 0.03);
+    --shadow-lift: 0 1px 2px rgb(26 26 25 / 0.04), 0 6px 18px -10px rgb(26 26 25 / 0.18);
+    --shadow-pop: 0 2px 6px rgb(26 26 25 / 0.06), 0 24px 48px -24px rgb(26 26 25 / 0.3);
+    --lm-forest: #31312f;
+    background: var(--color-paper);
+  }
+  /* Headings: plain sans, semibold, no italic accent. */
+  .app-shell .display,
+  .app-shell .lm-h3 {
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.15;
+  }
+  .app-shell .display em,
+  .app-shell .lm-h3 em {
+    font-style: normal;
+    font-weight: 600;
+  }
+  /* Labels: small sentence-case grey text instead of mono capitals. */
+  .app-shell .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--color-muted);
+  }
+  /* The painted sky and frosted glass belong to the public site. */
+  .app-shell .lm-wash::before {
+    display: none;
+  }
+  .app-shell .lm-frost {
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: var(--shadow-card);
+  }
+  /* The wordmark stays serif, like a signature in the corner. */
+  .app-shell .wordmark {
+    font-family: var(--font-source-serif), "Iowan Old Style", Georgia, serif;
+  }
+  /* Sidebar rows (dashboard and admin). */
+  .app-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 14px;
+    color: var(--color-ink-2);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .app-nav-item:hover {
+    background: rgb(26 26 25 / 0.045);
+    color: var(--color-ink);
+  }
+  .app-nav-item[aria-current="page"] {
+    background: rgb(26 26 25 / 0.07);
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .app-nav-label {
+    margin-bottom: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-faint);
+  }
+}
+
+/* Outside any layer so it outranks utilities: small mono capitals used as
+   labels inside pages read as plain sentence-case labels in the app interior. */
+.app-shell .font-mono.uppercase {
+  font-family: var(--font-sans);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+}

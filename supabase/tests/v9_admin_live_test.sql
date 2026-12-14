@@ -2,7 +2,7 @@
 -- Run after migrations with psql. All fixtures are rolled back.
 --   - a write to a program table broadcasts one ping on admin:live
 --   - the ping carries no row data
---   - only a two-factor admin session can read admin:live
+--   - only an admin session can read admin:live
 --   - nobody can broadcast on admin:live from a browser session
 begin;
 create function pg_temp.act_as(p_user uuid, p_mfa boolean default false, p_topic text default 'admin:live') returns void language plpgsql as $$
@@ -45,9 +45,9 @@ begin
 
   -- Who can listen.
   perform pg_temp.act_as(adm, true);
-  if pg_temp.visible() = 0 then raise exception 'FAIL two-factor admin cannot hear admin:live'; end if;
+  if pg_temp.visible() = 0 then raise exception 'FAIL admin cannot hear admin:live'; end if;
   perform pg_temp.act_as(adm, false);
-  if pg_temp.visible() <> 0 then raise exception 'FAIL admin without two-factor hears admin:live'; end if;
+  if pg_temp.visible() = 0 then raise exception 'FAIL password-signed-in admin cannot hear admin:live'; end if;
   perform pg_temp.act_as(fam, true);
   if pg_temp.visible() <> 0 then raise exception 'FAIL family account hears admin:live'; end if;
   perform pg_temp.act_as(adm, true, 'some-other-topic');
@@ -62,6 +62,25 @@ begin
     raise exception 'FAIL a browser session could broadcast on admin:live';
   exception when insufficient_privilege then null;
   end;
+
+  -- The sign-in helpers are for the website's server (service role) only.
+  perform pg_temp.act_as(fam, false);
+  begin
+    perform public.admin_signin_promote(fam);
+    raise exception 'FAIL a family account could make itself an admin';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_signin_role('live-admin@example.test');
+    raise exception 'FAIL a family account could look up roles by email';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  if (select role from public.profiles where id = fam) <> 'family' then raise exception 'FAIL family role changed'; end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  if public.admin_signin_role('LIVE-FAMILY@example.test') <> 'family' then raise exception 'FAIL role lookup'; end if;
+  perform public.admin_signin_promote(fam);
+  if (select role from public.profiles where id = fam) <> 'admin' then raise exception 'FAIL service role could not promote'; end if;
 
   execute 'reset role';
   raise notice 'ALL ADMIN LIVE TESTS PASSED';

@@ -20,7 +20,7 @@ Free, one-on-one band and orchestra lessons for North Carolina middle schoolers,
 | Message safety scanner (rule-based, no AI/API) + tests | `src/lib/safety/` |
 | Automated tutor account check (identity, profile, every message, conduct, attendance) + tests | `src/lib/verification/`, `/admin/checks` |
 | Parent approval links & parent portal | `src/app/(site)/guardian/` |
-| Admin console (admin accounts with two-factor sign-in, live updates over a private Realtime channel, opened by right-clicking empty space) | `src/app/admin/`, `src/lib/admin/`, `src/components/admin/live.tsx`, `src/components/admin-door.tsx` |
+| Admin console (email then password sign-in, live updates over a private Realtime channel, opened by right-clicking empty space) | `src/app/admin/`, `src/lib/admin/`, `src/components/admin/live.tsx`, `src/components/admin-door.tsx` |
 | Phone notifications (web push) and the installable app | `src/lib/push/`, `public/sw.js`, `src/app/manifest.ts` |
 | Updates (the bell): one feed per account, and when messages are worth an email | `supabase/migrations/20261012000100_updates.sql`, `src/lib/updates.ts`, `/dashboard/updates` |
 | Dashboards (student/parent, tutor, partner reviewer) | `src/app/dashboard/` |
@@ -54,7 +54,7 @@ The full local stack (database, auth, a local mail inbox) runs with `npx supabas
 
 ## Deploying & configuring
 
-1. **[docs/SETUP.md](docs/SETUP.md)** — Supabase auth settings, email, Vercel env vars, making yourself admin (with two-factor), scheduled jobs. Do this first.
+1. **[docs/SETUP.md](docs/SETUP.md)** — Supabase auth settings, email, Vercel env vars, signing in as admin, scheduled jobs. Do this first.
 2. **[docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md)** — what must be true before real families use it.
 3. **[docs/SEO.md](docs/SEO.md)** — search and AI-crawler setup: what the code already does, and the few steps only the site owner can do (Search Console, Bing, IndexNow).
 4. **[docs/DOMAIN.md](docs/DOMAIN.md)** — connecting a custom domain through Cloudflare later.

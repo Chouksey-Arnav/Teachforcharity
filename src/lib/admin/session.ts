@@ -3,16 +3,15 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "../supabase/server";
 import { createServiceClient } from "../supabase/admin";
-import { adminSessionState, type AdminSessionState } from "./mfa";
+import { adminSessionState, type AdminSessionState } from "./state";
 
 /**
  * Admin console sign-in.
  *
- * Admins are ordinary accounts whose profile role is "admin". The console
- * only opens for a session that has also passed a two-factor (TOTP) check
- * within the last 12 hours. The database enforces the same rule on its own:
- * private.is_admin() is false unless the session's JWT says aal2, so a
- * stolen password alone can't read anything.
+ * Admins are ordinary accounts whose profile role is "admin". They sign in at
+ * /admin/login with their email, then their password (set the first time by
+ * proving the inbox with an emailed code). The database enforces the same
+ * rule on its own: private.is_admin() is true only for role admin.
  *
  * Every console query runs as the signed-in admin (not the service role), so
  * the activity log records which person did what.
@@ -31,7 +30,7 @@ export const getAdminSession = cache(async (): Promise<AdminSession> => {
   if (!claims?.sub) return { state: "signed_out", userId: null, email: null, name: null };
   const { data: profile } = await supabase.from("profiles").select("role, full_name, email").eq("id", claims.sub).maybeSingle();
   return {
-    state: adminSessionState({ role: profile?.role ?? "none", aal: claims.aal, amr: claims.amr, now: Date.now() }),
+    state: adminSessionState({ role: profile?.role ?? "none" }),
     userId: claims.sub,
     email: profile?.email ?? (typeof claims.email === "string" ? claims.email : null),
     name: profile?.full_name ?? null,

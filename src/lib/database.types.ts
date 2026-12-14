@@ -2296,6 +2296,8 @@ export type Database = {
         Args: { p_thread: string }
         Returns: { id: string; sender_name: string; sender_side: string; body: string; created_at: string }[]
       }
+      admin_signin_role: { Args: { p_email: string }; Returns: string | null }
+      admin_signin_promote: { Args: { p_user: string }; Returns: undefined }
       admin_comms_send: { Args: { p_student: string | null; p_all: boolean; p_body: string }; Returns: number }
       admin_comms_reply: { Args: { p_thread: string; p_body: string }; Returns: number }
       admin_comms_mark_read: { Args: { p_thread: string }; Returns: undefined }
