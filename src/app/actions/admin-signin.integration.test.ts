@@ -122,8 +122,10 @@ describe.skipIf(!LOCAL)("admin sign-in (local stack)", { timeout: 30_000 }, () =
     expect(await redirectOf(actions.adminPasswordSignIn(null, form({ email: ADMIN, password: "Admin-pass-2026", next: "/admin/people" })))).toBe("/admin/people");
   });
 
-  it("lets the admin set a new password only after a fresh emailed code", async () => {
+  it("lets the admin set a new password only after a fresh emailed code, signing out other devices", async () => {
     jar.clear();
+    const sessionsBefore = Number(sql(`select count(*) from auth.sessions s join auth.users u on u.id = s.user_id where u.email = '${ADMIN}'`));
+    expect(sessionsBefore).toBeGreaterThan(0);
     await fetch(`${MAILPIT}/api/v1/messages`, { method: "DELETE" });
     // A second code inside a minute is refused (the database's rate limit), so age the last one first.
     expect(await actions.adminRequestCode({ email: ADMIN })).toMatchObject({ ok: false });
@@ -131,6 +133,8 @@ describe.skipIf(!LOCAL)("admin sign-in (local stack)", { timeout: 30_000 }, () =
     expect(await actions.adminRequestCode({ email: ADMIN })).toEqual({ ok: true, data: { email: ADMIN, step: "code" } });
     const code = await latestCode(ADMIN);
     expect(await redirectOf(actions.adminSetPassword(null, form({ email: ADMIN, code, password: "Newer-pass-2026", confirm: "Newer-pass-2026" })))).toBe("/admin");
+    // Only the session just opened by the reset is left.
+    expect(sql(`select count(*) from auth.sessions s join auth.users u on u.id = s.user_id where u.email = '${ADMIN}'`)).toBe("1");
     jar.clear();
     expect(await actions.adminPasswordSignIn(null, form({ email: ADMIN, password: "Admin-pass-2026" }))).toMatchObject({ ok: false });
     expect(await redirectOf(actions.adminPasswordSignIn(null, form({ email: ADMIN, password: "Newer-pass-2026" })))).toBe("/admin");

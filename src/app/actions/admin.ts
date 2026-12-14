@@ -157,6 +157,9 @@ export async function adminSetPassword(_: ActionState, form: FormData): Promise<
     const { error } = await svc.auth.admin.updateUserById(user.id, { password, email_confirm: true });
     if (error) return { ok: false, error: { message: /password/i.test(error.message) ? error.message : "We couldn’t set your password. Please try again." } };
     userId = user.id;
+    // A new password signs out every other device, so a stolen session can't keep admin access.
+    const { error: revokeErr } = await svc.rpc("revoke_user_sessions", { p_user: userId });
+    if (revokeErr) console.error("[admin] could not sign out other devices:", revokeErr.message);
   } else {
     const { data, error } = await svc.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { role: "family", full_name: "Program admin" } });
     if (error || !data.user) return { ok: false, error: { message: "We couldn’t create the admin account. Please try again." } };
