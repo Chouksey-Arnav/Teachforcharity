@@ -14,6 +14,93 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_communication_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          scanned_at: string | null
+          sender_id: string | null
+          sender_side: string
+          thread_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          scanned_at?: string | null
+          sender_id?: string | null
+          sender_side: string
+          thread_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          scanned_at?: string | null
+          sender_id?: string | null
+          sender_side?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_communication_messages_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_communication_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "admin_communication_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_communication_threads: {
+        Row: {
+          admin_read_at: string | null
+          created_at: string
+          family_id: string
+          family_read_at: string | null
+          id: string
+          student_id: string
+        }
+        Insert: {
+          admin_read_at?: string | null
+          created_at?: string
+          family_id: string
+          family_read_at?: string | null
+          id?: string
+          student_id: string
+        }
+        Update: {
+          admin_read_at?: string | null
+          created_at?: string
+          family_id?: string
+          family_read_at?: string | null
+          id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_communication_threads_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_communication_threads_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_settings: {
         Row: {
           admin_emails: string[]
@@ -2209,6 +2296,8 @@ export type Database = {
         Args: { p_thread: string }
         Returns: { id: string; sender_name: string; sender_side: string; body: string; created_at: string }[]
       }
+      admin_signin_role: { Args: { p_email: string }; Returns: string | null }
+      admin_signin_promote: { Args: { p_user: string }; Returns: undefined }
       admin_comms_send: { Args: { p_student: string | null; p_all: boolean; p_body: string }; Returns: number }
       admin_comms_reply: { Args: { p_thread: string; p_body: string }; Returns: number }
       admin_comms_mark_read: { Args: { p_thread: string }; Returns: undefined }

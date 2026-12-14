@@ -12,12 +12,25 @@ import { createClient } from "@/lib/supabase/server";
 import { logAppEvent } from "@/lib/audit";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { safeNext } from "@/lib/redirect";
+import { isAdminEmail, normalizeEmail } from "@/lib/admin/state";
+import { LEAKED_PASSWORD_MESSAGE, isLeakedPassword } from "@/lib/auth/pwned";
+import {
+  CODE_LENGTH,
+  CODE_MESSAGES,
+  SETUP_ERROR,
+  checkEmailCode,
+  clearEmailCode,
+  findAuthUser,
+  normalizeCode,
+  sendEmailCode,
+  serviceOrNull,
+} from "@/lib/auth/email-code";
 import { runSafetyScan } from "@/lib/safety/scanner";
 import { runAccountChecks } from "@/lib/verification/runner";
 
 /**
  * Admin console actions. Every one goes through adminDb(), which requires a
- * signed-in admin with a fresh two-factor check and returns that admin's own
+ * signed-in admin and returns that admin's own
  * database client — and every admin database function re-checks the caller
  * (private.is_admin()) on its own.
  */
@@ -30,81 +43,143 @@ function ok(message?: string): ActionState {
 }
 
 // ---------------------------------------------------------------------------
-// Sign in / out (password, then a code from an authenticator app)
+// Sign in / out: the admin email, then a password. The first time (or after
+// "set a new password"), a 6-digit code emailed to that address proves the
+// inbox before any password can be set, so knowing the email isn't enough.
 // ---------------------------------------------------------------------------
-const DENIED = "That email and password don’t match an admin account.";
+const NOT_ADMIN = "That email isn’t an admin account.";
+const WRONG_PASSWORD = "That password isn’t right. Try again, or set a new one below.";
 
-/** Step 1: email + password. Only admin accounts stay signed in; the page then asks for a code. */
-export async function adminSignIn(_: ActionState<{ email: string }>, form: FormData): Promise<ActionState<{ email: string }>> {
-  const email = String(form.get("email") ?? "").trim().toLowerCase();
+type SignInStep = { email: string; step: "password" | "code" };
+
+/** True for the program's admin email(s), and for any account already given the admin role. */
+async function canBeAdmin(email: string): Promise<boolean | "error"> {
+  if (isAdminEmail(email)) return true;
+  return (await roleOf(email)) === "admin";
+}
+
+/** The profile role for an email, read through a service-only database function (the service key can't read profiles directly). */
+async function roleOf(email: string): Promise<string | null | "error"> {
+  const svc = serviceOrNull();
+  if (!svc) return "error";
+  const { data, error } = await svc.rpc("admin_signin_role", { p_email: email });
+  if (error) {
+    console.error("[admin] admin_signin_role failed:", error.message);
+    return "error";
+  }
+  return data ?? null;
+}
+
+/** Step 1: the email. An admin with a password goes to the password step; otherwise we email a code. */
+export async function adminCheckEmail(_: ActionState<SignInStep>, form: FormData): Promise<ActionState<SignInStep>> {
+  const email = normalizeEmail(form.get("email"));
+  if (!z.string().email().safeParse(email).success) return { ok: false, error: { message: "Enter a valid email address." } };
+  const allowed = await canBeAdmin(email);
+  if (allowed === "error") return { ok: false, error: SETUP_ERROR };
+  if (!allowed) {
+    await logAppEvent(null, "admin.login_denied", "admin", null, { email });
+    return { ok: false, error: { message: NOT_ADMIN } };
+  }
+  const user = await findAuthUser(email);
+  if (user === "error") return { ok: false, error: SETUP_ERROR };
+  if (user?.confirmed && (await roleOf(email)) === "admin") return { ok: true, data: { email, step: "password" } };
+  return sendAdminCode(email);
+}
+
+/** "Set a new password": emails a fresh code to an admin email. */
+export async function adminRequestCode(input: { email: string }): Promise<ActionState<SignInStep>> {
+  const email = normalizeEmail(input?.email);
+  const allowed = await canBeAdmin(email);
+  if (allowed === "error") return { ok: false, error: SETUP_ERROR };
+  if (!allowed) return { ok: false, error: { message: NOT_ADMIN } };
+  return sendAdminCode(email);
+}
+
+async function sendAdminCode(email: string): Promise<ActionState<SignInStep>> {
+  const sent = await sendEmailCode({ email, purpose: "reset" });
+  if (!sent.ok) return { ok: false, error: sent.error };
+  await logAppEvent(null, "admin.code_sent", "admin", null, { email });
+  return { ok: true, data: { email, step: "code" } };
+}
+
+/** Step 2a: the password. Only admin accounts stay signed in. */
+export async function adminPasswordSignIn(_: ActionState, form: FormData): Promise<ActionState> {
+  const email = normalizeEmail(form.get("email"));
   const password = String(form.get("password") ?? "");
-  if (!email || !password) return { ok: false, error: { message: "Enter your email and password." }, data: { email } };
+  if (!email || !password) return { ok: false, error: { message: "Enter your password." } };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) {
     await logAppEvent(null, "admin.login_failed", "admin", null, { email });
-    return { ok: false, error: { message: /rate limit/i.test(error?.message ?? "") ? "Too many attempts. Please wait a few minutes." : DENIED }, data: { email } };
+    return { ok: false, error: { message: /rate limit/i.test(error?.message ?? "") ? "Too many attempts. Please wait a few minutes." : WRONG_PASSWORD } };
   }
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
   if (profile?.role !== "admin") {
     await supabase.auth.signOut();
     await logAppEvent(data.user.id, "admin.login_denied", "admin", data.user.id, { email });
-    return { ok: false, error: { message: DENIED }, data: { email } };
+    return { ok: false, error: { message: NOT_ADMIN } };
   }
-  await logAppEvent(data.user.id, "admin.password_ok", "admin", data.user.id);
+  await logAppEvent(data.user.id, "admin.login", "admin", data.user.id);
   await recordSignInDevice(data.user.id);
-  redirect(`/admin/login${nextQuery(form.get("next"))}`);
+  redirect(adminNext(form.get("next")) ?? "/admin");
 }
 
-async function signedInAdminId(): Promise<{ supabase: Awaited<ReturnType<typeof createClient>>; id: string } | null> {
+/**
+ * Step 2b: the emailed code plus a new password. Creates the admin account if
+ * there isn't one yet, or sets the password on the existing one, makes it an
+ * admin (admin emails only) and signs in.
+ */
+export async function adminSetPassword(_: ActionState, form: FormData): Promise<ActionState> {
+  const email = normalizeEmail(form.get("email"));
+  const password = String(form.get("password") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  const code = normalizeCode(form.get("code"));
+  if (!code) return { ok: false, error: { message: `Enter the ${CODE_LENGTH}-digit code from the email.` } };
+  if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+    return { ok: false, error: { message: "Use at least 8 characters, with a letter and a number." } };
+  }
+  if (password.length > 72) return { ok: false, error: { message: "Use 72 characters or fewer." } };
+  if (password !== confirm) return { ok: false, error: { message: "The two passwords don’t match." } };
+  const allowed = await canBeAdmin(email);
+  if (allowed === "error") return { ok: false, error: SETUP_ERROR };
+  if (!allowed) return { ok: false, error: { message: NOT_ADMIN } };
+  if (await isLeakedPassword(password)) return { ok: false, error: { message: LEAKED_PASSWORD_MESSAGE } };
+
+  const check = await checkEmailCode(email, "reset", code);
+  if (check === "error") return { ok: false, error: SETUP_ERROR };
+  if (check !== "ok") return { ok: false, error: { message: CODE_MESSAGES[check] } };
+
+  const svc = serviceOrNull();
+  const user = await findAuthUser(email);
+  if (!svc || user === "error") return { ok: false, error: SETUP_ERROR };
+  let userId: string;
+  if (user) {
+    const { error } = await svc.auth.admin.updateUserById(user.id, { password, email_confirm: true });
+    if (error) return { ok: false, error: { message: /password/i.test(error.message) ? error.message : "We couldn’t set your password. Please try again." } };
+    userId = user.id;
+    // A new password signs out every other device, so a stolen session can't keep admin access.
+    const { error: revokeErr } = await svc.rpc("revoke_user_sessions", { p_user: userId });
+    if (revokeErr) console.error("[admin] could not sign out other devices:", revokeErr.message);
+  } else {
+    const { data, error } = await svc.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { role: "family", full_name: "Program admin" } });
+    if (error || !data.user) return { ok: false, error: { message: "We couldn’t create the admin account. Please try again." } };
+    userId = data.user.id;
+  }
+  await clearEmailCode(email, "reset");
+
+  // Admin emails become admins here; an existing admin just gets the new password.
+  const { error: promoteErr } = await svc.rpc("admin_signin_promote", { p_user: userId });
+  if (promoteErr) {
+    console.error("[admin] could not make the admin email an admin:", promoteErr.message);
+    return { ok: false, error: { message: "Your password is set, but we couldn’t switch on admin access. Please try again." } };
+  }
+  await logAppEvent(userId, "admin.password_set", "admin", userId);
+
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const id = data?.claims?.sub;
-  if (!id) return null;
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", id).maybeSingle();
-  return profile?.role === "admin" ? { supabase, id } : null;
-}
-
-/** Step 2a (first sign-in only): create an authenticator-app factor and return its QR code. */
-export async function adminStartEnroll(): Promise<ActionState<{ factorId: string; qr: string; secret: string }>> {
-  const me = await signedInAdminId();
-  if (!me) return { ok: false, error: { message: "Your session ended. Sign in again." } };
-  const { data: factors, error: listErr } = await me.supabase.auth.mfa.listFactors();
-  if (listErr) return { ok: false, error: { message: "Two-factor setup isn’t available right now. Try again shortly." } };
-  if (factors.totp.length) return { ok: false, error: { message: "Two-factor is already set up for this account. Enter a code from your app." } };
-  // Clear half-finished setups (e.g. a closed tab) so they don't pile up.
-  for (const f of factors.all.filter((f) => f.factor_type === "totp" && f.status !== "verified")) {
-    await me.supabase.auth.mfa.unenroll({ factorId: f.id });
-  }
-  const { data, error } = await me.supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Admin console", issuer: SITE.name });
-  if (error || !data) {
-    console.error("[admin] mfa enroll failed:", error?.message);
-    return { ok: false, error: { message: "Two-factor setup isn’t available right now. Check that TOTP is enabled in Supabase → Authentication → Multi-Factor." } };
-  }
-  return { ok: true, data: { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret } };
-}
-
-/** Step 2b: check a 6-digit code. Upgrades the session to two-factor, then opens the console. */
-export async function adminVerifyCode(_: ActionState, form: FormData): Promise<ActionState> {
-  const code = String(form.get("code") ?? "").replace(/[\s-]/g, "");
-  if (!/^\d{6}$/.test(code)) return { ok: false, error: { message: "Enter the 6-digit code from your authenticator app." } };
-  const me = await signedInAdminId();
-  if (!me) return { ok: false, error: { message: "Your session ended. Sign in again." } };
-  let factorId = String(form.get("factorId") ?? "");
-  if (!factorId) {
-    const { data: factors } = await me.supabase.auth.mfa.listFactors();
-    factorId = factors?.totp[0]?.id ?? "";
-  }
-  if (!factorId) return { ok: false, error: { message: "Two-factor isn’t set up yet. Reload the page to set it up." } };
-  const { error } = await me.supabase.auth.mfa.challengeAndVerify({ factorId, code });
-  if (error) {
-    await logAppEvent(me.id, "admin.mfa_failed", "admin", me.id);
-    return {
-      ok: false,
-      error: { message: /rate|too many/i.test(error.message) ? "Too many tries. Wait a minute, then use a new code." : "That code didn’t work. Check your app’s clock and use the newest code." },
-    };
-  }
-  await logAppEvent(me.id, "admin.login", "admin", me.id);
+  const { data: signedIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
+  if (signInErr || !signedIn.user) return { ok: false, error: { message: "Your password is set. Sign in with it now." } };
+  await logAppEvent(userId, "admin.login", "admin", userId);
+  await recordSignInDevice(userId);
   redirect(adminNext(form.get("next")) ?? "/admin");
 }
 
@@ -140,10 +215,6 @@ function adminNext(next: unknown): string | null {
   return n === "/admin" || n.startsWith("/admin/") || n.startsWith("/admin?") ? n : null;
 }
 
-function nextQuery(next: unknown): string {
-  const n = adminNext(next);
-  return n ? `?next=${encodeURIComponent(n)}` : "";
-}
 
 // ---------------------------------------------------------------------------
 // People

@@ -45,7 +45,7 @@ export function RoleForm({ partners }: { partners: { id: string; name: string }[
       <Field label="Role" htmlFor="rr">
         <Select id="rr" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value as typeof v.role })}>
           <option value="reviewer">Partner reviewer</option>
-          <option value="admin">Admin (signs in with two-factor)</option>
+          <option value="admin">Admin</option>
           <option value="family">Remove reviewer / admin access</option>
         </Select>
       </Field>

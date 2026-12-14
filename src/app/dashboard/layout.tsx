@@ -58,29 +58,29 @@ export default async function DashboardLayout({ children }: { children: React.Re
   };
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[272px_1fr] print:block">
+    <div className="app-shell min-h-dvh lg:grid lg:grid-cols-[256px_1fr] print:block">
       <a
         href="#main"
         className="sr-only z-50 rounded-full bg-ink px-4 py-2 text-sm text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
       >
         Skip to content
       </a>
-      <aside className="sticky top-0 hidden h-dvh flex-col print:!hidden overflow-y-auto border-r border-ink/[0.07] bg-[#f3f1e6] px-4 py-6 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col print:!hidden overflow-y-auto border-r border-line bg-paper-2 px-3 py-5 lg:flex">
         <Logo href="/dashboard" className="px-2.5" />
-        <div className="mt-8 flex flex-1 flex-col">
+        <div className="mt-7 flex flex-1 flex-col">
           <SidebarNav nav={nav} />
         </div>
-        <Link href="/" className="mt-6 flex items-center gap-2 px-3.5 font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted hover:text-ink">
+        <Link href="/" className="app-nav-item mt-6 text-[13px] text-muted">
           <ExternalLink className="size-3.5" /> Public website
         </Link>
-        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-ink/10 bg-white p-3 shadow-card">
+        <div className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-white p-2.5">
           <Avatar name={name} path={viewer.profile.avatar_path} size={36} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{name}</p>
             <p className="truncate text-xs text-muted">{account.roleLabel}</p>
           </div>
           <form action={signOut}>
-            <button className="rounded-full p-2 text-muted transition hover:bg-ink hover:text-cream" aria-label="Sign out" title="Sign out">
+            <button className="rounded-lg p-2 text-muted transition hover:bg-paper-2 hover:text-ink" aria-label="Sign out" title="Sign out">
               <LogOut className="size-4" />
             </button>
           </form>
@@ -91,7 +91,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="print:hidden">
           <MobileChrome nav={nav} account={account} />
         </div>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-12 lg:pb-16 lg:pt-12">
           {termsOutdated && <TermsBanner tutor={viewer.role === "tutor"} />}
           <AttendanceVerdicts verdicts={verdicts} />
           {children}

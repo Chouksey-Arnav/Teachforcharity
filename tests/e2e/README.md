@@ -4,7 +4,8 @@ Drive the real site in Chromium against the **local** Supabase stack (they read 
 
 | Test | Covers |
 |---|---|
-| `admin-mfa.mjs` | admin sign-in with an authenticator app: setup, wrong codes, password-only sessions refused |
+| `admin-signin.mjs` | admin sign-in: right-click on empty space opens it, a non-admin email is refused, wrong password refused, the password opens the console and it connects live |
+| `admin-live.mjs` | no browser needed (needs `NEXT_PUBLIC_SUPABASE_ANON_KEY`): only a two-factor admin can join the console's live channel, a family account and a password-only admin are refused, and a change reaches the admin in under a second with no row data |
 | `auth.mjs` | sign-up codes, breached passwords, no account enumeration, new-device alerts, safe redirects |
 | `parent-first.mjs` | a student invites a parent with a note; the parent opens the invitation page, signs up and signs consent, and lessons unlock at once |
 | `tutor-approval.mjs` | a tutor's parent approves (and withdraws) from the emailed link; admin approval |
@@ -23,7 +24,6 @@ npx supabase start                        # local stack; .env.local points at it
 npm run build && npm start                # or npm run dev
 npm i --no-save playwright @axe-core/playwright
 psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f tests/e2e/cleanup.sql -f tests/e2e/setup.sql
-rm -f tests/e2e/screenshots/.admin-totp.json
 node tests/e2e/journey.mjs                # then safety.mjs, student-experience.mjs, teachership.mjs, practice.mjs, landing.mjs, a11y.mjs, updates.mjs and sync.mjs
 ```
 

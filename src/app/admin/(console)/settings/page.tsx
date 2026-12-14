@@ -66,10 +66,9 @@ export default async function SettingsPage() {
           <div id="health" />
           <ul className="divide-y divide-line">
             <Check
-              ok={admins.every((a) => a.mfa)}
-              warn
-              label="Every admin uses two-factor sign-in"
-              detail={admins.filter((a) => !a.mfa).map((a) => a.email).join(", ") ? `Not set up yet: ${admins.filter((a) => !a.mfa).map((a) => a.email).join(", ")} (they’ll be asked at their next sign-in)` : `${admins.length} admin${admins.length === 1 ? "" : "s"}, all with two-factor.`}
+              ok={admins.length > 0}
+              label="At least one admin account"
+              detail={`${admins.length} admin${admins.length === 1 ? "" : "s"}. Admins sign in with email and password; two-factor is optional.`}
             />
             <Check ok={set("SUPABASE_SERVICE_ROLE_KEY")} label="Database service key (SUPABASE_SERVICE_ROLE_KEY)" />
             <Check ok={set("NEXT_PUBLIC_SUPABASE_URL") && set("NEXT_PUBLIC_SUPABASE_ANON_KEY")} label="Supabase URL + publishable key" />
@@ -110,8 +109,8 @@ export default async function SettingsPage() {
 
       <Panel title="Admins" className="mt-5">
         <p className="mb-4 text-sm text-muted">
-          Admins sign in at /admin with their own account and a code from an authenticator app. To add one, have them create an account, then choose
-          “Admin” below. If someone loses their phone, reset their two-factor here and they’ll set it up again at their next sign-in.
+          Admins sign in at /admin/login with their email, then their password. The first time, or after a forgotten password, a code emailed to them
+          lets them set one. To add an admin, have them create an account, then choose “Admin” below.
         </p>
         <ul className="divide-y divide-line text-sm">
           {admins.map((a) => (
@@ -120,7 +119,7 @@ export default async function SettingsPage() {
                 {a.name || a.email} <span className="text-muted">· {a.email}</span>
               </span>
               <span className="flex items-center gap-3">
-                <span className={a.mfa ? "text-pine-700" : "text-brass-700"}>{a.mfa ? "Two-factor on" : "Two-factor not set up"}</span>
+                {a.mfa && <span className="text-pine-700">Two-factor on</span>}
                 {a.mfa && !a.me && <ResetTwoFactorButton userId={a.id} email={a.email} />}
               </span>
             </li>

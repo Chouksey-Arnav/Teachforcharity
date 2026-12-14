@@ -61,8 +61,11 @@ begin
     from public.students s where s.family_id in (fam,other,kid) and s.id<>unconsented;
   if not private.has_consent(stu) then raise exception 'FAIL fixture consent'; end if;
 
+  -- Admin powers follow the admin role (two-factor optional since 20261214000100); a family account is refused.
   perform pg_temp.act_as(adm);
-  if pg_temp.hint_of('select * from public.admin_comms_threads()') <> 'FORBIDDEN' then raise exception 'FAIL admin without MFA'; end if;
+  if pg_temp.hint_of('select * from public.admin_comms_threads()') <> '' then raise exception 'FAIL admin without two-factor refused'; end if;
+  perform pg_temp.act_as(fam);
+  if pg_temp.hint_of('select * from public.admin_comms_threads()') <> 'FORBIDDEN' then raise exception 'FAIL family read staff threads'; end if;
   perform pg_temp.act_as(fam);
   if pg_temp.hint_of('select * from public.admin_comms_students()') <> 'FORBIDDEN' then raise exception 'FAIL family admin access'; end if;
   if pg_temp.hint_of('select * from public.admin_comms_student_threads(array[]::uuid[])') <> 'FORBIDDEN' then raise exception 'FAIL family recent thread access'; end if;

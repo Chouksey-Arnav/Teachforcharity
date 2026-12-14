@@ -56,8 +56,8 @@ function useIsActive() {
 
 function ItemIcon({ icon: Icon, active, onInk }: { icon: Item["icon"]; active: boolean; onInk?: boolean }) {
   const { pending } = useLinkStatus();
-  const on = onInk ? "text-glow" : "text-pine-700";
-  return pending ? <Spinner className={cn("size-4", active ? on : "text-pine-700")} /> : <Icon className={cn("size-4", active ? on : "text-muted")} strokeWidth={1.9} />;
+  const on = onInk ? "text-white" : "text-ink";
+  return pending ? <Spinner className={cn("size-4", active ? on : "text-ink")} /> : <Icon className={cn("size-4", active ? on : "text-muted")} strokeWidth={1.9} />;
 }
 
 function CountPill({ n }: { n: number }) {
@@ -75,7 +75,7 @@ export function PeopleSearch({ className }: { className?: string }) {
         type="search"
         placeholder="Find a person…"
         aria-label="Find a person by name, email or school"
-        className="h-10 w-full rounded-full border border-ink/14 bg-white/85 pl-9 pr-3 text-sm placeholder:text-faint focus:border-ink/40 focus:bg-white focus:outline-none focus:ring-4 focus:ring-glow/50"
+        className="h-9 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-sm placeholder:text-faint focus:border-ink/40 focus:outline-none focus:ring-4 focus:ring-ink/[0.06]"
       />
     </form>
   );
@@ -87,8 +87,8 @@ export function AdminSideNav({ counts }: { counts: Counts }) {
     <nav className="flex flex-col gap-5" aria-label="Admin">
       {GROUPS.map((g) => (
         <div key={g.label}>
-          <p className="mb-2 px-3.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-faint">{g.label}</p>
-          <ul className="flex flex-col gap-1">
+          <p className="app-nav-label">{g.label}</p>
+          <ul className="flex flex-col gap-0.5">
             {g.items.map((i) => {
               const active = isActive(i);
               return (
@@ -96,12 +96,9 @@ export function AdminSideNav({ counts }: { counts: Counts }) {
                   <Link
                     href={i.href}
                     aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-full px-3.5 py-2.5 text-[14px] transition-[background-color,color,box-shadow]",
-                      active ? "bg-ink font-semibold text-cream shadow-[0_10px_24px_-14px_rgb(22_32_28/0.6)]" : "font-medium text-ink-2 hover:bg-white/80 hover:text-ink",
-                    )}
+                    className="app-nav-item"
                   >
-                    <ItemIcon icon={i.icon} active={active} onInk />
+                    <ItemIcon icon={i.icon} active={active} />
                     <span className="flex-1">{i.label}</span>
                     <CountPill n={i.badge ? counts[i.badge] ?? 0 : 0} />
                   </Link>

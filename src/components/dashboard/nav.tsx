@@ -88,13 +88,13 @@ const badgeText = (n: number) => (n > 99 ? "99+" : String(n));
 function NavIconSlot({ icon, active, onInk, className }: { icon: NavIcon; active: boolean; onInk?: boolean; className?: string }) {
   const { pending } = useLinkStatus();
   const Icon = ICONS[icon];
-  const tone = active ? (onInk ? "text-glow" : "text-pine-700") : "text-muted group-hover:text-ink-2";
-  if (pending) return <Spinner className={cn(onInk && active ? "text-glow" : "text-pine-700", className)} />;
+  const tone = active ? (onInk ? "text-white" : "text-ink") : "text-muted group-hover:text-ink-2";
+  if (pending) return <Spinner className={cn(onInk && active ? "text-white" : "text-ink", className)} />;
   return <Icon className={cn(tone, className)} strokeWidth={active ? 2.1 : 1.8} />;
 }
 
 const NavBadge = ({ n, className }: { n: number; className?: string }) => (
-  <span className={cn("min-w-5 rounded-full bg-glow px-1.5 py-0.5 text-center font-mono text-[10.5px] font-medium leading-none text-ink", className)} aria-label={`${n} new`}>
+  <span className={cn("min-w-5 rounded-full bg-ink px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none text-white", className)} aria-label={`${n} new`}>
     {badgeText(n)}
   </span>
 );
@@ -102,11 +102,11 @@ const NavBadge = ({ n, className }: { n: number; className?: string }) => (
 export function SidebarNav({ nav }: { nav: Nav }) {
   const pathname = usePathname();
   return (
-    <nav className="flex flex-1 flex-col gap-6" aria-label="Dashboard">
+    <nav className="flex flex-1 flex-col gap-5" aria-label="Dashboard">
       {nav.groups.map((g) => (
         <div key={g.label}>
-          <p className="mb-2 px-3.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-faint">{g.label}</p>
-          <ul className="flex flex-col gap-1">
+          <p className="app-nav-label">{g.label}</p>
+          <ul className="flex flex-col gap-0.5">
             {g.items.map((item) => {
               const active = isActive(pathname, item);
               return (
@@ -114,15 +114,9 @@ export function SidebarNav({ nav }: { nav: Nav }) {
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "group flex items-center gap-3 rounded-full px-3.5 py-2.5 text-[14.5px] transition-[background-color,color,box-shadow]",
-                      active
-                        ? "bg-ink font-semibold text-cream shadow-[0_10px_24px_-14px_rgb(22_32_28/0.6)]"
-                        : "font-medium text-ink-2 hover:bg-white/80 hover:text-ink hover:shadow-[0_1px_2px_rgb(22_32_28/0.05)]",
-                      item.tone === "danger" && !active && "text-clay-700 hover:text-clay-800",
-                    )}
+                    className={cn("app-nav-item group", item.tone === "danger" && !active && "text-clay-700 hover:text-clay-800")}
                   >
-                    <NavIconSlot icon={item.icon} active={active} onInk className="size-[18px]" />
+                    <NavIconSlot icon={item.icon} active={active} className="size-[17px]" />
                     <span className="flex-1">{item.label}</span>
                     {!!item.badge && <NavBadge n={item.badge} />}
                   </Link>
@@ -152,7 +146,7 @@ function HeaderBell({ n, active }: { n: number; active: boolean }) {
     >
       <Bell className="size-[20px]" strokeWidth={active ? 2.1 : 1.8} />
       {n > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-glow px-1 text-center font-mono text-[10px] font-medium leading-[18px] text-ink ring-2 ring-cream">
+        <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-ink px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-cream">
           {badgeText(n)}
         </span>
       )}
@@ -192,7 +186,7 @@ export function MobileChrome({ nav, account }: { nav: Nav; account: Account }) {
         <Link href="/dashboard" aria-label="Dashboard home" className="shrink-0">
           <LogoMark className="size-7" />
         </Link>
-        <p className="min-w-0 flex-1 truncate font-serif text-[19px] font-[560] tracking-[-0.012em]">{title}</p>
+        <p className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.012em]">{title}</p>
         {updates && <HeaderBell n={updates.badge ?? 0} active={isActive(pathname, updates)} />}
         {!pathname.startsWith("/dashboard/report") && allItems(nav).some((i) => i.href === "/dashboard/report") && (
           <Link href="/dashboard/report" className="flex shrink-0 items-center gap-1 rounded-full border border-clay-500/25 bg-white/60 px-3 py-1.5 text-xs font-semibold text-clay-700 hover:bg-clay-50">
@@ -215,12 +209,12 @@ export function MobileChrome({ nav, account }: { nav: Nav; account: Account }) {
                 aria-current={active ? "page" : undefined}
                 className={cn("group relative flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px]", active ? "font-semibold text-ink" : "font-medium text-muted")}
               >
-                <span className={cn("flex h-7 w-14 items-center justify-center rounded-full transition-colors", active && "bg-ink")}>
-                  <NavIconSlot icon={item.icon} active={active} onInk className="size-[19px]" />
+                <span className={cn("flex h-7 w-14 items-center justify-center rounded-full transition-colors", active && "bg-ink/[0.08]")}>
+                  <NavIconSlot icon={item.icon} active={active} className="size-[19px]" />
                 </span>
                 {item.short ?? item.label.split(" ")[0]}
                 {!!item.badge && (
-                  <span className="absolute left-[calc(50%+8px)] top-1 min-w-4 rounded-full bg-glow px-1 text-center font-mono text-[10px] leading-4 text-ink ring-2 ring-cream">
+                  <span className="absolute left-[calc(50%+8px)] top-1 min-w-4 rounded-full bg-ink px-1 text-center text-[10px] font-semibold leading-4 text-white ring-2 ring-cream">
                     {badgeText(item.badge)}
                   </span>
                 )}
@@ -233,11 +227,11 @@ export function MobileChrome({ nav, account }: { nav: Nav; account: Account }) {
             aria-haspopup="dialog"
             className={cn("relative flex flex-col items-center gap-1 pb-2 pt-2.5 text-[11px]", moreActive ? "font-semibold text-ink" : "font-medium text-muted")}
           >
-            <span className={cn("flex h-7 w-14 items-center justify-center rounded-full transition-colors", moreActive && "bg-ink text-glow")}>
+            <span className={cn("flex h-7 w-14 items-center justify-center rounded-full transition-colors", moreActive && "bg-ink/[0.08] text-ink")}>
               <Menu className="size-[19px]" strokeWidth={moreActive ? 2.1 : 1.8} />
             </span>
             More
-            {moreBadge && <span className="absolute left-[calc(50%+10px)] top-2 size-2 rounded-full bg-glow ring-2 ring-cream" />}
+            {moreBadge && <span className="absolute left-[calc(50%+10px)] top-2 size-2 rounded-full bg-ink ring-2 ring-cream" />}
           </button>
         </div>
       </nav>
@@ -266,7 +260,7 @@ export function MobileChrome({ nav, account }: { nav: Nav; account: Account }) {
 
           {nav.groups.map((g) => (
             <div key={g.label} className="mt-5">
-              <p className="mb-2 px-1 font-mono text-[10.5px] uppercase tracking-[0.16em] text-faint">{g.label}</p>
+              <p className="app-nav-label px-1">{g.label}</p>
               <ul className="overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-card">
                 {g.items.map((item) => {
                   const active = isActive(pathname, item);
@@ -276,7 +270,7 @@ export function MobileChrome({ nav, account }: { nav: Nav; account: Account }) {
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                         onClick={() => active && setOpen(false)}
-                        className={cn("group flex items-center gap-3 px-4 py-3", active ? "bg-mint/35" : "active:bg-paper-2")}
+                        className={cn("group flex items-center gap-3 px-4 py-3", active ? "bg-paper-2" : "active:bg-paper-2")}
                       >
                         <span className={cn("flex size-9 items-center justify-center rounded-xl", item.tone === "danger" ? "bg-clay-50" : active ? "bg-white" : "bg-paper-2")}>
                           <NavIconSlot icon={item.icon} active={active} className={cn("size-[18px]", item.tone === "danger" && "text-clay-700")} />
