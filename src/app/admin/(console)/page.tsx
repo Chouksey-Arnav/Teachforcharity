@@ -4,6 +4,7 @@ import { ArrowRight, CircleAlert } from "lucide-react";
 import { adminDb } from "@/lib/admin/session";
 import { AdminPage, Panel, PersonLink, SeverityBadge, Stat, actionLabel, ago } from "@/components/admin/ui";
 import { WeekBars } from "@/components/admin/week-bars";
+import { LiveFeed, TableTiles } from "@/components/admin/live";
 import { CATEGORY_LABEL } from "@/lib/safety/lexicon";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -33,11 +34,12 @@ type Overview = {
 
 export default async function AdminOverview() {
   const db = await adminDb();
-  const [{ data: o }, { data: flags }, { data: activity }, { data: health }] = await Promise.all([
+  const [{ data: o }, { data: flags }, { data: activity }, { data: health }, tiles] = await Promise.all([
     db.rpc("admin_overview"),
     db.rpc("admin_list_flags", { p_status: "open", p_limit: 5 }),
     db.rpc("admin_activity", { p_limit: 12 }),
     db.rpc("admin_health"),
+    tableCounts(db),
   ]);
   const ov = o as unknown as Overview;
   const h = health as unknown as { jobs: { name: string; active: boolean }[]; unscanned_messages: number; last_moderation: { started_at: string } | null };
@@ -56,7 +58,7 @@ export default async function AdminOverview() {
   if (!h.jobs.some((j) => j.name === "tfac-email-drain" && j.active)) attention.push({ text: "Email delivery job isn’t scheduled — reminders only go out once a day", href: "/admin/settings#health", tone: "warn" });
 
   return (
-    <AdminPage title="Overview" description="Everything happening in the program, live from the database. Refreshes every 30 seconds.">
+    <AdminPage title="Overview" description="Everything happening in the program, live from the database. This page updates the moment anything changes.">
       {attention.length > 0 && (
         <Panel title={<span className="flex items-center gap-2"><CircleAlert className="size-4 text-clay-700" /> Needs attention</span>} className="mb-6" flush>
           <ul className="divide-y divide-line">
@@ -106,6 +108,15 @@ export default async function AdminOverview() {
           ))}
         </ul>
       </Panel>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+        <Panel title="The database right now" action={<span className="font-mono text-[11px] uppercase tracking-[0.14em] text-faint">rows per table</span>}>
+          <TableTiles tiles={tiles} />
+        </Panel>
+        <Panel title="Live changes" action={<span className="font-mono text-[11px] uppercase tracking-[0.14em] text-faint">since you opened this</span>} flush>
+          <LiveFeed />
+        </Panel>
+      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Panel title="Last 12 weeks">
@@ -176,5 +187,39 @@ export default async function AdminOverview() {
         </Panel>
       </div>
     </AdminPage>
+  );
+}
+
+/** Tables shown in "The database right now", in reading order, with the console page that lists them. */
+const TILES: { table: string; href?: string }[] = [
+  { table: "profiles", href: "/admin/people" },
+  { table: "students", href: "/admin/people?kind=student" },
+  { table: "tutor_profiles", href: "/admin/people?kind=tutor" },
+  { table: "consents" },
+  { table: "teacherships" },
+  { table: "sessions", href: "/admin/lessons" },
+  { table: "lesson_series" },
+  { table: "assignments" },
+  { table: "practice_checks" },
+  { table: "threads", href: "/admin/messages" },
+  { table: "messages", href: "/admin/messages" },
+  { table: "moderation_flags", href: "/admin/safety" },
+  { table: "incidents", href: "/admin/reports" },
+  { table: "contact_messages", href: "/admin/inbox" },
+  { table: "instrument_waitlist", href: "/admin/waitlist" },
+  { table: "interest_signups", href: "/admin/waitlist" },
+  { table: "email_outbox", href: "/admin/emails" },
+  { table: "tutor_verifications", href: "/admin/checks" },
+  { table: "audit_log", href: "/admin/activity" },
+  { table: "guardians" },
+];
+
+/** Exact row counts, read as the signed-in admin (row-level security applies). A table the admin can't count shows a dash. */
+async function tableCounts(db: Awaited<ReturnType<typeof adminDb>>) {
+  return Promise.all(
+    TILES.map(async (t) => {
+      const { count, error } = await db.from(t.table as "profiles").select("*", { count: "exact", head: true });
+      return { ...t, count: error ? null : (count ?? 0) };
+    }),
   );
 }

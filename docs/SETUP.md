@@ -97,6 +97,12 @@ Admins are normal accounts with role `admin`, and every admin uses two-factor si
 
 **Lost authenticator.** Another admin opens **Admin → Settings → Admins** and clicks **Reset two-factor** next to them, and the person sets up a new one at their next sign-in. If you're the only admin, remove the factor in Supabase (Authentication → Users → the user → **Multi-factor** → delete), then sign in at `/admin/login` to set up a new one.
 
+**Getting to the sign-in page.** The site has no visible admin link. On a computer with a mouse, right-click any empty background on any page and it opens `/admin/login` (hold Shift for the browser's normal menu). Right-clicking text, links, buttons, pictures or form fields works as usual, and phones are unaffected. You can also type `/admin/login` directly. This is only a shortcut: the page still needs an admin account's password and a two-factor code.
+
+**The program's admin account.** Migration `20261214000100_admin_live.sql` makes `smartcrickai@gmail.com` an admin if that account already exists with a confirmed email. If it doesn't exist yet when you apply the migration, sign up with that email first, then run the update in step 1 with that address.
+
+**Live updates.** The console updates the moment the database changes. The database sends a tiny ping (just the table name) on a private Realtime channel, `admin:live`, that only a two-factor admin session can join, and the open page re-reads its data. If the connection drops, the status in the top right says so and the page re-reads every 30 seconds until it's back. Nothing to configure; it uses the project's built-in Realtime.
+
 Partner reviewers (who verify volunteer hours) are regular accounts. Ask them to sign up, then enter their email under **Admin → Settings → Partner reviewers**. Reviewers don't need two-factor. They can only see and verify hours.
 
 ---

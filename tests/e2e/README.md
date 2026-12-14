@@ -5,6 +5,7 @@ Drive the real site in Chromium against the **local** Supabase stack (they read 
 | Test | Covers |
 |---|---|
 | `admin-mfa.mjs` | admin sign-in with an authenticator app: setup, wrong codes, password-only sessions refused |
+| `admin-live.mjs` | no browser needed (needs `NEXT_PUBLIC_SUPABASE_ANON_KEY`): only a two-factor admin can join the console's live channel, a family account and a password-only admin are refused, and a change reaches the admin in under a second with no row data |
 | `auth.mjs` | sign-up codes, breached passwords, no account enumeration, new-device alerts, safe redirects |
 | `parent-first.mjs` | a student invites a parent with a note; the parent opens the invitation page, signs up and signs consent, and lessons unlock at once |
 | `tutor-approval.mjs` | a tutor's parent approves (and withdraws) from the emailed link; admin approval |

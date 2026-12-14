@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
-import { AdminMobileBar, AdminSideNav, AutoRefresh, PeopleSearch } from "@/components/admin/nav";
+import { AdminMobileBar, AdminSideNav, PeopleSearch } from "@/components/admin/nav";
+import { AdminLiveProvider, LiveStatus } from "@/components/admin/live";
 import { adminDb, requireAdmin } from "@/lib/admin/session";
 import { adminLogout } from "@/app/actions/admin";
 
@@ -19,6 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const counts = { reports: r.count ?? 0, flags: f.count ?? 0, inbox: c.count ?? 0 };
 
   return (
+    <AdminLiveProvider>
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[256px_1fr]">
       <a href="#main" className="sr-only z-50 rounded-full bg-ink px-4 py-2 text-sm text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Skip to content
@@ -43,11 +45,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <AdminMobileBar counts={counts} />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 pb-16 pt-3 outline-none sm:px-6 lg:px-8 lg:pt-5">
           <div className="mb-3 flex justify-end">
-            <AutoRefresh />
+            <LiveStatus />
           </div>
           {children}
         </main>
       </div>
     </div>
+    </AdminLiveProvider>
   );
 }
