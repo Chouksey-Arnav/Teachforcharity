@@ -2,7 +2,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BadgeCheck, BellRing, CalendarDays, Gauge, Inbox, LogOut, Mail, Menu, MessagesSquare, RotateCw, Search, Settings, ShieldAlert, Siren, Users, X } from "lucide-react";
+import { Activity, BadgeCheck, BellRing, CalendarDays, Gauge, Inbox, LogOut, Mail, Menu, MessagesSquare, RotateCw, Search, Send, Settings, ShieldAlert, Siren, Users, X } from "lucide-react";
 import { Spinner } from "@/components/ui/button";
 import { LogoMark } from "@/components/brand/logo";
 import { adminLogout } from "@/app/actions/admin";
@@ -33,6 +33,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
   {
     label: "Communications",
     items: [
+      { href: "/admin/outreach", label: "Form sign-ups", icon: Send, hint: "Google Form sign-ups and email to them" },
       { href: "/admin/communications", label: "Students & messaging", icon: Users, hint: "Student directory and program messages" },
       { href: "/admin/messages", label: "Tutor conversations", icon: MessagesSquare, hint: "Review tutor and family conversations" },
       { href: "/admin/inbox", label: "Contact form inbox", icon: Inbox, badge: "inbox", hint: "Public form submissions, not a mailbox" },

@@ -208,6 +208,8 @@ const TILES: { table: string; href?: string }[] = [
   { table: "contact_messages", href: "/admin/inbox" },
   { table: "instrument_waitlist", href: "/admin/waitlist" },
   { table: "interest_signups", href: "/admin/waitlist" },
+  { table: "form_contacts", href: "/admin/outreach" },
+  { table: "outreach_campaigns", href: "/admin/outreach" },
   { table: "email_outbox", href: "/admin/emails" },
   { table: "tutor_verifications", href: "/admin/checks" },
   { table: "audit_log", href: "/admin/activity" },

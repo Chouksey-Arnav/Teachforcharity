@@ -59,6 +59,92 @@ export type Database = {
           },
         ]
       }
+      form_contacts: {
+        Row: {
+          answers: Json
+          created_at: string
+          email: string
+          form_name: string | null
+          full_name: string | null
+          id: string
+          last_emailed_at: string | null
+          source: string
+          submitted_at: string | null
+          unsubscribe_token: string
+          unsubscribed_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          answers?: Json
+          created_at?: string
+          email: string
+          form_name?: string | null
+          full_name?: string | null
+          id?: string
+          last_emailed_at?: string | null
+          source?: string
+          submitted_at?: string | null
+          unsubscribe_token?: string
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          email?: string
+          form_name?: string | null
+          full_name?: string | null
+          id?: string
+          last_emailed_at?: string | null
+          source?: string
+          submitted_at?: string | null
+          unsubscribe_token?: string
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      outreach_campaigns: {
+        Row: {
+          audience: string
+          body: string
+          created_at: string
+          created_by: string | null
+          form_name: string | null
+          id: string
+          recipients: number
+          subject: string
+        }
+        Insert: {
+          audience: string
+          body: string
+          created_at?: string
+          created_by?: string | null
+          form_name?: string | null
+          id?: string
+          recipients?: number
+          subject: string
+        }
+        Update: {
+          audience?: string
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          form_name?: string | null
+          id?: string
+          recipients?: number
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_campaigns_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admin_communication_threads: {
         Row: {
           admin_read_at: string | null
@@ -2298,6 +2384,14 @@ export type Database = {
       }
       admin_signin_role: { Args: { p_email: string }; Returns: string | null }
       admin_signin_promote: { Args: { p_user: string }; Returns: undefined }
+      admin_gate_allowed: { Args: { p_key: string }; Returns: boolean }
+      admin_gate_result: { Args: { p_key: string; p_ok: boolean }; Returns: undefined }
+      admin_form_contacts_import: { Args: { p_rows: Json }; Returns: Json }
+      admin_form_contact_delete: { Args: { p_id: string }; Returns: undefined }
+      admin_outreach_count: { Args: { p_audience: string; p_form?: string | null; p_contact?: string | null }; Returns: number }
+      admin_outreach_send: { Args: { p_subject: string; p_body: string; p_audience: string; p_form?: string | null; p_contact?: string | null }; Returns: number }
+      form_contact_unsubscribe: { Args: { p_token: string }; Returns: boolean }
+      form_contact_intake: { Args: { p_email: string; p_name: string | null; p_form: string | null; p_submitted: string | null; p_answers: Json }; Returns: string }
       admin_comms_send: { Args: { p_student: string | null; p_all: boolean; p_body: string }; Returns: number }
       admin_comms_reply: { Args: { p_thread: string; p_body: string }; Returns: number }
       admin_comms_mark_read: { Args: { p_thread: string }; Returns: undefined }

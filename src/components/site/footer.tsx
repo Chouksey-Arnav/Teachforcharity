@@ -81,9 +81,12 @@ export function SiteFooter({ showCause }: { showCause: boolean }) {
         <p>
           © {new Date().getFullYear()} {SITE.name} · Lessons are always free · We never handle money
         </p>
+        {/* The only way into the admin console: this line opens its locked sign-in page. It looks like plain text on purpose. */}
         <p className="font-sans text-[12.5px] normal-case tracking-normal md:max-w-xl md:text-right">
-          Not affiliated with or endorsed by any school or school district. Photos are public-domain (CC0) stock images; the people pictured aren’t
-          program participants.
+          <Link href="/admin/login" prefetch={false} rel="nofollow" className="cursor-text text-inherit no-underline">
+            Not affiliated with or endorsed by any school or school district. Photos are public-domain (CC0) stock images; the people pictured aren’t
+            program participants.
+          </Link>
         </p>
       </div>
     </footer>

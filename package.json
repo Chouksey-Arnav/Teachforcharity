@@ -12,7 +12,8 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "admin:hash": "node scripts/admin-hash.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

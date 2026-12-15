@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+import { ADMIN_COOKIE_MAX_AGE, adminCookieKey, adminPasswordHash, hashAdminPassword, makeAdminCookie, readAdminCookie, verifyAdminPassword } from "./gate";
+
+const KEY = Buffer.from("k".repeat(32));
+const USER = "11111111-2222-3333-4444-555555555555";
+
+describe("admin password", () => {
+  it("accepts the password a hash was made from and nothing else", () => {
+    const h = hashAdminPassword("correct horse battery staple", randomBytes(16), 16384);
+    expect(verifyAdminPassword("correct horse battery staple", h)).toBe(true);
+    expect(verifyAdminPassword("correct horse battery stapl", h)).toBe(false);
+    expect(verifyAdminPassword("", h)).toBe(false);
+    expect(verifyAdminPassword(undefined, h)).toBe(false);
+    expect(verifyAdminPassword("x".repeat(201), h)).toBe(false);
+  });
+
+  it("never matches a malformed or weakened hash", () => {
+    expect(verifyAdminPassword("a", "plaintext")).toBe(false);
+    expect(verifyAdminPassword("a", "scrypt$1024$8$1$c2FsdHNhbHQ$aGFzaGhhc2hoYXNoaGFzaA")).toBe(false);
+    expect(verifyAdminPassword("a", "bcrypt$1$2$3$4$5")).toBe(false);
+  });
+
+  it("uses ADMIN_PASSWORD_HASH when set and the built-in hash otherwise", () => {
+    expect(adminPasswordHash("  scrypt$custom ")).toBe("scrypt$custom");
+    expect(adminPasswordHash(undefined)).toMatch(/^scrypt\$32768\$8\$1\$/);
+    expect(adminPasswordHash("")).toBe(adminPasswordHash(undefined));
+  });
+
+  it("keeps no plain-text password in the built-in default", () => {
+    expect(adminPasswordHash(undefined)).not.toMatch(/arnav/i);
+  });
+});
+
+describe("admin cookie", () => {
+  it("round-trips the user id until it expires", () => {
+    const now = Date.UTC(2026, 11, 15);
+    const c = makeAdminCookie(USER, KEY, now);
+    expect(readAdminCookie(c, KEY, now)).toBe(USER);
+    expect(readAdminCookie(c, KEY, now + (ADMIN_COOKIE_MAX_AGE - 1) * 1000)).toBe(USER);
+    expect(readAdminCookie(c, KEY, now + ADMIN_COOKIE_MAX_AGE * 1000)).toBeNull();
+  });
+
+  it("rejects a tampered, foreign or missing cookie", () => {
+    const c = makeAdminCookie(USER, KEY);
+    expect(readAdminCookie(c.replace(USER, "99999999-2222-3333-4444-555555555555"), KEY)).toBeNull();
+    expect(readAdminCookie(c, Buffer.from("x".repeat(32)))).toBeNull();
+    expect(readAdminCookie(c.slice(0, -2), KEY)).toBeNull();
+    expect(readAdminCookie(undefined, KEY)).toBeNull();
+    expect(readAdminCookie(c, null)).toBeNull();
+  });
+
+  it("stops working when the admin password changes", () => {
+    const c = makeAdminCookie(USER, KEY, Date.now(), "scrypt$old");
+    expect(readAdminCookie(c, KEY, Date.now(), "scrypt$old")).toBe(USER);
+    expect(readAdminCookie(c, KEY, Date.now(), "scrypt$new")).toBeNull();
+  });
+
+  it("derives a signing key from the service key, or uses ADMIN_SESSION_SECRET", () => {
+    expect(adminCookieKey({})).toBeNull();
+    const a = adminCookieKey({ SUPABASE_SERVICE_ROLE_KEY: "svc" });
+    expect(a?.length).toBe(32);
+    expect(adminCookieKey({ SUPABASE_SERVICE_ROLE_KEY: "svc", ADMIN_SESSION_SECRET: "s".repeat(40) })?.toString()).toBe("s".repeat(40));
+    // too short to trust: falls back to the derived key
+    expect(adminCookieKey({ SUPABASE_SERVICE_ROLE_KEY: "svc", ADMIN_SESSION_SECRET: "short" })).toEqual(a);
+  });
+});

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { CheckCircle2, CircleAlert, XCircle } from "lucide-react";
-import { adminDb, adminServiceDb } from "@/lib/admin/session";
+import { adminDb } from "@/lib/admin/session";
 import { AdminPage, Panel, when } from "@/components/admin/ui";
-import { SettingsForm, RoleForm, ResetTwoFactorButton } from "@/components/admin/settings-forms";
+import { SettingsForm, RoleForm } from "@/components/admin/settings-forms";
 import { PartnerEditor } from "@/components/admin/partner-editor";
 import { emailProvider } from "@/lib/email/provider";
 import { SITE } from "@/lib/site";
@@ -43,7 +43,7 @@ export default async function SettingsPage() {
     db.rpc("admin_cron_http"),
   ]);
   // pg_cron marks a run "succeeded" once the request is queued; this is what the app actually answered.
-  const admins = await adminTwoFactorStatus((reviewers ?? []).filter((r) => r.role === "admin"));
+  const admins = (reviewers ?? []).filter((r) => r.role === "admin");
   const calls = http as { ok: number; failed: number; last_status: number | null; last_error: string | null; last_at: string | null } | null;
   const callsOk = Boolean(calls && calls.ok > 0 && calls.last_status !== null && calls.last_status < 300);
   const health = h as unknown as Health;
@@ -109,18 +109,14 @@ export default async function SettingsPage() {
 
       <Panel title="Admins" className="mt-5">
         <p className="mb-4 text-sm text-muted">
-          Admins sign in at /admin/login with their email, then their password. The first time, or after a forgotten password, a code emailed to them
-          lets them set one. To add an admin, have them create an account, then choose “Admin” below.
+          The console opens from the footer disclaimer line and asks for the one admin password, which signs in the program’s admin account. People
+          given the Admin role below can see admin data in the database too, but they still need that password to open this console.
         </p>
         <ul className="divide-y divide-line text-sm">
           {admins.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
-                {a.name || a.email} <span className="text-muted">· {a.email}</span>
-              </span>
-              <span className="flex items-center gap-3">
-                {a.mfa && <span className="text-pine-700">Two-factor on</span>}
-                {a.mfa && !a.me && <ResetTwoFactorButton userId={a.id} email={a.email} />}
+                {a.full_name || a.email} <span className="text-muted">· {a.email}</span>
               </span>
             </li>
           ))}
@@ -150,22 +146,5 @@ export default async function SettingsPage() {
         <PartnerEditor partners={partners ?? []} />
       </Panel>
     </AdminPage>
-  );
-}
-
-/** Whether each admin has a verified authenticator (read with the service role; never shows the factor itself). */
-async function adminTwoFactorStatus(admins: { id: string; full_name: string; email: string }[]) {
-  const { db, session } = await adminServiceDb();
-  return Promise.all(
-    admins.map(async (a) => {
-      const { data } = await db.auth.admin.mfa.listFactors({ userId: a.id });
-      return {
-        id: a.id,
-        name: a.full_name,
-        email: a.email,
-        me: a.id === session.userId,
-        mfa: Boolean(data?.factors.some((f) => f.factor_type === "totp" && f.status === "verified")),
-      };
-    }),
   );
 }

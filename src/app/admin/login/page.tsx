@@ -27,7 +27,7 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
             </span>
             {session.state === "not_admin" && (
               <p className="mt-4 rounded-2xl bg-white/70 px-3.5 py-2.5 text-[13px] text-ink-2">
-                You’re signed in as {session.email}, which isn’t an admin account. Signing in below switches accounts.
+                You’re signed in as {session.email}, which isn’t an admin account. Entering the admin password switches to the admin account.
               </p>
             )}
             <AdminSignIn next={next} />

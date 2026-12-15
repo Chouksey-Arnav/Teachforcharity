@@ -209,3 +209,21 @@ describe("teachership emails", () => {
   });
 });
 
+
+describe("outreach email", () => {
+  const p = { subject: "Hi {first_name}", body: `Hello {name},\n\nLine one\nline two ${evil}`, name: "Ada Lovelace", unsubscribe_token: "11111111-2222-3333-4444-555555555555" };
+  it("fills names, escapes the admin's text and keeps paragraphs", () => {
+    const r = renderEmail("form_outreach", p)!;
+    expect(r.subject).toBe("Hi Ada");
+    expect(r.html).toContain("Hello Ada Lovelace,");
+    expect(r.html).toContain("Line one<br>line two");
+    expect(r.html).not.toContain("<script>");
+    expect(r.html).toContain("&lt;script&gt;");
+  });
+  it("always carries the unsubscribe link, in HTML and plain text", () => {
+    const r = renderEmail("form_outreach", p)!;
+    expect(r.html).toContain("/unsubscribe?t=11111111-2222-3333-4444-555555555555");
+    expect(r.text).toContain("/unsubscribe?t=11111111-2222-3333-4444-555555555555");
+    expect(r.html).not.toContain("/dashboard/profile");
+  });
+});

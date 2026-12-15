@@ -1,0 +1,181 @@
+/**
+ * The admin console's password lock and its emails to form sign-ups, run for
+ * real against the LOCAL Supabase stack (npx supabase start). Skipped unless
+ * LOCAL_SUPABASE=1:
+ *
+ *   LOCAL_SUPABASE=1 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
+ *   NEXT_PUBLIC_SUPABASE_ANON_KEY=<local anon key> SUPABASE_SERVICE_ROLE_KEY=<local service key> \
+ *   npx vitest run src/app/actions/admin-console.integration.test.ts
+ *
+ * The test makes its own admin password and passes only its hash to the app
+ * (ADMIN_PASSWORD_HASH), the same way a deployment overrides the built-in one.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+
+const LOCAL = process.env.LOCAL_SUPABASE === "1";
+const ADMIN = "local-admin@tfac-e2e.test";
+const DB = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const PASSWORD = `test-${randomBytes(9).toString("base64url")}`;
+
+// A cookie jar standing in for the browser, shared across "requests".
+const jar = new Map<string, string>();
+let ip = "127.0.0.1";
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
+    has: (name: string) => jar.has(name),
+    set: (name: string, value: string) => {
+      if (value) jar.set(name, value);
+      else jar.delete(name);
+    },
+    delete: (name: string) => jar.delete(name),
+  }),
+  headers: async () => new Headers({ "x-forwarded-for": `${ip}, 10.0.0.1` }),
+}));
+class Redirect extends Error {
+  constructor(public to: string) {
+    super(`redirect ${to}`);
+  }
+}
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Redirect(to);
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/email/kick", () => ({ kickEmails: () => {} }));
+
+const sql = (q: string) => execFileSync("psql", [DB, "-At", "-v", "ON_ERROR_STOP=1", "-c", q], { encoding: "utf8" }).trim();
+const form = (o: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(o)) f.set(k, v);
+  return f;
+};
+async function redirectOf(p: Promise<unknown>): Promise<string | unknown> {
+  try {
+    return await p;
+  } catch (e) {
+    if (e instanceof Redirect) return e.to;
+    throw e;
+  }
+}
+function cleanup() {
+  sql(`delete from auth.users where email = '${ADMIN}';
+       delete from private.admin_gate_attempts;
+       delete from public.email_outbox where template = 'form_outreach';
+       delete from public.outreach_campaigns; delete from public.form_contacts where email like '%@outreach-e2e.test';`);
+}
+
+describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeout: 60_000 }, () => {
+  let actions: typeof import("./admin");
+  let outreach: typeof import("./outreach");
+  let session: typeof import("@/lib/admin/session");
+  let unsubscribe: typeof import("./unsubscribe");
+  beforeAll(async () => {
+    const { hashAdminPassword } = await import("@/lib/admin/gate");
+    process.env.ADMIN_EMAIL = ADMIN;
+    process.env.ADMIN_PASSWORD_HASH = hashAdminPassword(PASSWORD, randomBytes(16), 16384);
+    cleanup();
+    actions = await import("./admin");
+    outreach = await import("./outreach");
+    session = await import("@/lib/admin/session");
+    unsubscribe = await import("./unsubscribe");
+  });
+  afterAll(cleanup);
+
+  it("refuses a wrong password, sets nothing and logs the try", async () => {
+    const r = await actions.adminUnlock(null, form({ password: "not-it" }));
+    expect(r).toMatchObject({ ok: false, error: { message: "That password isn’t right." } });
+    expect(jar.has("tfac_admin")).toBe(false);
+    expect([...jar.keys()].some((k) => k.startsWith("sb-"))).toBe(false);
+    expect(Number(sql(`select count(*) from public.audit_log where action = 'admin.password_failed' and created_at > now() - interval '1 minute'`))).toBeGreaterThan(0);
+    expect(sql(`select count(*) from auth.users where email = '${ADMIN}'`)).toBe("0");
+  });
+
+  it("the right password creates the admin account, signs it in and unlocks the console", async () => {
+    expect(await redirectOf(actions.adminUnlock(null, form({ password: PASSWORD, next: "/admin/people" })))).toBe("/admin/people");
+    expect(sql(`select p.role from public.profiles p join auth.users u on u.id = p.id where u.email = '${ADMIN}'`)).toBe("admin");
+    expect(jar.has("tfac_admin")).toBe(true);
+    expect((await session.getAdminSession()).state).toBe("ok");
+    // Nothing was emailed to sign in.
+    expect(sql(`select count(*) from public.email_outbox where to_email = '${ADMIN}' and template <> 'new_sign_in'`)).toBe("0");
+  });
+
+  it("the same account is used again next time", async () => {
+    const before = sql(`select id from auth.users where email = '${ADMIN}'`);
+    jar.clear();
+    expect(await redirectOf(actions.adminUnlock(null, form({ password: PASSWORD, next: "https://evil.example/admin" })))).toBe("/admin");
+    expect(sql(`select id from auth.users where email = '${ADMIN}'`)).toBe(before);
+  });
+
+  it("needs both the console cookie and the admin session", async () => {
+    const cookie = jar.get("tfac_admin")!;
+    jar.delete("tfac_admin");
+    expect((await session.getAdminSession()).state).toBe("locked");
+    const forged = cookie.slice(0, -3) + "AAA";
+    jar.set("tfac_admin", forged);
+    expect((await session.getAdminSession()).state).toBe("locked");
+    const sb = [...jar.keys()].filter((k) => k.startsWith("sb-"));
+    const saved = sb.map((k) => [k, jar.get(k)!] as const);
+    for (const k of sb) jar.delete(k);
+    jar.set("tfac_admin", cookie);
+    expect((await session.getAdminSession()).state).toBe("signed_out");
+    for (const [k, v] of saved) jar.set(k, v);
+    expect((await session.getAdminSession()).state).toBe("ok");
+  });
+
+  it("imports form responses, emails them and leaves out anyone who unsubscribed", async () => {
+    const csv = [
+      "Timestamp,Email Address,Full name,Grade",
+      "12/14/2026 9:05:00,ada@outreach-e2e.test,Ada Lovelace,7",
+      "12/14/2026 9:06:00,ben@outreach-e2e.test,Ben Ortiz,6",
+      "12/14/2026 9:07:00,bad-email,Nobody,6",
+    ].join("\n");
+    const imp = await outreach.importFormContacts({ text: csv, formName: "E2E form" });
+    expect(imp).toMatchObject({ ok: true, data: { added: 2, updated: 0 } });
+    expect((await outreach.importFormContacts({ text: csv, formName: "E2E form" }))).toMatchObject({ ok: true, data: { added: 0, updated: 2 } });
+
+    const token = sql(`select unsubscribe_token from public.form_contacts where email = 'ben@outreach-e2e.test'`);
+    // Unsubscribe as a stranger (no session at all).
+    const saved = new Map(jar);
+    jar.clear();
+    expect(await unsubscribe.unsubscribeFormContact(token)).toBe(true);
+    expect(await unsubscribe.unsubscribeFormContact("00000000-0000-0000-0000-000000000000")).toBe(false);
+    for (const [k, v] of saved) jar.set(k, v);
+
+    const count = await outreach.countOutreach({ audience: "form", form: "E2E form" });
+    expect(count).toEqual({ ok: true, data: { count: 1 } });
+    // A stale confirmation sends nothing.
+    expect(await outreach.sendOutreach({ audience: "form", form: "E2E form", subject: "Hi {first_name}", body: "Welcome!", expected: 2 })).toMatchObject({ ok: false });
+    expect(sql(`select count(*) from public.email_outbox where template = 'form_outreach'`)).toBe("0");
+
+    const sent = await outreach.sendOutreach({ audience: "form", form: "E2E form", subject: "Hi {first_name}", body: "Welcome!", expected: 1 });
+    expect(sent).toMatchObject({ ok: true, data: { sent: 1 } });
+    expect(sql(`select to_email || ' ' || (payload->>'subject') from public.email_outbox where template = 'form_outreach'`)).toBe("ada@outreach-e2e.test Hi {first_name}");
+    expect(sql(`select count(*) from public.form_contacts where email = 'ada@outreach-e2e.test' and last_emailed_at is not null`)).toBe("1");
+    expect(sql(`select recipients from public.outreach_campaigns`)).toBe("1");
+  });
+
+  it("outreach refuses a session that hasn't entered the password", async () => {
+    const cookie = jar.get("tfac_admin")!;
+    jar.delete("tfac_admin");
+    await expect(redirectOf(outreach.countOutreach({ audience: "all" }))).resolves.toBe("/admin/login");
+    jar.set("tfac_admin", cookie);
+  });
+
+  it("slows down guessing: 8 wrong tries lock that address out, even with the right password", async () => {
+    ip = "203.0.113.9";
+    for (let i = 0; i < 8; i++) expect(await actions.adminUnlock(null, form({ password: `guess-${i}` }))).toMatchObject({ ok: false });
+    expect(await actions.adminUnlock(null, form({ password: PASSWORD }))).toMatchObject({ ok: false, error: { message: expect.stringMatching(/Too many/) } });
+    ip = "198.51.100.4";
+    expect(await redirectOf(actions.adminUnlock(null, form({ password: PASSWORD })))).toBe("/admin");
+  });
+
+  it("signing out removes the console cookie", async () => {
+    expect(await redirectOf(actions.adminLogout())).toBe("/admin/login");
+    expect(jar.has("tfac_admin")).toBe(false);
+  });
+});

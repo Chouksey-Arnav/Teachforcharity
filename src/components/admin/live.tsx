@@ -167,6 +167,8 @@ export const TABLE_LABEL: Record<string, string> = {
   app_settings: "Settings",
   admin_communication_threads: "Staff conversations",
   admin_communication_messages: "Staff messages",
+  form_contacts: "Form sign-ups",
+  outreach_campaigns: "Emails to form sign-ups",
 };
 
 const OP_LABEL: Record<string, string> = { insert: "added", update: "changed", delete: "removed", truncate: "cleared" };

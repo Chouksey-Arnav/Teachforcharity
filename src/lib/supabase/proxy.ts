@@ -31,9 +31,11 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;
 
-  // Admin pages: sign in on the admin page, remembering where they were headed
-  // (e.g. a safety-alert email link). The page itself checks the admin role.
-  if (!signedIn && (path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login") {
+  // Admin pages: unlock on the admin page, remembering where they were headed
+  // (e.g. a safety-alert email link). This is only a fast path: every admin
+  // page and action checks the signed console cookie and the admin role itself.
+  const adminUnlocked = request.cookies.has("tfac_admin");
+  if ((!signedIn || !adminUnlocked) && (path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login") {
     const to = request.nextUrl.clone();
     to.pathname = "/admin/login";
     to.search = path === "/admin" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;

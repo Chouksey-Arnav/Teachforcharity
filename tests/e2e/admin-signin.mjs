@@ -1,8 +1,8 @@
-// Admin console sign-in: right-click entry, email first, then password.
-// Needs setup.sql (e2e-admin@ is an admin with a password, e2e-family@ is not).
-// The first-time path (emailed code, then a new password) is covered by
-// src/app/actions/admin-signin.integration.test.ts against the same local stack.
-import { BASE, PW, browser, shot, step } from "./common.mjs";
+// Admin console sign-in: the footer disclaimer line is the only way in, then one admin password.
+// The app server must run with ADMIN_EMAIL=e2e-admin@tfac-e2e.test and ADMIN_PASSWORD_HASH for
+// ADMIN_PW (see common.mjs). The password lock and outreach are also covered, without a browser,
+// by src/app/actions/admin-console.integration.test.ts against the same local stack.
+import { ADMIN_PW, BASE, browser, shot, step } from "./common.mjs";
 
 const b = await browser();
 const expect = (cond, msg) => {
@@ -13,38 +13,40 @@ try {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("  [pageerror]", e.message));
 
-  // Right-click on a link keeps the browser's menu (no navigation).
+  // Right-clicking empty space no longer does anything special.
   await page.goto(`${BASE}/`);
-  const link = page.getByRole("link").first();
-  await link.click({ button: "right" });
-  await page.waitForTimeout(500);
-  expect(new URL(page.url()).pathname === "/", "right-clicking a link left the page");
-  // Right-click on empty background opens the admin sign-in.
   const box = await page.locator("body").boundingBox();
   await page.mouse.click(box.width - 6, 400, { button: "right" });
+  await page.waitForTimeout(500);
+  expect(new URL(page.url()).pathname === "/", "right-click still navigates");
+
+  // The footer disclaimer opens the locked sign-in page.
+  await page.getByText("Not affiliated with or endorsed by any school").click();
   await page.waitForURL("**/admin/login");
-  step("right-click on empty space opens /admin/login, right-click on a link does not");
+  step("the footer disclaimer opens /admin/login; right-click does nothing");
 
-  await page.getByLabel("Email").fill("e2e-family@tfac-e2e.test");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByText("isn’t an admin account").waitFor();
-  step("a non-admin email is refused at the first step");
+  // Going straight to the console without the password bounces back.
+  await page.goto(`${BASE}/admin/people`);
+  await page.waitForURL("**/admin/login?next=*");
 
-  await page.getByLabel("Email").fill("e2e-admin@tfac-e2e.test");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("heading", { name: "Enter your password" }).waitFor();
-  await page.getByLabel("Password", { exact: true }).fill("wrong-password-1");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Admin password").fill("wrong-password-1");
+  await page.getByRole("button", { name: "Open the console" }).click();
   await page.getByText("That password isn’t right").waitFor();
   step("wrong password refused");
 
-  await page.getByLabel("Password", { exact: true }).fill(PW);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL((u) => u.pathname === "/admin");
+  await page.getByLabel("Admin password").fill(ADMIN_PW);
+  await page.getByRole("button", { name: "Open the console" }).click();
+  await page.waitForURL((u) => u.pathname === "/admin/people");
+  await page.goto(`${BASE}/admin`);
   await page.getByRole("heading", { name: "Overview" }).waitFor();
   await page.getByText(/^Live/).first().waitFor({ timeout: 15000 });
-  step("password opens the console, and the console connects live");
+  step("password opens the console where you were headed, and the console connects live");
   await shot(page, "admin-01-overview");
+
+  await page.goto(`${BASE}/admin/outreach`);
+  await page.getByRole("heading", { name: "Form sign-ups" }).waitFor();
+  await shot(page, "admin-02-outreach");
+  step("form sign-ups page opens");
 
   await page.goto(`${BASE}/admin/activity`);
   await page.locator("li", { hasText: "Admin · login" }).first().waitFor();

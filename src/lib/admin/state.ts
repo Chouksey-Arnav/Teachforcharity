@@ -5,15 +5,18 @@ export type AdminSessionState =
   | "signed_out"
   /** Signed in, but the account isn't an admin. */
   | "not_admin"
+  /** An admin account, but this browser hasn't entered the admin password (or its 12 hours are up). */
+  | "locked"
   | "ok";
 
 /**
- * Admin powers follow the profile role alone. Two-factor sign-in is optional
- * (migration 20261214000100); the database's private.is_admin() uses the same rule.
+ * The console opens only for an admin account (the role the database's
+ * private.is_admin() checks) on a browser that entered the admin password.
  */
-export function adminSessionState(input: { role: string | null }): AdminSessionState {
+export function adminSessionState(input: { role: string | null; unlocked?: boolean }): AdminSessionState {
   if (input.role === null) return "signed_out";
-  return input.role === "admin" ? "ok" : "not_admin";
+  if (input.role !== "admin") return "not_admin";
+  return input.unlocked ? "ok" : "locked";
 }
 
 /** Normalizes an email for comparison: trimmed and lower-case. */

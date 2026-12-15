@@ -1,6 +1,7 @@
 import { SITE } from "../site";
 import { buildIcs } from "./ics";
 import { signLessonToken } from "../links";
+import { personalize } from "../outreach/csv";
 
 export interface RenderedEmail {
   subject: string;
@@ -872,6 +873,22 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [`A parent/guardian (${esc(p.guardian_email)}) deleted their child's student account from their private link. Mode: <strong>${esc(p.mode)}</strong>.`],
         cta: { label: "Open activity log", href: link("/admin/activity") },
       });
+
+    case "form_outreach": {
+      // Written by an admin in the console and sent to people who filled out a
+      // Teach for a Cause Google Form. Plain text in, escaped here; {first_name}
+      // and {name} are filled in. Always carries a one-click unsubscribe link.
+      const body = personalize(str(p.body), str(p.name) || null);
+      const subject = personalize(str(p.subject), str(p.name) || null).slice(0, 150);
+      const unsub = link(`/unsubscribe?t=${encodeURIComponent(str(p.unsubscribe_token))}`);
+      const paras = body.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+      return make(subject, {
+        heading: subject,
+        paragraphs: paras.map((x) => esc(x).replace(/\n/g, "<br>")),
+        textLines: [body, "", `Unsubscribe: ${unsub}`],
+        footer: `You’re getting this because you filled out a ${esc(SITE.name)} form. <a href="${esc(unsub)}" style="color:#1F5446">Unsubscribe</a> and we won’t email you again.`,
+      });
+    }
 
     default:
       return null;
