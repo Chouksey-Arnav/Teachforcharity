@@ -14,6 +14,12 @@ describe("parseDelimited", () => {
       ["Ada", "ada@x.org"],
     ]);
   });
+  it("reads pasted tab-separated text even when the questions contain commas", () => {
+    expect(parseDelimited("Name, first, last, middle\tEmail, please\nAda\tada@x.org")).toEqual([
+      ["Name, first, last, middle", "Email, please"],
+      ["Ada", "ada@x.org"],
+    ]);
+  });
   it("drops blank lines and a byte-order mark", () => {
     expect(parseDelimited("﻿a\n\n,\nb\r\n")).toEqual([["a"], ["b"]]);
   });
@@ -58,6 +64,26 @@ describe("parseFormResponses", () => {
     const r = parseFormResponses("Name,Grade\nAda,7");
     expect(r.rows).toEqual([]);
     expect(r.emailColumn).toBeNull();
+  });
+});
+
+describe("answer limits", () => {
+  it("keeps a contact's answers under the database limit", () => {
+    const qs = Array.from({ length: 60 }, (_, i) => `Question ${i} ${"q".repeat(200)}`);
+    const csv = ["Email," + qs.join(","), "a@x.org," + qs.map(() => "é".repeat(900)).join(",")].join("\n");
+    const r = parseFormResponses(csv);
+    const n = Object.keys(r.rows[0].answers).length;
+    expect(n).toBeGreaterThan(5);
+    expect(n).toBeLessThanOrEqual(30);
+    expect(Buffer.byteLength(JSON.stringify(r.rows[0].answers))).toBeLessThan(16384);
+  });
+});
+
+describe("answer count", () => {
+  it("keeps at most 30 short answers", () => {
+    const qs = Array.from({ length: 50 }, (_, i) => `Q${i}`);
+    const r = parseFormResponses(["Email," + qs.join(","), "a@x.org," + qs.map(() => "yes").join(",")].join("\n"));
+    expect(Object.keys(r.rows[0].answers)).toHaveLength(30);
   });
 });
 

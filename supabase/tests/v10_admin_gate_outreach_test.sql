@@ -103,16 +103,21 @@ begin
   if public.admin_outreach_count('form','Spring') <> 1 then raise exception 'FAIL count should skip the unsubscribed'; end if;
   if public.admin_outreach_count('all') <> 2 then raise exception 'FAIL count all'; end if;
   begin
-    perform public.admin_outreach_send('', 'body', 'all');
+    perform public.admin_outreach_send('', 'body', 'all', 2);
     raise exception 'FAIL empty subject accepted';
   exception when others then if sqlerrm not like 'Write a subject%' then raise; end if;
   end;
   begin
-    perform public.admin_outreach_send('Hi', 'body', 'form', null);
+    perform public.admin_outreach_send('Hi', 'body', 'form', 1, null);
     raise exception 'FAIL form send without a form';
   exception when others then if sqlerrm not like 'Choose who%' then raise; end if;
   end;
-  n := public.admin_outreach_send('Hi {first_name}', 'Welcome', 'all');
+  begin
+    perform public.admin_outreach_send('Hi', 'Welcome', 'all', 3);
+    raise exception 'FAIL a stale confirmed count sent anyway';
+  exception when others then if sqlerrm not like 'The list changed%' then raise; end if;
+  end;
+  n := public.admin_outreach_send('Hi {first_name}', 'Welcome', 'all', 2);
   if n <> 2 then raise exception 'FAIL send count %', n; end if;
   execute 'reset role';
   if (select count(*) from public.email_outbox where template='form_outreach' and to_email in ('ada@outreach.test','cy@outreach.test')) <> 2 then raise exception 'FAIL emails not queued'; end if;
@@ -122,12 +127,17 @@ begin
   perform pg_temp.act_as(adm);
   if public.admin_outreach_count('never_emailed') <> 0 then raise exception 'FAIL never_emailed after a send'; end if;
   -- Rate limit: 10 sends an hour.
-  for i in 2..10 loop perform public.admin_outreach_send('Again '||i, 'x', 'all'); end loop;
+  for i in 2..10 loop perform public.admin_outreach_send('Again '||i, 'x', 'all', 2); end loop;
   begin
-    perform public.admin_outreach_send('One more', 'x', 'all');
+    perform public.admin_outreach_send('One more', 'x', 'all', 2);
     raise exception 'FAIL 11th send in an hour allowed';
   exception when others then if sqlerrm not like 'That’s 10 sends%' then raise; end if;
   end;
+
+  -- Oversized answers never block the contact itself.
+  r := public.admin_form_contacts_import(jsonb_build_array(jsonb_build_object('email','big@outreach.test',
+         'answers',(select jsonb_object_agg('Q'||g, repeat(md5(g::text), 20)) from generate_series(1,60) g))));
+  if r ->> 'added' <> '1' then raise exception 'FAIL oversized answers blocked the import: %', r; end if;
 
   -- Intake: service only.
   perform pg_temp.act_as(adm);

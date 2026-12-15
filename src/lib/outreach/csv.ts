@@ -25,14 +25,36 @@ export interface ParsedImport {
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const MAX_IMPORT_ROWS = 2000;
-const MAX_ANSWER = 500;
-const MAX_ANSWERS = 40;
+// Kept well under the database's 16 KB limit on a contact's answers.
+export const MAX_ANSWER = 300;
+export const MAX_ANSWERS = 30;
+const MAX_ANSWER_BYTES = 12_000;
+const utf8 = new TextEncoder();
+const byteLength = (v: string) => utf8.encode(JSON.stringify(v)).length;
 
-/** RFC 4180 CSV (quotes, doubled quotes, newlines inside quotes), or tab-separated if the first line has tabs and no commas outside quotes. */
+/** Adds answers in order until the count or total size limit is reached (sizes in UTF-8 bytes, as the database counts them). */
+export function capAnswers(entries: Iterable<[string, string]>): Record<string, string> {
+  const out: Record<string, string> = {};
+  let bytes = 2;
+  for (const [rawK, rawV] of entries) {
+    const k = rawK.trim().slice(0, 120);
+    const v = rawV.trim().slice(0, MAX_ANSWER);
+    if (!k || !v || k in out) continue;
+    if (Object.keys(out).length >= MAX_ANSWERS) break;
+    const size = byteLength(k) + byteLength(v) + 2;
+    if (bytes + size > MAX_ANSWER_BYTES) break;
+    out[k] = v;
+    bytes += size;
+  }
+  return out;
+}
+
+/** RFC 4180 CSV (quotes, doubled quotes, newlines inside quotes), or tab-separated if the first line has a tab. */
 export function parseDelimited(text: string): string[][] {
   const src = text.replace(/^﻿/, "");
   const firstLine = src.split(/\r?\n/, 1)[0] ?? "";
-  const sep = firstLine.includes("\t") && !firstLine.includes(",") ? "\t" : firstLine.includes("\t") && firstLine.split("\t").length > firstLine.split(",").length ? "\t" : ",";
+  // Text copied out of Google Sheets is tab-separated; a CSV export never has a tab in its header row.
+  const sep = firstLine.includes("\t") ? "\t" : ",";
   const out: string[][] = [];
   let row: string[] = [];
   let cell = "";
@@ -134,17 +156,14 @@ export function parseFormResponses(text: string, formName?: string | null): Pars
       continue;
     }
     const name = nameCols.map((i) => (r[i] ?? "").trim()).filter(Boolean).join(" ").slice(0, 120) || null;
-    const answers: Record<string, string> = {};
-    headers.forEach((h, i) => {
-      if (i === emailCol || i === tsCol || nameCols.includes(i)) return;
-      const v = (r[i] ?? "").trim();
-      if (v && Object.keys(answers).length < MAX_ANSWERS) answers[h.slice(0, 120)] = v.slice(0, MAX_ANSWER);
-    });
+    const answers = capAnswers(
+      headers.flatMap((h, i): [string, string][] => (i === emailCol || i === tsCol || nameCols.includes(i) ? [] : [[h, r[i] ?? ""]])),
+    );
     const row: FormContactRow = { email, name, form, submitted_at: tsCol >= 0 ? toIso(r[tsCol] ?? "") : null, answers };
     const prev = byEmail.get(email);
     if (prev) {
       duplicates++;
-      byEmail.set(email, { ...prev, ...row, name: row.name ?? prev.name, answers: { ...prev.answers, ...row.answers } });
+      byEmail.set(email, { ...prev, ...row, name: row.name ?? prev.name, answers: capAnswers(Object.entries({ ...prev.answers, ...row.answers })) });
     } else byEmail.set(email, row);
   }
   return {

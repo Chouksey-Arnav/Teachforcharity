@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/admin";
+import { capAnswers } from "@/lib/outreach/csv";
 
 export const dynamic = "force-dynamic";
 
@@ -31,13 +32,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "bad json" }, { status: 400 });
   }
-  const answers: Record<string, string> = {};
-  if (body.answers && typeof body.answers === "object" && !Array.isArray(body.answers)) {
-    for (const [k, v] of Object.entries(body.answers as Record<string, unknown>).slice(0, 40)) {
-      const val = Array.isArray(v) ? v.map(String).join(", ") : String(v ?? "");
-      if (val.trim()) answers[k.slice(0, 120)] = val.trim().slice(0, 500);
-    }
-  }
+  const rawAnswers = body.answers && typeof body.answers === "object" && !Array.isArray(body.answers) ? (body.answers as Record<string, unknown>) : {};
+  const answers = capAnswers(Object.entries(rawAnswers).map(([k, v]): [string, string] => [k, Array.isArray(v) ? v.map(String).join(", ") : String(v ?? "")]));
   const ts = clip(body.submitted_at, 40);
   const submitted = ts && !Number.isNaN(Date.parse(ts)) ? new Date(ts).toISOString() : null;
   const db = createServiceClient();

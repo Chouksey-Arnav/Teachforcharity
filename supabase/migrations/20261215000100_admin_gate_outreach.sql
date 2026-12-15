@@ -103,16 +103,20 @@ create trigger form_contacts_touch before update on public.form_contacts
 create function private.form_contact_upsert(p_email text, p_name text, p_form text, p_submitted timestamptz, p_answers jsonb, p_source text)
 returns text language plpgsql security definer set search_path = '' as $$
 declare v_email text := lower(btrim(coalesce(p_email, ''))); v_new boolean;
+        v_answers jsonb := case when jsonb_typeof(p_answers) = 'object' then p_answers else '{}'::jsonb end;
 begin
   if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(v_email) > 254 then return 'skipped'; end if;
+  -- Answers are extra detail: never let an oversized set fail the import of the contact itself.
+  if pg_column_size(v_answers) > 16384 then v_answers := '{}'::jsonb; end if;
   insert into public.form_contacts as c (email, full_name, form_name, submitted_at, answers, source)
   values (v_email, nullif(left(btrim(coalesce(p_name, '')), 120), ''), nullif(left(btrim(coalesce(p_form, '')), 120), ''),
-          p_submitted, case when jsonb_typeof(p_answers) = 'object' then p_answers else '{}'::jsonb end, p_source)
+          p_submitted, v_answers, p_source)
   on conflict (email) do update set
     full_name = coalesce(excluded.full_name, c.full_name),
     form_name = coalesce(excluded.form_name, c.form_name),
     submitted_at = greatest(excluded.submitted_at, c.submitted_at),
-    answers = c.answers || excluded.answers
+    -- Merge with earlier answers; if that grows too big, keep only the newest.
+    answers = case when pg_column_size(c.answers || excluded.answers) <= 16384 then c.answers || excluded.answers else excluded.answers end
   returning (xmax = 0) into v_new;
   return case when v_new then 'added' else 'updated' end;
 end $$;
@@ -170,10 +174,13 @@ end $$;
 
 -- Queues one email per recipient from the program's address. At most 10 sends
 -- an hour and 2,000 recipients a send, so a slip can't flood the mail account.
-create function public.admin_outreach_send(p_subject text, p_body text, p_audience text, p_form text default null, p_contact uuid default null)
+-- p_expected is the number the admin confirmed; if the list changed since,
+-- nothing is sent. The count, the check and the send are one transaction, and
+-- the contacts are locked so nobody joins or leaves the list mid-send.
+create function public.admin_outreach_send(p_subject text, p_body text, p_audience text, p_expected integer, p_form text default null, p_contact uuid default null)
 returns integer language plpgsql security definer set search_path = '' as $$
 declare v_subject text := btrim(coalesce(p_subject, '')); v_body text := btrim(coalesce(p_body, ''));
-        v_id uuid; n int := 0; c record;
+        v_id uuid; n int := 0; c record; v_now int;
 begin
   if not private.is_admin() or auth.uid() is null then raise exception 'Admins only.' using hint = 'FORBIDDEN'; end if;
   if char_length(v_subject) not between 1 and 150 or char_length(v_body) not between 1 and 5000 then
@@ -183,8 +190,12 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('outreach:' || auth.uid()::text, 0));
   if (select count(*) from public.outreach_campaigns where created_by = auth.uid() and created_at > now() - interval '1 hour') >= 10 then
     raise exception 'That’s 10 sends this hour. Please wait before sending more.' using hint = 'RATE_LIMIT'; end if;
-  if (select count(*) from private.outreach_audience(p_audience, p_form, p_contact)) > 2000 then
+  lock table public.form_contacts in share row exclusive mode;
+  v_now := (select count(*) from private.outreach_audience(p_audience, p_form, p_contact));
+  if v_now > 2000 then
     raise exception 'That’s more than 2,000 people. Narrow it to one form first.' using hint = 'BAD_INPUT'; end if;
+  if p_expected is null or v_now <> p_expected then
+    raise exception 'The list changed: this would now reach % people. Check it and send again.', v_now using hint = 'STALE'; end if;
 
   insert into public.outreach_campaigns (subject, body, audience, form_name, created_by)
   values (v_subject, v_body, p_audience, nullif(btrim(coalesce(p_form, '')), ''), auth.uid()) returning id into v_id;
@@ -204,9 +215,9 @@ begin
 end $$;
 
 revoke execute on function public.admin_form_contacts_import(jsonb), public.admin_form_contact_delete(uuid),
-  public.admin_outreach_count(text, text, uuid), public.admin_outreach_send(text, text, text, text, uuid) from public, anon;
+  public.admin_outreach_count(text, text, uuid), public.admin_outreach_send(text, text, text, integer, text, uuid) from public, anon;
 grant execute on function public.admin_form_contacts_import(jsonb), public.admin_form_contact_delete(uuid),
-  public.admin_outreach_count(text, text, uuid), public.admin_outreach_send(text, text, text, text, uuid) to authenticated;
+  public.admin_outreach_count(text, text, uuid), public.admin_outreach_send(text, text, text, integer, text, uuid) to authenticated;
 
 -- Anyone holding the link in an outreach email can unsubscribe that address.
 create function public.form_contact_unsubscribe(p_token uuid) returns boolean

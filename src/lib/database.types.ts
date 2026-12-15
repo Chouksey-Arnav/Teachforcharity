@@ -2389,7 +2389,7 @@ export type Database = {
       admin_form_contacts_import: { Args: { p_rows: Json }; Returns: Json }
       admin_form_contact_delete: { Args: { p_id: string }; Returns: undefined }
       admin_outreach_count: { Args: { p_audience: string; p_form?: string | null; p_contact?: string | null }; Returns: number }
-      admin_outreach_send: { Args: { p_subject: string; p_body: string; p_audience: string; p_form?: string | null; p_contact?: string | null }; Returns: number }
+      admin_outreach_send: { Args: { p_subject: string; p_body: string; p_audience: string; p_expected: number; p_form?: string | null; p_contact?: string | null }; Returns: number }
       form_contact_unsubscribe: { Args: { p_token: string }; Returns: boolean }
       form_contact_intake: { Args: { p_email: string; p_name: string | null; p_form: string | null; p_submitted: string | null; p_answers: Json }; Returns: string }
       admin_comms_send: { Args: { p_student: string | null; p_all: boolean; p_body: string }; Returns: number }

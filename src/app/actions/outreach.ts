@@ -67,11 +67,15 @@ export async function sendOutreach(input: z.input<typeof send>): Promise<ActionS
   const v = send.safeParse(input);
   if (!v.success) return { ok: false, error: { message: v.error.issues[0]?.message ?? "Check the email and try again." } };
   const db = await adminDb();
-  const p = { p_audience: v.data.audience, p_form: v.data.form || null, p_contact: v.data.contactId ?? null };
-  const { data: now, error: countErr } = await db.rpc("admin_outreach_count", p);
-  if (countErr) return { ok: false, error: toActionError(countErr) };
-  if (now !== v.data.expected) return { ok: false, error: { message: `The list changed: this would now reach ${now} ${now === 1 ? "person" : "people"}. Check it and send again.` } };
-  const { data, error } = await db.rpc("admin_outreach_send", { p_subject: v.data.subject, p_body: v.data.body, ...p });
+  // The database checks the confirmed count and sends in one step, so the list can't change in between.
+  const { data, error } = await db.rpc("admin_outreach_send", {
+    p_subject: v.data.subject,
+    p_body: v.data.body,
+    p_audience: v.data.audience,
+    p_expected: v.data.expected,
+    p_form: v.data.form || null,
+    p_contact: v.data.contactId ?? null,
+  });
   if (error) return { ok: false, error: toActionError(error) };
   kickEmails();
   revalidatePath("/admin/outreach");
