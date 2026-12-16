@@ -3,7 +3,7 @@ export const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 export const SHOTS = process.env.SHOTS ?? "./tests/e2e/screenshots";
 export const PW = "E2eTest-2026";
 // The app server under test must run with ADMIN_EMAIL=e2e-admin@tfac-e2e.test and
-// ADMIN_PASSWORD_HASH set to the hash of this password (npm run admin:hash).
+// ADMIN_PASSWORD set to this password.
 export const ADMIN_PW = process.env.E2E_ADMIN_PASSWORD ?? "E2eAdmin-console-2026";
 export async function browser() {
   return chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });

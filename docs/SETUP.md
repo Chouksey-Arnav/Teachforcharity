@@ -33,8 +33,9 @@ The Supabase database (**Teach For Charity**, project ref `nkpdiglnyqgblqcqvbdp`
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | *optional, phone notifications* — from `npx web-push generate-vapid-keys` | no |
 | `VAPID_PRIVATE_KEY` | *optional* — the private half of the same pair. Never change it once set (every device would silently stop getting notifications) | **YES** |
 | `VAPID_SUBJECT` | *optional* — `mailto:` your program address | no |
+| `ADMIN_PASSWORD` | your own admin console password, 12+ characters (§4) | **YES** |
 
-> **Delete `ADMIN_PASSWORD`** from Vercel if it's there. The shared admin password no longer exists (§4).
+> **`ADMIN_PASSWORD`** is the admin console password (§4). Set it to your own password, 12+ characters, server only.
 
 3. Redeploy after adding variables.
 
@@ -86,8 +87,8 @@ the server log says exactly which variable is missing.
 
 **Getting in.** The site has no visible admin link. Scroll to the bottom of any public page and click the footer line that starts “Not affiliated with or endorsed by any school…”. It opens `/admin/login`, which asks for one thing: the admin password. You can also type `/admin/login` directly. The link is only a door; the lock is the password.
 
-1. **The admin password.** The server checks it against a salted scrypt hash; the plain password is never in the code or the browser. A correct password signs in the program's admin account (`smartcrickai@gmail.com`, or `ADMIN_EMAIL`), creating it and making it an admin the first time, and sets a signed, httpOnly cookie that lasts 12 hours. Every admin page and action checks that cookie and the admin role on the server, and the database checks the role again on its own. Wrong guesses are logged, and 8 wrong tries from one address (or 60 from everyone) in 15 minutes lock the page for 15 minutes.
-2. **Change the password before launch.** The repository is public, so anyone can read the built-in hash and try to guess the password offline. Run `npm run admin:hash`, type a long random passphrase, and paste the printed line into Vercel as `ADMIN_PASSWORD_HASH` (Production), then redeploy. Changing it signs every console session out.
+1. **The admin password.** The server checks it; it is never in the code or the browser. A correct password signs in the program's admin account (`smartcrickai@gmail.com`, or `ADMIN_EMAIL`), creating it and making it an admin the first time, and sets a signed, httpOnly cookie that lasts 12 hours. Every admin page and action checks that cookie and the admin role on the server, and the database checks the role again on its own. Wrong guesses are logged, and 8 wrong tries from one address (or 60 from everyone) in 15 minutes lock the page for 15 minutes.
+2. **Set your own password before launch.** In Vercel, **Settings → Environment Variables**, add `ADMIN_PASSWORD` (Production; never with a `NEXT_PUBLIC_` prefix) with any password you like, 12 characters or more, then redeploy. To change it later, edit it and redeploy; that signs every console session out. If you'd rather Vercel not store the password itself, set `ADMIN_PASSWORD_HASH` from `npm run admin:hash` instead; `ADMIN_PASSWORD` wins if both are set. Until either is set, the built-in password works, and its hash is readable in the public repository. **Admin → Settings & health** shows which one is in use.
 3. **Alert emails.** **Admin → Settings & health**: add at least one **alert email**. Safety reports and serious safety-scan flags are emailed there. Until one is set, nobody is notified.
 4. **More admins.** Anyone given the Admin role under **Admin → Settings** can see admin data in the database, but the console itself opens only with the admin password.
 

@@ -7,8 +7,8 @@
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=<local anon key> SUPABASE_SERVICE_ROLE_KEY=<local service key> \
  *   npx vitest run src/app/actions/admin-console.integration.test.ts
  *
- * The test makes its own admin password and passes only its hash to the app
- * (ADMIN_PASSWORD_HASH), the same way a deployment overrides the built-in one.
+ * The test makes its own random admin password and gives it to the app as
+ * ADMIN_PASSWORD, the same way a deployment sets its own on Vercel.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -75,9 +75,9 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
   let session: typeof import("@/lib/admin/session");
   let unsubscribe: typeof import("./unsubscribe");
   beforeAll(async () => {
-    const { hashAdminPassword } = await import("@/lib/admin/gate");
     process.env.ADMIN_EMAIL = ADMIN;
-    process.env.ADMIN_PASSWORD_HASH = hashAdminPassword(PASSWORD, randomBytes(16), 16384);
+    process.env.ADMIN_PASSWORD = PASSWORD;
+    delete process.env.ADMIN_PASSWORD_HASH;
     cleanup();
     actions = await import("./admin");
     outreach = await import("./outreach");
@@ -171,6 +171,21 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
     for (let i = 0; i < 8; i++) expect(await actions.adminUnlock(null, form({ password: `guess-${i}` }))).toMatchObject({ ok: false });
     expect(await actions.adminUnlock(null, form({ password: PASSWORD }))).toMatchObject({ ok: false, error: { message: expect.stringMatching(/Too many/) } });
     ip = "198.51.100.4";
+    expect(await redirectOf(actions.adminUnlock(null, form({ password: PASSWORD })))).toBe("/admin");
+  });
+
+  it("changing ADMIN_PASSWORD signs the console out and only the new one works", async () => {
+    const cookie = jar.get("tfac_admin")!;
+    process.env.ADMIN_PASSWORD = `${PASSWORD}-changed`;
+    try {
+      expect((await session.getAdminSession()).state).toBe("locked");
+      ip = "192.0.2.77";
+      expect(await actions.adminUnlock(null, form({ password: PASSWORD }))).toMatchObject({ ok: false });
+      expect(await redirectOf(actions.adminUnlock(null, form({ password: `${PASSWORD}-changed` })))).toBe("/admin");
+      expect(jar.get("tfac_admin")).not.toBe(cookie);
+    } finally {
+      process.env.ADMIN_PASSWORD = PASSWORD;
+    }
     expect(await redirectOf(actions.adminUnlock(null, form({ password: PASSWORD })))).toBe("/admin");
   });
 

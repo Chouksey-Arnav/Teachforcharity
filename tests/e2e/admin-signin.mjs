@@ -1,5 +1,5 @@
 // Admin console sign-in: the footer disclaimer line is the only way in, then one admin password.
-// The app server must run with ADMIN_EMAIL=e2e-admin@tfac-e2e.test and ADMIN_PASSWORD_HASH for
+// The app server must run with ADMIN_EMAIL=e2e-admin@tfac-e2e.test and ADMIN_PASSWORD set to
 // ADMIN_PW (see common.mjs). The password lock and outreach are also covered, without a browser,
 // by src/app/actions/admin-console.integration.test.ts against the same local stack.
 import { ADMIN_PW, BASE, browser, shot, step } from "./common.mjs";

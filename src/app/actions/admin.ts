@@ -15,7 +15,7 @@ import { logAppEvent } from "@/lib/audit";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { safeNext } from "@/lib/redirect";
 import { adminEmails } from "@/lib/admin/state";
-import { ADMIN_COOKIE, ADMIN_COOKIE_MAX_AGE, adminCookieKey, makeAdminCookie, verifyAdminPassword } from "@/lib/admin/gate";
+import { ADMIN_COOKIE, ADMIN_COOKIE_MAX_AGE, adminCookieKey, checkAdminPassword, makeAdminCookie } from "@/lib/admin/gate";
 import { SETUP_ERROR, findAuthUser, serviceOrNull } from "@/lib/auth/email-code";
 import { runSafetyScan } from "@/lib/safety/scanner";
 import { runAccountChecks } from "@/lib/verification/runner";
@@ -65,7 +65,7 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   }
   if (!allowed) return { ok: false, error: { message: TOO_MANY } };
 
-  const right = verifyAdminPassword(password);
+  const right = checkAdminPassword(password);
   const { error: recordErr } = await svc.rpc("admin_gate_result", { p_key: caller, p_ok: right });
   if (recordErr) console.error("[admin] admin_gate_result failed:", recordErr.message);
   if (!right) return { ok: false, error: { message: WRONG_PASSWORD } };
