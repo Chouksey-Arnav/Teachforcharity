@@ -1,17 +1,21 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { createClient } from "../supabase/server";
 import { createServiceClient } from "../supabase/admin";
 import { adminSessionState, type AdminSessionState } from "./state";
+import { ADMIN_COOKIE, adminCookieKey, readAdminCookie } from "./gate";
 
 /**
  * Admin console sign-in.
  *
- * Admins are ordinary accounts whose profile role is "admin". They sign in at
- * /admin/login with their email, then their password (set the first time by
- * proving the inbox with an emailed code). The database enforces the same
- * rule on its own: private.is_admin() is true only for role admin.
+ * Two locks, both checked on the server for every admin page and action:
+ * 1. the signed, httpOnly console cookie that only the admin password earns
+ *    (src/lib/admin/gate.ts), issued to one account and valid for 12 hours;
+ * 2. a Supabase session for that same account, whose profile role is admin.
+ *    The database enforces this on its own: private.is_admin() is true only
+ *    for role admin, so a page that forgot a check still gets no admin data.
  *
  * Every console query runs as the signed-in admin (not the service role), so
  * the activity log records which person did what.
@@ -28,9 +32,10 @@ export const getAdminSession = cache(async (): Promise<AdminSession> => {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return { state: "signed_out", userId: null, email: null, name: null };
+  const unlockedFor = readAdminCookie((await cookies()).get(ADMIN_COOKIE)?.value, adminCookieKey());
   const { data: profile } = await supabase.from("profiles").select("role, full_name, email").eq("id", claims.sub).maybeSingle();
   return {
-    state: adminSessionState({ role: profile?.role ?? "none" }),
+    state: adminSessionState({ role: profile?.role ?? "none", unlocked: unlockedFor === claims.sub }),
     userId: claims.sub,
     email: profile?.email ?? (typeof claims.email === "string" ? claims.email : null),
     name: profile?.full_name ?? null,
@@ -56,10 +61,7 @@ export async function adminDb() {
   return createClient();
 }
 
-/**
- * The service-role client, for the few console jobs the database can't do as
- * a user (draining the email queue, resetting another admin's two-factor).
- */
+/** The service-role client, for the few console jobs the database can't do as a user. */
 export async function adminServiceDb() {
   const session = await requireAdmin();
   const db = createServiceClient();

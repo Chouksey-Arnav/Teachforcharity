@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter, Source_Serif_4 } from "next/font/google";
 import { SITE } from "@/lib/site";
 import { JsonLd, siteGraph } from "@/lib/seo/json-ld";
-import { AdminDoor } from "@/components/admin-door";
 import "./globals.css";
 
 // The landing page's type everywhere: Inter for text, Source Serif 4 for headlines, Geist Mono for labels.
@@ -50,7 +49,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         <JsonLd data={siteGraph()} />
         {children}
-        <AdminDoor />
       </body>
     </html>
   );

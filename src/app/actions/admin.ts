@@ -1,30 +1,22 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies, headers } from "next/headers";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { toActionError, type ActionState } from "@/lib/errors";
 import { kickEmails } from "@/lib/email/kick";
 import { drainOutbox } from "@/lib/email/worker";
 import { emailProvider } from "@/lib/email/provider";
 import { SITE } from "@/lib/site";
-import { adminDb, adminServiceDb } from "@/lib/admin/session";
+import { adminDb } from "@/lib/admin/session";
 import { createClient } from "@/lib/supabase/server";
 import { logAppEvent } from "@/lib/audit";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { safeNext } from "@/lib/redirect";
-import { isAdminEmail, normalizeEmail } from "@/lib/admin/state";
-import { LEAKED_PASSWORD_MESSAGE, isLeakedPassword } from "@/lib/auth/pwned";
-import {
-  CODE_LENGTH,
-  CODE_MESSAGES,
-  SETUP_ERROR,
-  checkEmailCode,
-  clearEmailCode,
-  findAuthUser,
-  normalizeCode,
-  sendEmailCode,
-  serviceOrNull,
-} from "@/lib/auth/email-code";
+import { adminEmails } from "@/lib/admin/state";
+import { ADMIN_COOKIE, ADMIN_COOKIE_MAX_AGE, adminCookieKey, makeAdminCookie, verifyAdminPassword } from "@/lib/admin/gate";
+import { SETUP_ERROR, findAuthUser, serviceOrNull } from "@/lib/auth/email-code";
 import { runSafetyScan } from "@/lib/safety/scanner";
 import { runAccountChecks } from "@/lib/verification/runner";
 
@@ -43,141 +35,87 @@ function ok(message?: string): ActionState {
 }
 
 // ---------------------------------------------------------------------------
-// Sign in / out: the admin email, then a password. The first time (or after
-// "set a new password"), a 6-digit code emailed to that address proves the
-// inbox before any password can be set, so knowing the email isn't enough.
+// Sign in / out: one admin password, checked on the server against a hash
+// (src/lib/admin/gate.ts). A correct password signs in the program's admin
+// account and sets a signed, httpOnly console cookie. The database throttles
+// wrong guesses for everyone, and logs every try.
 // ---------------------------------------------------------------------------
-const NOT_ADMIN = "That email isn’t an admin account.";
-const WRONG_PASSWORD = "That password isn’t right. Try again, or set a new one below.";
+const WRONG_PASSWORD = "That password isn’t right.";
+const TOO_MANY = "Too many wrong tries. Please wait 15 minutes and try again.";
 
-type SignInStep = { email: string; step: "password" | "code" };
-
-/** True for the program's admin email(s), and for any account already given the admin role. */
-async function canBeAdmin(email: string): Promise<boolean | "error"> {
-  if (isAdminEmail(email)) return true;
-  return (await roleOf(email)) === "admin";
+/** Who is trying, for throttling: the first forwarded address (Vercel sets it), else a shared bucket. */
+async function callerKey(): Promise<string> {
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+  return `admin-gate:${ip}`;
 }
 
-/** The profile role for an email, read through a service-only database function (the service key can't read profiles directly). */
-async function roleOf(email: string): Promise<string | null | "error"> {
-  const svc = serviceOrNull();
-  if (!svc) return "error";
-  const { data, error } = await svc.rpc("admin_signin_role", { p_email: email });
-  if (error) {
-    console.error("[admin] admin_signin_role failed:", error.message);
-    return "error";
-  }
-  return data ?? null;
-}
-
-/** Step 1: the email. An admin with a password goes to the password step; otherwise we email a code. */
-export async function adminCheckEmail(_: ActionState<SignInStep>, form: FormData): Promise<ActionState<SignInStep>> {
-  const email = normalizeEmail(form.get("email"));
-  if (!z.string().email().safeParse(email).success) return { ok: false, error: { message: "Enter a valid email address." } };
-  const allowed = await canBeAdmin(email);
-  if (allowed === "error") return { ok: false, error: SETUP_ERROR };
-  if (!allowed) {
-    await logAppEvent(null, "admin.login_denied", "admin", null, { email });
-    return { ok: false, error: { message: NOT_ADMIN } };
-  }
-  const user = await findAuthUser(email);
-  if (user === "error") return { ok: false, error: SETUP_ERROR };
-  if (user?.confirmed && (await roleOf(email)) === "admin") return { ok: true, data: { email, step: "password" } };
-  return sendAdminCode(email);
-}
-
-/** "Set a new password": emails a fresh code to an admin email. */
-export async function adminRequestCode(input: { email: string }): Promise<ActionState<SignInStep>> {
-  const email = normalizeEmail(input?.email);
-  const allowed = await canBeAdmin(email);
-  if (allowed === "error") return { ok: false, error: SETUP_ERROR };
-  if (!allowed) return { ok: false, error: { message: NOT_ADMIN } };
-  return sendAdminCode(email);
-}
-
-async function sendAdminCode(email: string): Promise<ActionState<SignInStep>> {
-  const sent = await sendEmailCode({ email, purpose: "reset" });
-  if (!sent.ok) return { ok: false, error: sent.error };
-  await logAppEvent(null, "admin.code_sent", "admin", null, { email });
-  return { ok: true, data: { email, step: "code" } };
-}
-
-/** Step 2a: the password. Only admin accounts stay signed in. */
-export async function adminPasswordSignIn(_: ActionState, form: FormData): Promise<ActionState> {
-  const email = normalizeEmail(form.get("email"));
+export async function adminUnlock(_: ActionState, form: FormData): Promise<ActionState> {
   const password = String(form.get("password") ?? "");
-  if (!email || !password) return { ok: false, error: { message: "Enter your password." } };
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.user) {
-    await logAppEvent(null, "admin.login_failed", "admin", null, { email });
-    return { ok: false, error: { message: /rate limit/i.test(error?.message ?? "") ? "Too many attempts. Please wait a few minutes." : WRONG_PASSWORD } };
-  }
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
-  if (profile?.role !== "admin") {
-    await supabase.auth.signOut();
-    await logAppEvent(data.user.id, "admin.login_denied", "admin", data.user.id, { email });
-    return { ok: false, error: { message: NOT_ADMIN } };
-  }
-  await logAppEvent(data.user.id, "admin.login", "admin", data.user.id);
-  await recordSignInDevice(data.user.id);
-  redirect(adminNext(form.get("next")) ?? "/admin");
-}
-
-/**
- * Step 2b: the emailed code plus a new password. Creates the admin account if
- * there isn't one yet, or sets the password on the existing one, makes it an
- * admin (admin emails only) and signs in.
- */
-export async function adminSetPassword(_: ActionState, form: FormData): Promise<ActionState> {
-  const email = normalizeEmail(form.get("email"));
-  const password = String(form.get("password") ?? "");
-  const confirm = String(form.get("confirm") ?? "");
-  const code = normalizeCode(form.get("code"));
-  if (!code) return { ok: false, error: { message: `Enter the ${CODE_LENGTH}-digit code from the email.` } };
-  if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-    return { ok: false, error: { message: "Use at least 8 characters, with a letter and a number." } };
-  }
-  if (password.length > 72) return { ok: false, error: { message: "Use 72 characters or fewer." } };
-  if (password !== confirm) return { ok: false, error: { message: "The two passwords don’t match." } };
-  const allowed = await canBeAdmin(email);
-  if (allowed === "error") return { ok: false, error: SETUP_ERROR };
-  if (!allowed) return { ok: false, error: { message: NOT_ADMIN } };
-  if (await isLeakedPassword(password)) return { ok: false, error: { message: LEAKED_PASSWORD_MESSAGE } };
-
-  const check = await checkEmailCode(email, "reset", code);
-  if (check === "error") return { ok: false, error: SETUP_ERROR };
-  if (check !== "ok") return { ok: false, error: { message: CODE_MESSAGES[check] } };
-
+  if (!password) return { ok: false, error: { message: "Enter the admin password." } };
   const svc = serviceOrNull();
-  const user = await findAuthUser(email);
-  if (!svc || user === "error") return { ok: false, error: SETUP_ERROR };
-  let userId: string;
-  if (user) {
-    const { error } = await svc.auth.admin.updateUserById(user.id, { password, email_confirm: true });
-    if (error) return { ok: false, error: { message: /password/i.test(error.message) ? error.message : "We couldn’t set your password. Please try again." } };
-    userId = user.id;
-    // A new password signs out every other device, so a stolen session can't keep admin access.
-    const { error: revokeErr } = await svc.rpc("revoke_user_sessions", { p_user: userId });
-    if (revokeErr) console.error("[admin] could not sign out other devices:", revokeErr.message);
-  } else {
-    const { data, error } = await svc.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { role: "family", full_name: "Program admin" } });
-    if (error || !data.user) return { ok: false, error: { message: "We couldn’t create the admin account. Please try again." } };
+  const key = adminCookieKey();
+  if (!svc || !key) return { ok: false, error: SETUP_ERROR };
+
+  const caller = await callerKey();
+  const { data: allowed, error: throttleErr } = await svc.rpc("admin_gate_allowed", { p_key: caller });
+  if (throttleErr) {
+    console.error("[admin] admin_gate_allowed failed:", throttleErr.message);
+    return { ok: false, error: SETUP_ERROR };
+  }
+  if (!allowed) return { ok: false, error: { message: TOO_MANY } };
+
+  const right = verifyAdminPassword(password);
+  const { error: recordErr } = await svc.rpc("admin_gate_result", { p_key: caller, p_ok: right });
+  if (recordErr) console.error("[admin] admin_gate_result failed:", recordErr.message);
+  if (!right) return { ok: false, error: { message: WRONG_PASSWORD } };
+
+  // The program's admin account: created the first time, always an admin.
+  const email = adminEmails()[0];
+  const found = await findAuthUser(email);
+  if (found === "error") return { ok: false, error: SETUP_ERROR };
+  let userId = found?.id ?? null;
+  if (!userId) {
+    const { data, error } = await svc.auth.admin.createUser({
+      email,
+      password: randomBytes(32).toString("base64url"),
+      email_confirm: true,
+      user_metadata: { role: "family", full_name: "Program admin" },
+    });
+    if (error || !data.user) {
+      console.error("[admin] could not create the admin account:", error?.message);
+      return { ok: false, error: { message: "We couldn’t set up the admin account. Please try again." } };
+    }
     userId = data.user.id;
   }
-  await clearEmailCode(email, "reset");
-
-  // Admin emails become admins here; an existing admin just gets the new password.
   const { error: promoteErr } = await svc.rpc("admin_signin_promote", { p_user: userId });
   if (promoteErr) {
-    console.error("[admin] could not make the admin email an admin:", promoteErr.message);
-    return { ok: false, error: { message: "Your password is set, but we couldn’t switch on admin access. Please try again." } };
+    console.error("[admin] could not switch on admin access:", promoteErr.message);
+    return { ok: false, error: { message: "The password is right, but we couldn’t switch on admin access. Please try again." } };
   }
-  await logAppEvent(userId, "admin.password_set", "admin", userId);
 
+  // Sign that account in on this browser without emailing anything: the server
+  // makes a one-time sign-in token and redeems it straight away.
+  const { data: link, error: linkErr } = await svc.auth.admin.generateLink({ type: "magiclink", email });
+  const tokenHash = link?.properties?.hashed_token;
+  if (linkErr || !tokenHash) {
+    console.error("[admin] could not make a sign-in token:", linkErr?.message);
+    return { ok: false, error: SETUP_ERROR };
+  }
   const supabase = await createClient();
-  const { data: signedIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
-  if (signInErr || !signedIn.user) return { ok: false, error: { message: "Your password is set. Sign in with it now." } };
+  const { data: verified, error: verifyErr } = await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash });
+  if (verifyErr || verified.user?.id !== userId) {
+    console.error("[admin] could not sign the admin account in:", verifyErr?.message);
+    return { ok: false, error: SETUP_ERROR };
+  }
+
+  (await cookies()).set(ADMIN_COOKIE, makeAdminCookie(userId, key), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: ADMIN_COOKIE_MAX_AGE,
+  });
   await logAppEvent(userId, "admin.login", "admin", userId);
   await recordSignInDevice(userId);
   redirect(adminNext(form.get("next")) ?? "/admin");
@@ -187,26 +125,9 @@ export async function adminLogout() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims?.sub) await logAppEvent(data.claims.sub, "admin.logout", "admin", data.claims.sub);
+  (await cookies()).delete(ADMIN_COOKIE);
   await supabase.auth.signOut();
   redirect("/admin/login");
-}
-
-/** Removes another admin's authenticator (e.g. a lost phone) and signs them out everywhere. */
-export async function resetAdminTwoFactor(userId: string): Promise<ActionState> {
-  if (!uuid.safeParse(userId).success) return { ok: false, error: { message: "Invalid request." } };
-  const { db, session } = await adminServiceDb();
-  if (userId === session.userId) return { ok: false, error: { message: "Ask another admin to reset your two-factor." } };
-  const { data: target } = await db.from("profiles").select("role, email").eq("id", userId).maybeSingle();
-  if (target?.role !== "admin") return { ok: false, error: { message: "That account isn’t an admin." } };
-  const { data: factors, error } = await db.auth.admin.mfa.listFactors({ userId });
-  if (error) return { ok: false, error: { message: error.message } };
-  for (const f of factors.factors) {
-    const { error: delErr } = await db.auth.admin.mfa.deleteFactor({ userId, id: f.id });
-    if (delErr) return { ok: false, error: { message: delErr.message } };
-  }
-  await db.rpc("revoke_user_sessions", { p_user: userId });
-  await logAppEvent(session.userId, "admin.mfa_reset", "profile", userId, { email: target.email });
-  return ok(`Two-factor reset for ${target.email}. They’ll set it up again at their next sign-in.`);
 }
 
 /** A same-site path inside the admin console, or null. */
@@ -214,7 +135,6 @@ function adminNext(next: unknown): string | null {
   const n = safeNext(next, "");
   return n === "/admin" || n.startsWith("/admin/") || n.startsWith("/admin?") ? n : null;
 }
-
 
 // ---------------------------------------------------------------------------
 // People

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { adminEmails, adminSessionState, isAdminEmail } from "./state";
 
 describe("adminSessionState", () => {
-  it("opens the console for an admin, with or without two-factor", () => {
-    expect(adminSessionState({ role: "admin" })).toBe("ok");
+  it("opens the console only for an admin account that entered the admin password", () => {
+    expect(adminSessionState({ role: "admin", unlocked: true })).toBe("ok");
+    expect(adminSessionState({ role: "admin", unlocked: false })).toBe("locked");
+    expect(adminSessionState({ role: "admin" })).toBe("locked");
   });
-  it("refuses every other role", () => {
-    for (const role of ["family", "tutor", "reviewer", "none"]) expect(adminSessionState({ role })).toBe("not_admin");
+  it("refuses every other role, even with the console cookie", () => {
+    for (const role of ["family", "tutor", "reviewer", "none"]) expect(adminSessionState({ role, unlocked: true })).toBe("not_admin");
   });
   it("treats no profile as signed out", () => {
     expect(adminSessionState({ role: null })).toBe("signed_out");

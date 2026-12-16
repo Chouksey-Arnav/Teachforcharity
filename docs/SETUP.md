@@ -84,15 +84,14 @@ the server log says exactly which variable is missing.
 
 ## 4. The admin console (`/admin`)
 
-Admins are normal accounts with role `admin`. They sign in with their email, then their password. Two-factor sign-in is not required.
+**Getting in.** The site has no visible admin link. Scroll to the bottom of any public page and click the footer line that starts “Not affiliated with or endorsed by any school…”. It opens `/admin/login`, which asks for one thing: the admin password. You can also type `/admin/login` directly. The link is only a door; the lock is the password.
 
-1. **The program's admin (`smartcrickai@gmail.com`).** Go to `https://YOUR-URL/admin/login` and enter that email. The first time, the site emails a 6-digit code to it; enter the code with the password you want, and you're in. That creates the account if it doesn't exist and makes it an admin. Next time, the site asks only for the password. **Forgot it?** On the password step, choose "Email me a code to set a new one". To use a different admin email, set `ADMIN_EMAIL` in Vercel (comma-separated for more than one) and redeploy.
-2. **Alert emails.** **Admin → Settings & health**: add at least one **alert email**. Safety reports and serious safety-scan flags are emailed there. Until one is set, nobody is notified.
-3. **More admins:** they sign up, then an existing admin enters their email and picks **Admin** under **Admin → Settings → Partner reviewers** (the same form sets any role). They sign in at `/admin/login` with their email and password.
+1. **The admin password.** The server checks it against a salted scrypt hash; the plain password is never in the code or the browser. A correct password signs in the program's admin account (`smartcrickai@gmail.com`, or `ADMIN_EMAIL`), creating it and making it an admin the first time, and sets a signed, httpOnly cookie that lasts 12 hours. Every admin page and action checks that cookie and the admin role on the server, and the database checks the role again on its own. Wrong guesses are logged, and 8 wrong tries from one address (or 60 from everyone) in 15 minutes lock the page for 15 minutes.
+2. **Change the password before launch.** The repository is public, so anyone can read the built-in hash and try to guess the password offline. Run `npm run admin:hash`, type a long random passphrase, and paste the printed line into Vercel as `ADMIN_PASSWORD_HASH` (Production), then redeploy. Changing it signs every console session out.
+3. **Alert emails.** **Admin → Settings & health**: add at least one **alert email**. Safety reports and serious safety-scan flags are emailed there. Until one is set, nobody is notified.
+4. **More admins.** Anyone given the Admin role under **Admin → Settings** can see admin data in the database, but the console itself opens only with the admin password.
 
-**Getting to the sign-in page.** The site has no visible admin link. On a computer with a mouse, right-click any empty background on any page and it opens `/admin/login` (hold Shift for the browser's normal menu). Right-clicking text, links, buttons, pictures or form fields works as usual, and phones are unaffected. You can also type `/admin/login` directly. This is only a shortcut: the page still needs the admin email and its password.
-
-**The migration.** `20261214000100_admin_live.sql` makes `smartcrickai@gmail.com` an admin right away if that account already exists with a confirmed email. Either way, step 1 works.
+**The migrations.** `20261214000100_admin_live.sql` (live updates) and `20261215000100_admin_gate_outreach.sql` (password throttle, form sign-ups, outreach email) must both be applied for the console to sign in.
 
 **Live updates.** The console updates the moment the database changes. The database sends a tiny ping (just the table name) on a private Realtime channel, `admin:live`, that only a signed-in admin can join, and the open page re-reads its data. If the connection drops, the status in the top right says so and the page re-reads every 30 seconds until it's back. Nothing to configure; it uses the project's built-in Realtime.
 

@@ -20,7 +20,8 @@ Free, one-on-one band and orchestra lessons for North Carolina middle schoolers,
 | Message safety scanner (rule-based, no AI/API) + tests | `src/lib/safety/` |
 | Automated tutor account check (identity, profile, every message, conduct, attendance) + tests | `src/lib/verification/`, `/admin/checks` |
 | Parent approval links & parent portal | `src/app/(site)/guardian/` |
-| Admin console (email then password sign-in, live updates over a private Realtime channel, opened by right-clicking empty space) | `src/app/admin/`, `src/lib/admin/`, `src/components/admin/live.tsx`, `src/components/admin-door.tsx` |
+| Admin console (opened from the footer disclaimer line, one admin password checked against a hash, live updates over a private Realtime channel) | `src/app/admin/`, `src/lib/admin/`, `src/components/admin/live.tsx` |
+| Google Form sign-ups and email to them (CSV import or automatic, unsubscribe link in every email) | `src/app/admin/(console)/outreach/`, `src/lib/outreach/`, `src/app/api/forms/google/`, `docs/GOOGLE_FORMS.md` |
 | Phone notifications (web push) and the installable app | `src/lib/push/`, `public/sw.js`, `src/app/manifest.ts` |
 | Updates (the bell): one feed per account, and when messages are worth an email | `supabase/migrations/20261012000100_updates.sql`, `src/lib/updates.ts`, `/dashboard/updates` |
 | Dashboards (student/parent, tutor, partner reviewer) | `src/app/dashboard/` |
