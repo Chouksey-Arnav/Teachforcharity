@@ -159,6 +159,15 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
     expect(sql(`select recipients from public.outreach_campaigns`)).toBe("1");
   });
 
+  it("sends a test copy only to the admin, and adds one person by email", async () => {
+    const t = await outreach.sendOutreachTest({ subject: "Hello {first_name}", body: "Testing" });
+    expect(t).toMatchObject({ ok: true, data: { to: ADMIN } });
+    expect(sql(`select count(*) from public.email_outbox where template = 'form_outreach' and to_email = '${ADMIN}' and (payload->>'test')::boolean`)).toBe("1");
+    expect(await outreach.addFormContact({ email: "zed@outreach-e2e.test", name: "Zed" })).toMatchObject({ ok: true });
+    expect(sql(`select source from public.form_contacts where email = 'zed@outreach-e2e.test'`)).toBe("manual");
+    expect(await outreach.addFormContact({ email: "nope" })).toMatchObject({ ok: false });
+  });
+
   it("outreach refuses a session that hasn't entered the password", async () => {
     const cookie = jar.get("tfac_admin")!;
     jar.delete("tfac_admin");

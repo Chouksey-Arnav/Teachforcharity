@@ -35,6 +35,8 @@ export const smtpProvider: EmailProvider = {
       subject: email.subject,
       html: email.html,
       text: email.text,
+      ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+      ...(email.headers ? { headers: email.headers } : {}),
       attachments: email.attachments?.map((a) => ({
         filename: a.name,
         content: Buffer.from(a.content, "base64"),

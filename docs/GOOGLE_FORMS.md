@@ -71,11 +71,42 @@ function onFormSubmit(e) {
 The site answers 401 without the right secret and never sends email from this
 endpoint; it only adds or updates the person in the list.
 
+## Writing and sending
+
+In **Write an email**, choose who gets it (everyone, people never emailed, one
+form, or one person), write a subject and a plain message, and look at the
+preview. **Send a test to myself** sends a copy marked [Test] only to the admin
+account's own inbox. **Review and send** shows exactly how many people it will
+reach; **Send now** sends it. If the list changed in between, nothing is sent.
+
+The email looks like a normal email from the program, not a site notification:
+just your message, then a small line saying why they're getting it, the mailing
+address (`OUTREACH_MAILING_ADDRESS`), and an unsubscribe link. It also carries
+the standard one-click unsubscribe header, so Gmail and other mail apps show
+their own Unsubscribe button, and replies go to `EMAIL_REPLY_TO` if set.
+
+**Add one person** adds someone by email who signed up another way.
+
+## Sending from the real Teach for a Cause address
+
+Emails go out through the email settings already on Vercel (`EMAIL_PROVIDER`).
+With `smtp` and a Gmail account, a message is genuinely sent by that Gmail
+account, so it shows as from that address and passes Gmail's own checks.
+
+- `SMTP_USER` is the Gmail account that signs in; `SMTP_PASS` is a Google App
+  Password for it (Google Account, Security, 2-Step Verification, App passwords).
+- `EMAIL_FROM` should be the same address. If it's a different one, Gmail shows
+  the `SMTP_USER` address instead, unless you add `EMAIL_FROM` in that Gmail
+  account under Settings, Accounts, "Send mail as". The admin page warns you
+  when the two differ.
+- Gmail sends about 500 emails a day. For more, or for a custom domain like
+  `hello@teachforacause.org`, switch `EMAIL_PROVIDER` to Brevo and verify the
+  domain there (it gives you the DNS records to add).
+
 ## Limits that protect the mail account
 
 - At most 2,000 people per send and 10 sends an hour per admin.
 - Before sending, the console shows exactly how many people it will reach. If the
   list changed in the meantime (someone unsubscribed or signed up), nothing is sent
   and the new count is shown.
-- Gmail SMTP sends about 500 emails a day. For more, switch `EMAIL_PROVIDER` to Brevo
-  with a verified domain (SETUP.md).
+- At most 20 test copies an hour.

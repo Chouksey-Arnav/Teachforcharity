@@ -227,3 +227,44 @@ describe("outreach email", () => {
     expect(r.html).not.toContain("/dashboard/profile");
   });
 });
+
+describe("outreach email looks like a normal email", () => {
+  const TOKEN = crypto.randomUUID();
+  const p = { subject: "Spring sign-ups", body: "Hi {first_name},\n\nDetails: https://example.org/info?a=1&b=2.\n\nThanks", name: "Ada", unsubscribe_token: TOKEN };
+  it("has no banner heading and makes links clickable, safely", () => {
+    const r = renderEmail("form_outreach", p)!;
+    expect(r.html).not.toContain("<h1");
+    expect(r.html).toContain('<a href="https://example.org/info?a=1&amp;b=2"');
+    expect(r.html).toContain("b=2</a>.");
+    const evilLink = renderEmail("form_outreach", { ...p, body: 'https://x.org/"><script>alert(1)</script>' })!;
+    expect(evilLink.html).not.toContain("<script>");
+  });
+  it("carries one-click unsubscribe headers that point at the POST endpoint", () => {
+    const r = renderEmail("form_outreach", p)!;
+    expect(r.headers?.["List-Unsubscribe"]).toMatch(new RegExp(`^<https?://.+/api/unsubscribe\\?t=${TOKEN}>$`));
+    expect(r.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+  });
+  it("a test copy says so and has no unsubscribe link", () => {
+    const r = renderEmail("form_outreach", { subject: "Hello", body: "Body", name: "Test", test: true })!;
+    expect(r.subject).toBe("[Test] Hello");
+    expect(r.html).toContain("test copy sent only to you");
+    expect(r.html).not.toContain("/unsubscribe");
+    expect(r.headers).toBeUndefined();
+  });
+  it("uses EMAIL_REPLY_TO and OUTREACH_MAILING_ADDRESS when set", () => {
+    process.env.EMAIL_REPLY_TO = "hello@example.org";
+    process.env.OUTREACH_MAILING_ADDRESS = "123 Main St, Apex, NC";
+    try {
+      const r = renderEmail("form_outreach", p)!;
+      expect(r.replyTo).toBe("hello@example.org");
+      expect(r.html).toContain("123 Main St, Apex, NC");
+      expect(r.text).toContain("123 Main St, Apex, NC");
+    } finally {
+      delete process.env.EMAIL_REPLY_TO;
+      delete process.env.OUTREACH_MAILING_ADDRESS;
+    }
+  });
+  it("never lets a subject carry a new line (header injection)", () => {
+    expect(renderEmail("form_outreach", { ...p, subject: "Hi\r\nBcc: x@y.z" })!.subject).toBe("Hi Bcc: x@y.z");
+  });
+});
