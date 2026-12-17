@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
-import { ADMIN_COOKIE_MAX_AGE, adminCookieKey, adminPasswordHash, hashAdminPassword, makeAdminCookie, readAdminCookie, verifyAdminPassword } from "./gate";
+import { ADMIN_COOKIE_MAX_AGE, adminCookieKey, adminPasswordHash, adminPasswordIdentity, adminPlainPassword, checkAdminPassword, hashAdminPassword, makeAdminCookie, readAdminCookie, verifyAdminPassword } from "./gate";
 
 const KEY = Buffer.from("k".repeat(32));
 const USER = "11111111-2222-3333-4444-555555555555";
@@ -63,5 +63,42 @@ describe("admin cookie", () => {
     expect(adminCookieKey({ SUPABASE_SERVICE_ROLE_KEY: "svc", ADMIN_SESSION_SECRET: "s".repeat(40) })?.toString()).toBe("s".repeat(40));
     // too short to trust: falls back to the derived key
     expect(adminCookieKey({ SUPABASE_SERVICE_ROLE_KEY: "svc", ADMIN_SESSION_SECRET: "short" })).toEqual(a);
+  });
+});
+
+describe("ADMIN_PASSWORD", () => {
+  const PLAIN = "a placeholder password for tests";
+  it("is read from the environment, trimmed, and ignored when blank", () => {
+    expect(adminPlainPassword(`  ${PLAIN}\n`)).toBe(PLAIN);
+    expect(adminPlainPassword("   ")).toBeNull();
+    expect(adminPlainPassword(undefined)).toBeNull();
+  });
+  it("when set, only that password opens the console", () => {
+    expect(checkAdminPassword(PLAIN, PLAIN)).toBe(true);
+    expect(checkAdminPassword(PLAIN + " ", PLAIN)).toBe(false);
+    expect(checkAdminPassword(PLAIN.toUpperCase(), PLAIN)).toBe(false);
+    expect(checkAdminPassword("", PLAIN)).toBe(false);
+    expect(checkAdminPassword(undefined, PLAIN)).toBe(false);
+    expect(checkAdminPassword("x".repeat(201), PLAIN)).toBe(false);
+  });
+  it("when not set, falls back to the hash", () => {
+    const h = hashAdminPassword("hash-only password", randomBytes(16), 16384);
+    const prev = process.env.ADMIN_PASSWORD_HASH;
+    process.env.ADMIN_PASSWORD_HASH = h;
+    try {
+      expect(checkAdminPassword("hash-only password", null)).toBe(true);
+      expect(checkAdminPassword(PLAIN, null)).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env.ADMIN_PASSWORD_HASH;
+      else process.env.ADMIN_PASSWORD_HASH = prev;
+    }
+  });
+  it("changing it signs console sessions out, and the cookie never holds it", () => {
+    const c = makeAdminCookie(USER, KEY, Date.now(), adminPasswordIdentity(PLAIN));
+    expect(c).not.toContain(PLAIN);
+    expect(readAdminCookie(c, KEY, Date.now(), adminPasswordIdentity(PLAIN))).toBe(USER);
+    expect(readAdminCookie(c, KEY, Date.now(), adminPasswordIdentity("a different password"))).toBeNull();
+    expect(readAdminCookie(c, KEY, Date.now(), adminPasswordIdentity(null))).toBeNull();
+    expect(adminPasswordIdentity(PLAIN)).not.toContain(PLAIN);
   });
 });

@@ -1,18 +1,21 @@
 import "server-only";
-import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 
 /**
  * The admin console's lock: one shared admin password, checked on the server.
  *
- * Only a salted scrypt hash of the password lives in the code. The plain text
- * is never in the repository or in anything sent to a browser. A deployment
- * can replace the built-in password with its own by setting
- * ADMIN_PASSWORD_HASH (make one with `npm run admin:hash`).
+ * Where the password comes from, first match wins:
+ * 1. ADMIN_PASSWORD: the password itself, set as a server-only environment
+ *    variable on Vercel. Easiest to change: edit it there and redeploy.
+ * 2. ADMIN_PASSWORD_HASH: a salted scrypt hash (`npm run admin:hash`), for a
+ *    deployment that would rather not store the password itself anywhere.
+ * 3. The built-in hash below.
+ * The password is never in the repository or in anything sent to a browser.
  *
- * The repository is public, so anyone can read the hash below and try to
- * guess the password offline. scrypt makes each guess slow, but a short,
- * guessable password still falls. Set ADMIN_PASSWORD_HASH to the hash of a
- * long random password before real student data is in the system.
+ * The repository is public, so anyone can read the built-in hash below and
+ * try to guess that password offline. Set ADMIN_PASSWORD (or
+ * ADMIN_PASSWORD_HASH) to a long password of your own before real student
+ * data is in the system.
  *
  * A correct password earns a signed, httpOnly cookie (12 hours). Every admin
  * page and admin action checks that cookie on the server, and also that the
@@ -29,6 +32,37 @@ export const ADMIN_COOKIE_MAX_AGE = 12 * 60 * 60; // seconds
 export function adminPasswordHash(env: string | undefined = process.env.ADMIN_PASSWORD_HASH): string {
   const v = env?.trim();
   return v ? v : BUILT_IN_HASH;
+}
+
+/** The ADMIN_PASSWORD environment variable, if set. Surrounding spaces from a copy and paste are ignored. */
+export function adminPlainPassword(env: string | undefined = process.env.ADMIN_PASSWORD): string | null {
+  const v = env?.trim().normalize("NFKC");
+  return v ? v : null;
+}
+
+/** Which setting holds the admin password, for the console's health check. Never the password itself. */
+export function adminPasswordSource(): { source: "env" | "hash" | "built_in"; length?: number } {
+  const plain = adminPlainPassword();
+  if (plain) return { source: "env", length: [...plain].length };
+  return process.env.ADMIN_PASSWORD_HASH?.trim() ? { source: "hash" } : { source: "built_in" };
+}
+
+/**
+ * What the console cookie is tied to: changing the password, or where it comes
+ * from, signs every console session out. Only a digest goes into the cookie.
+ */
+export function adminPasswordIdentity(plain: string | null = adminPlainPassword()): string {
+  return plain ? "env:" + createHash("sha256").update("tfac-admin:" + plain).digest("base64url") : adminPasswordHash();
+}
+
+/** Checks a typed password against ADMIN_PASSWORD if set, otherwise against the hash. */
+export function checkAdminPassword(password: unknown, plain: string | null = adminPlainPassword()): boolean {
+  if (plain === null) return verifyAdminPassword(password);
+  if (typeof password !== "string" || password.length === 0 || password.length > 200) return false;
+  // Compare fixed-length digests so the time taken says nothing about the password.
+  const a = createHash("sha256").update(password.normalize("NFKC")).digest();
+  const b = createHash("sha256").update(plain).digest();
+  return timingSafeEqual(a, b);
 }
 
 /** Makes a hash in the format above. Used by `npm run admin:hash` and tests. */
@@ -78,7 +112,7 @@ function sign(key: Buffer, body: string): string {
  * The hash version ties the cookie to the current password: changing
  * ADMIN_PASSWORD_HASH signs every console session out.
  */
-export function makeAdminCookie(userId: string, key: Buffer, now = Date.now(), hash = adminPasswordHash()): string {
+export function makeAdminCookie(userId: string, key: Buffer, now = Date.now(), hash = adminPasswordIdentity()): string {
   const exp = Math.floor(now / 1000) + ADMIN_COOKIE_MAX_AGE;
   const hv = createHmac("sha256", key).update(hash).digest("base64url").slice(0, 12);
   const body = `v1.${userId}.${exp}.${hv}`;
@@ -86,7 +120,7 @@ export function makeAdminCookie(userId: string, key: Buffer, now = Date.now(), h
 }
 
 /** The user id a valid, unexpired cookie was issued to, or null. */
-export function readAdminCookie(value: string | undefined, key: Buffer | null, now = Date.now(), hash = adminPasswordHash()): string | null {
+export function readAdminCookie(value: string | undefined, key: Buffer | null, now = Date.now(), hash = adminPasswordIdentity()): string | null {
   if (!value || !key) return null;
   const parts = value.split(".");
   if (parts.length !== 5 || parts[0] !== "v1") return null;

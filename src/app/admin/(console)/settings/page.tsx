@@ -6,6 +6,7 @@ import { SettingsForm, RoleForm } from "@/components/admin/settings-forms";
 import { PartnerEditor } from "@/components/admin/partner-editor";
 import { emailProvider } from "@/lib/email/provider";
 import { SITE } from "@/lib/site";
+import { adminPasswordSource } from "@/lib/admin/gate";
 
 export const metadata: Metadata = { title: "Settings & health" };
 
@@ -101,6 +102,26 @@ export default async function SettingsPage() {
               detail={`Last scan ${when(health.last_moderation?.started_at)}${health.last_moderation?.error ? ` — error: ${health.last_moderation.error}` : ""} · ${health.unscanned_messages} messages waiting`}
             />
             <Check ok={health.settings.admin_emails.length > 0 || (reviewers ?? []).some((r) => r.role === "admin")} label="Someone receives safety alerts" detail={health.settings.admin_emails.join(", ") || "Add an alert email on the left."} />
+            {(() => {
+              const pw = adminPasswordSource();
+              const strong = pw.source === "hash" || (pw.source === "env" && (pw.length ?? 0) >= 12);
+              return (
+                <Check
+                  ok={strong}
+                  warn
+                  label="Admin password (ADMIN_PASSWORD)"
+                  detail={
+                    pw.source === "env"
+                      ? strong
+                        ? "Your own password is set."
+                        : `Your own password is set, but it is only ${pw.length} characters. Use 12 or more.`
+                      : pw.source === "hash"
+                        ? "Set as a hash (ADMIN_PASSWORD_HASH)."
+                        : "Still the built-in password, whose hash is in the public repository. Set ADMIN_PASSWORD on Vercel and redeploy."
+                  }
+                />
+              );
+            })()}
             <Check ok={Boolean(SITE.contactEmail)} warn label="Public contact email (NEXT_PUBLIC_CONTACT_EMAIL)" detail={SITE.contactEmail || "Shown in the footer and legal pages."} />
           </ul>
           <p className="mt-3 text-xs text-muted">Values are never shown here — only whether each one is set. Database extensions: {health.extensions.join(", ")}.</p>

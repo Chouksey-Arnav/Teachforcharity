@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Makes a value for ADMIN_PASSWORD_HASH, so a deployment can use its own admin
-// password instead of the built-in one. The password is read from the prompt
+// Makes a value for ADMIN_PASSWORD_HASH. Most deployments can simply set
+// ADMIN_PASSWORD (the password itself) on Vercel instead; use this only if you'd
+// rather Vercel never stores the password. ADMIN_PASSWORD wins if both are set. The password is read from the prompt
 // (not the command line, so it stays out of your shell history) and never stored.
 //
 //   npm run admin:hash
