@@ -50,6 +50,15 @@ begin
   execute 'reset role';
   if (select source || ' ' || full_name || ' ' || form_name from public.form_contacts where email='zoe@example.test') <> 'manual Zoe Spring' then
     raise exception 'FAIL added contact details'; end if;
+  -- Re-adding someone from a form import keeps their original sign-up date.
+  perform private.form_contact_upsert('old@example.test', 'Old', 'Fall', '2026-01-02T03:04:05Z', '{}'::jsonb, 'import');
+  perform pg_temp.act_as(adm);
+  if public.admin_form_contact_add('Old@example.test', null, null) <> 'updated' then raise exception 'FAIL re-add imported'; end if;
+  execute 'reset role';
+  if (select submitted_at from public.form_contacts where email='old@example.test') <> '2026-01-02T03:04:05Z'::timestamptz then
+    raise exception 'FAIL re-add changed the sign-up date'; end if;
+  if (select submitted_at from public.form_contacts where email='zoe@example.test') is null then
+    raise exception 'FAIL a new manual contact has no sign-up date'; end if;
   perform pg_temp.act_as(fam);
   begin
     perform public.admin_form_contact_add('x@example.test');

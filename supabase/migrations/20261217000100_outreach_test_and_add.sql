@@ -29,7 +29,10 @@ language plpgsql security definer set search_path = '' as $$
 declare v text;
 begin
   if not private.is_admin() or auth.uid() is null then raise exception 'Admins only.' using hint = 'FORBIDDEN'; end if;
-  v := private.form_contact_upsert(p_email, p_name, p_form, now(), '{}'::jsonb, 'manual');
+  -- Keep the original sign-up date of someone already on the list: a null date leaves it as it was.
+  v := private.form_contact_upsert(p_email, p_name, p_form,
+    case when exists (select 1 from public.form_contacts c where c.email = lower(btrim(coalesce(p_email, '')))) then null else now() end,
+    '{}'::jsonb, 'manual');
   if v = 'skipped' then raise exception 'That isn’t a valid email address.' using hint = 'BAD_INPUT'; end if;
   perform private.audit('outreach.contact_added', 'form_contacts', null, jsonb_build_object('result', v));
   return v;
