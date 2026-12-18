@@ -90,3 +90,36 @@ export async function deleteFormContact(id: string): Promise<ActionState> {
   revalidatePath("/admin/outreach");
   return { ok: true, message: "Removed." };
 }
+
+const draft = z.object({
+  subject: z.string().trim().min(1, "Write a subject.").max(150, "Keep the subject under 150 characters."),
+  body: z.string().trim().min(1, "Write a message.").max(5000, "Keep the message under 5,000 characters."),
+});
+
+/** Sends a test copy only to the signed-in admin's own inbox. */
+export async function sendOutreachTest(input: z.input<typeof draft>): Promise<ActionState<{ to: string }>> {
+  const v = draft.safeParse(input);
+  if (!v.success) return { ok: false, error: { message: v.error.issues[0]?.message ?? "Check the email and try again." } };
+  const db = await adminDb();
+  const { data, error } = await db.rpc("admin_outreach_test", { p_subject: v.data.subject, p_body: v.data.body });
+  if (error) return { ok: false, error: toActionError(error) };
+  kickEmails();
+  return { ok: true, data: { to: data ?? "" }, message: `Test sent to ${data}. It should arrive in a minute or so.` };
+}
+
+const person = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(254),
+  name: z.string().trim().max(120).optional(),
+  form: z.string().trim().max(120).optional(),
+});
+
+/** Adds one person by email (someone who signed up outside the form). */
+export async function addFormContact(input: z.input<typeof person>): Promise<ActionState> {
+  const v = person.safeParse(input);
+  if (!v.success) return { ok: false, error: { message: v.error.issues[0]?.message ?? "Check the details and try again." } };
+  const db = await adminDb();
+  const { data, error } = await db.rpc("admin_form_contact_add", { p_email: v.data.email, p_name: v.data.name || null, p_form: v.data.form || null });
+  if (error) return { ok: false, error: toActionError(error) };
+  revalidatePath("/admin/outreach");
+  return { ok: true, message: data === "added" ? `Added ${v.data.email}.` : `${v.data.email} was already on the list; details updated.` };
+}

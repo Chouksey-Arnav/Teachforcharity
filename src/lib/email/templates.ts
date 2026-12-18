@@ -8,6 +8,10 @@ export interface RenderedEmail {
   html: string;
   text: string;
   attachments?: { name: string; content: string }[]; // base64 content
+  /** Extra mail headers (e.g. List-Unsubscribe). */
+  headers?: Record<string, string>;
+  /** Where replies go, if not the sender. */
+  replyTo?: string;
 }
 
 type P = Record<string, unknown>;
@@ -874,23 +878,67 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         cta: { label: "Open activity log", href: link("/admin/activity") },
       });
 
-    case "form_outreach": {
-      // Written by an admin in the console and sent to people who filled out a
-      // Teach for a Cause Google Form. Plain text in, escaped here; {first_name}
-      // and {name} are filled in. Always carries a one-click unsubscribe link.
-      const body = personalize(str(p.body), str(p.name) || null);
-      const subject = personalize(str(p.subject), str(p.name) || null).slice(0, 150);
-      const unsub = link(`/unsubscribe?t=${encodeURIComponent(str(p.unsubscribe_token))}`);
-      const paras = body.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
-      return make(subject, {
-        heading: subject,
-        paragraphs: paras.map((x) => esc(x).replace(/\n/g, "<br>")),
-        textLines: [body, "", `Unsubscribe: ${unsub}`],
-        footer: `You’re getting this because you filled out a ${esc(SITE.name)} form. <a href="${esc(unsub)}" style="color:#1F5446">Unsubscribe</a> and we won’t email you again.`,
-      });
-    }
+    case "form_outreach":
+      return renderOutreach(p);
 
     default:
       return null;
   }
+}
+
+/** Escaped text with http(s) links made clickable. Input is plain text; output is safe HTML. */
+export function linkify(text: string): string {
+  return esc(text).replace(/https?:\/\/[^\s<]+/g, (m) => {
+    const trail = m.match(/[.,!?;:)\]]+$/)?.[0] ?? "";
+    const url = trail ? m.slice(0, -trail.length) : m;
+    return `<a href="${url}" style="color:#1F5446">${url}</a>${trail}`;
+  });
+}
+
+/**
+ * An email an admin wrote in the console to people who filled out a Teach for
+ * a Cause Google Form. It looks like a normal email from a person, not a site
+ * notification: no banner or big heading, just the message, then a small
+ * footer with the one-click unsubscribe link (and the program's mailing
+ * address when OUTREACH_MAILING_ADDRESS is set). {first_name} and {name} are
+ * filled in. A test copy (p.test) goes only to the admin and says so.
+ */
+function renderOutreach(p: P): RenderedEmail {
+  const name = str(p.name) || null;
+  const body = personalize(str(p.body), name);
+  const subject = personalize(str(p.subject), name).replace(/[\r\n]+/g, " ").slice(0, 150);
+  const test = p.test === true;
+  const token = str(p.unsubscribe_token);
+  const unsub = token ? link(`/unsubscribe?t=${encodeURIComponent(token)}`) : "";
+  const address = (process.env.OUTREACH_MAILING_ADDRESS ?? "").trim();
+  const paras = body.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+  const footerLines = [
+    test
+      ? "This is a test copy sent only to you. The real email adds an unsubscribe link here."
+      : `You’re getting this because you filled out a ${SITE.name} form.`,
+    ...(address ? [address] : []),
+  ];
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:#ffffff">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:24px 16px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
+      <tr><td style="font:400 15px/1.65 Arial,Helvetica,sans-serif;color:#202124">
+        ${paras.map((x) => `<p style="margin:0 0 14px">${linkify(x).replace(/\n/g, "<br>")}</p>`).join("\n        ")}
+      </td></tr>
+      <tr><td style="padding-top:22px;border-top:1px solid #e8e8e8;font:400 12px/1.6 Arial,Helvetica,sans-serif;color:#80868b">
+        ${footerLines.map(esc).join("<br>")}${unsub ? `<br><a href="${esc(unsub)}" style="color:#80868b">Unsubscribe</a>` : ""}
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`;
+  const text = [body, "", "--", ...footerLines, ...(unsub ? [`Unsubscribe: ${unsub}`] : [])].join("\n");
+  const replyTo = (process.env.EMAIL_REPLY_TO ?? "").trim();
+  return {
+    subject: test ? `[Test] ${subject}` : subject,
+    html,
+    text,
+    // One-click unsubscribe (RFC 8058): mail apps show their own unsubscribe button.
+    headers: token ? { "List-Unsubscribe": `<${link(`/api/unsubscribe?t=${encodeURIComponent(token)}`)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
+    replyTo: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(replyTo) ? replyTo : undefined,
+  };
 }

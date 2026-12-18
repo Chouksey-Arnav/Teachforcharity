@@ -30,6 +30,8 @@ export const brevoProvider: EmailProvider = {
       subject: email.subject,
       htmlContent: email.html,
       textContent: email.text,
+      ...(email.replyTo ? { replyTo: { email: email.replyTo } } : {}),
+      ...(email.headers ? { headers: email.headers } : {}),
       ...(email.attachments?.length ? { attachment: email.attachments } : {}),
       tags: [tag || "transactional"],
     };

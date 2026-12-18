@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { adminDb } from "@/lib/admin/session";
 import { AdminPage, Empty, Panel, SearchBox, Stat, ago, when } from "@/components/admin/ui";
-import { ComposeOutreach, ImportContacts, RemoveContactButton } from "@/components/admin/outreach";
+import { AddContact, ComposeOutreach, ImportContacts, RemoveContactButton } from "@/components/admin/outreach";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
 import { emailProvider } from "@/lib/email/provider";
@@ -62,6 +62,11 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
   const missing = provider.missingConfig();
   const from = `${process.env.EMAIL_FROM_NAME || "Teach for a Cause"} <${process.env.EMAIL_FROM || "the program’s address"}>`;
   const webhookOn = Boolean(process.env.FORMS_WEBHOOK_SECRET?.trim());
+  // Gmail sends only as the signed-in account (or an alias set up in Gmail): a different EMAIL_FROM is rewritten.
+  const fromAddr = (process.env.EMAIL_FROM ?? "").trim().toLowerCase();
+  const smtpUser = (process.env.SMTP_USER ?? "").trim().toLowerCase();
+  const gmailMismatch = provider.name === "smtp" && /gmail\.com$/i.test(process.env.SMTP_HOST ?? "") && fromAddr !== "" && smtpUser !== "" && fromAddr !== smtpUser;
+  const noAddress = !(process.env.OUTREACH_MAILING_ADDRESS ?? "").trim();
 
   return (
     <AdminPage
@@ -83,6 +88,23 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
         </div>
       )}
 
+      {gmailMismatch && (
+        <div className="mb-5">
+          <Notice tone="warning">
+            Emails are sent through the Gmail account in SMTP_USER, but EMAIL_FROM is a different address. Gmail will show the SMTP_USER address as the
+            sender unless EMAIL_FROM is added in that Gmail account under Settings, Accounts, “Send mail as”.
+          </Notice>
+        </div>
+      )}
+      {noAddress && (
+        <div className="mb-5">
+          <Notice tone="warning">
+            Add the program’s mailing address as OUTREACH_MAILING_ADDRESS on Vercel. US law (CAN-SPAM) expects one in emails like these, and it makes them look
+            more trustworthy. It appears in small print at the bottom.
+          </Notice>
+        </div>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel title="Write an email">
           {totals.count ? <ComposeOutreach forms={forms} contacts={contacts.filter((c) => !c.unsubscribed_at).map((c) => ({ id: c.id, email: c.email, name: c.full_name }))} from={from} /> : <Empty>Import your form’s responses first.</Empty>}
@@ -96,6 +118,11 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
           </p>
         </Panel>
       </div>
+
+      <Panel title="Add one person" className="mt-5">
+        <p className="mb-3 text-sm text-muted">For someone who signed up another way. They get the same unsubscribe link as everyone else.</p>
+        <AddContact forms={forms} />
+      </Panel>
 
       <Panel title="Sent" className="mt-5" flush>
         {!campaigns.length ? (

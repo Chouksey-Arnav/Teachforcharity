@@ -6,7 +6,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { AdminButton } from "./admin-button";
-import { countOutreach, deleteFormContact, importFormContacts, sendOutreach } from "@/app/actions/outreach";
+import { addFormContact, countOutreach, deleteFormContact, importFormContacts, sendOutreach, sendOutreachTest } from "@/app/actions/outreach";
 import { parseFormResponses, personalize } from "@/lib/outreach/csv";
 import type { ActionState } from "@/lib/errors";
 
@@ -110,6 +110,7 @@ export function ComposeOutreach({ forms, contacts, from }: { forms: string[]; co
   const [confirming, setConfirming] = useState<number | null>(null);
   const [res, setRes] = useState<ActionState<unknown>>(null);
   const [pending, start] = useTransition();
+  const [testing, startTest] = useTransition();
   const target = { audience, form: audience === "form" ? form : undefined, contactId: audience === "one" ? contactId : undefined };
   const sample = contacts.find((c) => (audience === "one" ? c.id === contactId : true))?.name ?? "Pat Lee";
   const reset = () => (setConfirming(null), setRes(null));
@@ -166,6 +167,17 @@ export function ComposeOutreach({ forms, contacts, from }: { forms: string[]; co
         </div>
       )}
       {res && (res.ok ? <Notice tone="success">{res.message}</Notice> : <Notice tone="danger">{res.error.message}</Notice>)}
+      {confirming === null && (
+        <Button
+          type="button"
+          variant="secondary"
+          pending={testing}
+          disabled={!subject.trim() || !body.trim()}
+          onClick={() => startTest(async () => setRes(await sendOutreachTest({ subject, body })))}
+        >
+          Send a test to myself
+        </Button>
+      )}
       {confirming === null ? (
         <Button
           type="button"
@@ -216,4 +228,54 @@ export function ComposeOutreach({ forms, contacts, from }: { forms: string[]; co
 
 export function RemoveContactButton({ id }: { id: string }) {
   return <AdminButton label="Remove" variant="ghost" run={() => deleteFormContact(id)} />;
+}
+
+/** Add one person by email, for someone who signed up outside the form. */
+export function AddContact({ forms }: { forms: string[] }) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [form, setForm] = useState("");
+  const [res, setRes] = useState<ActionState>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Email" htmlFor="add-email">
+          <Input id="add-email" type="email" value={email} onChange={(e) => (setRes(null), setEmail(e.target.value))} maxLength={254} />
+        </Field>
+        <Field label="Name" htmlFor="add-name" optional>
+          <Input id="add-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
+        </Field>
+        <Field label="Form" htmlFor="add-form" optional>
+          <Input id="add-form" list="add-form-list" value={form} onChange={(e) => setForm(e.target.value)} maxLength={120} />
+          <datalist id="add-form-list">
+            {forms.map((f) => (
+              <option key={f} value={f} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+      {res && (res.ok ? <Notice tone="success">{res.message}</Notice> : <Notice tone="danger">{res.error.message}</Notice>)}
+      <Button
+        type="button"
+        variant="secondary"
+        pending={pending}
+        disabled={!email.trim()}
+        onClick={() =>
+          start(async () => {
+            const r = await addFormContact({ email, name, form });
+            setRes(r);
+            if (r?.ok) {
+              setEmail("");
+              setName("");
+              router.refresh();
+            }
+          })
+        }
+      >
+        Add person
+      </Button>
+    </div>
+  );
 }
