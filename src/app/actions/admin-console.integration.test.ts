@@ -66,7 +66,8 @@ function cleanup() {
   sql(`delete from auth.users where email = '${ADMIN}';
        delete from private.admin_gate_attempts;
        delete from public.email_outbox where template = 'form_outreach';
-       delete from public.outreach_campaigns; delete from public.form_contacts where email like '%@outreach-e2e.test';`);
+       delete from public.outreach_campaigns; delete from public.form_contacts where email like '%@outreach-e2e.test';
+       delete from public.audit_log where action like 'email.test_%' and data->>'to' like '%@outreach-e2e.test';`);
 }
 
 describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeout: 60_000 }, () => {
@@ -85,6 +86,26 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
     unsubscribe = await import("./unsubscribe");
   });
   afterAll(cleanup);
+
+  it("names a missing database update instead of blaming email", async () => {
+    const reload = async () => {
+      sql(`notify pgrst, 'reload schema'`);
+      await new Promise((r) => setTimeout(r, 1500));
+    };
+    sql(`alter function public.admin_gate_allowed(text) rename to admin_gate_allowed_hidden`);
+    try {
+      await reload();
+      const r = await actions.adminUnlock(null, form({ password: PASSWORD }));
+      expect(r).toMatchObject({ ok: false, error: { code: "ADMIN_DB_MISSING" } });
+      expect(JSON.stringify(r)).not.toMatch(/email sign-up/i);
+      expect(jar.has("tfac_admin")).toBe(false);
+      const { missingAdminDbUpdates } = await import("@/lib/admin/setup");
+      expect((await missingAdminDbUpdates())?.map((u) => u.marker)).toEqual(["admin_gate_allowed"]);
+    } finally {
+      sql(`alter function public.admin_gate_allowed_hidden(text) rename to admin_gate_allowed`);
+      await reload();
+    }
+  });
 
   it("refuses a wrong password, sets nothing and logs the try", async () => {
     const r = await actions.adminUnlock(null, form({ password: "not-it" }));
@@ -166,6 +187,34 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
     expect(await outreach.addFormContact({ email: "zed@outreach-e2e.test", name: "Zed" })).toMatchObject({ ok: true });
     expect(sql(`select source from public.form_contacts where email = 'zed@outreach-e2e.test'`)).toBe("manual");
     expect(await outreach.addFormContact({ email: "nope" })).toMatchObject({ ok: false });
+  });
+
+  it("delivers the queued emails through the real mail sender, from the program's address, and logs it", async () => {
+    // The local stack's mail catcher (Mailpit) stands in for Gmail.
+    const MAIL = "http://127.0.0.1:54324/api/v1";
+    await fetch(`${MAIL}/messages`, { method: "DELETE" });
+    const { drainOutbox } = await import("@/lib/email/worker");
+    const res = await drainOutbox();
+    expect(res).toMatchObject({ configured: true });
+    expect(sql(`select count(*) from public.email_outbox where template = 'form_outreach' and status <> 'sent'`)).toBe("0");
+    const list = (await (await fetch(`${MAIL}/messages`)).json()) as { messages: { ID: string; Subject: string; From: { Address: string; Name: string }; To: { Address: string }[] }[] };
+    const ada = list.messages.find((m) => m.To[0]?.Address === "ada@outreach-e2e.test");
+    expect(ada?.Subject).toBe("Hi Ada");
+    expect(ada?.From).toMatchObject({ Address: process.env.EMAIL_FROM, Name: "Teach for a Cause" });
+    const test = list.messages.find((m) => m.To[0]?.Address === ADMIN && m.Subject.startsWith("[Test]"));
+    expect(test?.Subject).toBe("[Test] Hello Test");
+    const headers = (await (await fetch(`${MAIL}/message/${ada!.ID}/headers`)).json()) as Record<string, string[]>;
+    expect(headers["List-Unsubscribe"]?.[0]).toMatch(/\/api\/unsubscribe\?t=/);
+    expect(headers["List-Unsubscribe-Post"]?.[0]).toBe("List-Unsubscribe=One-Click");
+    // Nobody who unsubscribed got anything.
+    expect(list.messages.some((m) => m.To[0]?.Address === "ben@outreach-e2e.test")).toBe(false);
+
+    // The Settings test email goes out and leaves a line in the activity log.
+    const sent = await actions.sendTestEmail("check@outreach-e2e.test");
+    expect(sent).toMatchObject({ ok: true });
+    expect(sql(`select count(*) from public.audit_log where action = 'email.test_sent' and data->>'to' = 'check@outreach-e2e.test'`)).toBe("1");
+    const after = (await (await fetch(`${MAIL}/messages`)).json()) as { messages: { To: { Address: string }[] }[] };
+    expect(after.messages.some((m) => m.To[0]?.Address === "check@outreach-e2e.test")).toBe(true);
   });
 
   it("outreach refuses a session that hasn't entered the password", async () => {

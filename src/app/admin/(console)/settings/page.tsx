@@ -7,6 +7,8 @@ import { PartnerEditor } from "@/components/admin/partner-editor";
 import { emailProvider } from "@/lib/email/provider";
 import { SITE } from "@/lib/site";
 import { adminPasswordSource } from "@/lib/admin/gate";
+import { missingAdminDbUpdates } from "@/lib/admin/setup";
+import { senderInfo } from "@/lib/email/sender";
 
 export const metadata: Metadata = { title: "Settings & health" };
 
@@ -37,11 +39,12 @@ const set = (k: string) => Boolean(process.env[k]?.trim());
 
 export default async function SettingsPage() {
   const db = await adminDb();
-  const [{ data: h }, { data: partners }, { data: reviewers }, { data: http }] = await Promise.all([
+  const [{ data: h }, { data: partners }, { data: reviewers }, { data: http }, missingUpdates] = await Promise.all([
     db.rpc("admin_health"),
     db.from("partners").select("*").order("created_at"),
     db.from("profiles").select("id, full_name, email, role").in("role", ["reviewer", "admin"]).order("role"),
     db.rpc("admin_cron_http"),
+    missingAdminDbUpdates(),
   ]);
   // pg_cron marks a run "succeeded" once the request is queued; this is what the app actually answered.
   const admins = (reviewers ?? []).filter((r) => r.role === "admin");
@@ -69,12 +72,34 @@ export default async function SettingsPage() {
             <Check
               ok={admins.length > 0}
               label="At least one admin account"
-              detail={`${admins.length} admin${admins.length === 1 ? "" : "s"}. Admins sign in with email and password; two-factor is optional.`}
+              detail={`${admins.length} admin${admins.length === 1 ? "" : "s"}. The console opens with the admin password, which signs in the program’s admin account.`}
+            />
+            <Check
+              ok={missingUpdates !== null && missingUpdates.length === 0}
+              label="Admin database updates"
+              detail={
+                missingUpdates === null
+                  ? "Couldn’t check the database just now."
+                  : missingUpdates.length
+                    ? `Not run yet: ${missingUpdates.map((u) => u.file).join(", ")}`
+                    : "All admin console updates are in the database."
+              }
             />
             <Check ok={set("SUPABASE_SERVICE_ROLE_KEY")} label="Database service key (SUPABASE_SERVICE_ROLE_KEY)" />
             <Check ok={set("NEXT_PUBLIC_SUPABASE_URL") && set("NEXT_PUBLIC_SUPABASE_ANON_KEY")} label="Supabase URL + publishable key" />
             <Check ok={Boolean(siteUrl) && !siteUrl.includes("localhost")} label="Site URL (NEXT_PUBLIC_SITE_URL)" detail={siteUrl || "Not set — email links will point to localhost."} />
             <Check ok={!missing.length} label={`Email provider: ${provider.name}`} detail={missing.length ? `Missing ${missing.join(", ")}` : `Last email sent ${when(health.last_email_sent)}`} />
+            {(() => {
+              const sender = senderInfo();
+              return (
+                <Check
+                  ok={Boolean(sender.address) && !sender.gmailMismatch}
+                  warn
+                  label="Emails come from"
+                  detail={sender.gmailMismatch ? `${sender.from}, but Gmail will show ${sender.login} because EMAIL_FROM and SMTP_USER differ.` : sender.from}
+                />
+              );
+            })()}
             <Check ok={set("CRON_SECRET") || set("SUPABASE_CRON_SECRET")} label="Scheduled-job secret (CRON_SECRET / SUPABASE_CRON_SECRET)" />
             <Check
               ok={callsOk}

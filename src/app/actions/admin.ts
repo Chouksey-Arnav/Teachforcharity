@@ -9,14 +9,15 @@ import { kickEmails } from "@/lib/email/kick";
 import { drainOutbox } from "@/lib/email/worker";
 import { emailProvider } from "@/lib/email/provider";
 import { SITE } from "@/lib/site";
-import { adminDb } from "@/lib/admin/session";
+import { adminDb, requireAdmin } from "@/lib/admin/session";
 import { createClient } from "@/lib/supabase/server";
 import { logAppEvent } from "@/lib/audit";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { safeNext } from "@/lib/redirect";
 import { adminEmails } from "@/lib/admin/state";
 import { ADMIN_COOKIE, ADMIN_COOKIE_MAX_AGE, adminCookieKey, checkAdminPassword, makeAdminCookie } from "@/lib/admin/gate";
-import { SETUP_ERROR, findAuthUser, serviceOrNull } from "@/lib/auth/email-code";
+import { findAuthUser, serviceOrNull } from "@/lib/auth/email-code";
+import { ADMIN_SETUP, isMissingFunction } from "@/lib/admin/setup";
 import { runSafetyScan } from "@/lib/safety/scanner";
 import { runAccountChecks } from "@/lib/verification/runner";
 
@@ -55,13 +56,14 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   if (!password) return { ok: false, error: { message: "Enter the admin password." } };
   const svc = serviceOrNull();
   const key = adminCookieKey();
-  if (!svc || !key) return { ok: false, error: SETUP_ERROR };
+  if (!svc || !key) return { ok: false, error: ADMIN_SETUP.env };
 
   const caller = await callerKey();
   const { data: allowed, error: throttleErr } = await svc.rpc("admin_gate_allowed", { p_key: caller });
   if (throttleErr) {
     console.error("[admin] admin_gate_allowed failed:", throttleErr.message);
-    return { ok: false, error: SETUP_ERROR };
+    if (isMissingFunction(throttleErr)) return { ok: false, error: ADMIN_SETUP.database };
+    return { ok: false, error: { message: "The admin password check couldn’t reach the database. Please try again in a minute.", code: "ADMIN_DB_UNREACHABLE" } };
   }
   if (!allowed) return { ok: false, error: { message: TOO_MANY } };
 
@@ -73,7 +75,7 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   // The program's admin account: created the first time, always an admin.
   const email = adminEmails()[0];
   const found = await findAuthUser(email);
-  if (found === "error") return { ok: false, error: SETUP_ERROR };
+  if (found === "error") return { ok: false, error: ADMIN_SETUP.account };
   let userId = found?.id ?? null;
   if (!userId) {
     const { data, error } = await svc.auth.admin.createUser({
@@ -91,6 +93,7 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   const { error: promoteErr } = await svc.rpc("admin_signin_promote", { p_user: userId });
   if (promoteErr) {
     console.error("[admin] could not switch on admin access:", promoteErr.message);
+    if (isMissingFunction(promoteErr)) return { ok: false, error: ADMIN_SETUP.database };
     return { ok: false, error: { message: "The password is right, but we couldn’t switch on admin access. Please try again." } };
   }
 
@@ -100,13 +103,13 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   const tokenHash = link?.properties?.hashed_token;
   if (linkErr || !tokenHash) {
     console.error("[admin] could not make a sign-in token:", linkErr?.message);
-    return { ok: false, error: SETUP_ERROR };
+    return { ok: false, error: ADMIN_SETUP.auth };
   }
   const supabase = await createClient();
   const { data: verified, error: verifyErr } = await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash });
   if (verifyErr || verified.user?.id !== userId) {
     console.error("[admin] could not sign the admin account in:", verifyErr?.message);
-    return { ok: false, error: SETUP_ERROR };
+    return { ok: false, error: ADMIN_SETUP.auth };
   }
 
   (await cookies()).set(ADMIN_COOKIE, makeAdminCookie(userId, key), {
@@ -324,7 +327,7 @@ export async function sendQueuedNow(): Promise<ActionState> {
 export async function sendTestEmail(to: string): Promise<ActionState> {
   const address = to.trim().toLowerCase();
   if (!z.string().email().safeParse(address).success) return { ok: false, error: { message: "Enter a valid email address." } };
-  await adminDb();
+  const me = await requireAdmin();
   const provider = emailProvider();
   const missing = provider.missingConfig();
   if (missing.length) return { ok: false, error: { message: `The ${provider.name} provider is missing: ${missing.join(", ")}.` } };
@@ -337,9 +340,12 @@ export async function sendTestEmail(to: string): Promise<ActionState> {
         html: `<p>This is a test email sent through the <strong>${provider.name}</strong> provider.</p><p>If you can read this, email delivery works.</p>`,
       },
     });
+    await logAppEvent(me.userId, "email.test_sent", "email", null, { to: address, provider: provider.name });
     return { ok: true, message: `Sent via ${provider.name}. Check ${address} (and the spam folder).` };
   } catch (e) {
-    return { ok: false, error: { message: `Sending failed via ${provider.name}: ${e instanceof Error ? e.message : String(e)}` } };
+    const reason = e instanceof Error ? e.message : String(e);
+    await logAppEvent(me.userId, "email.test_failed", "email", null, { to: address, provider: provider.name, reason: reason.slice(0, 200) });
+    return { ok: false, error: { message: `Sending failed via ${provider.name}: ${reason}` } };
   }
 }
 

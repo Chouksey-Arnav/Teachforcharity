@@ -115,6 +115,16 @@ export async function sendEmailCode(opts: {
         console.error(`[auth] backup sender ${backup.name} also failed:`, e2 instanceof Error ? e2.message : e2);
       }
     }
+    // Leave a trace the admin console can show (Activity log), without the code itself.
+    const reason = e instanceof Error ? e.message : String(e);
+    const { error: logErr } = await supabase.rpc("log_app_event", {
+      p_actor: null as unknown as string,
+      p_action: "email.code_failed",
+      p_target_type: "email",
+      p_target_id: null as unknown as string,
+      p_data: { to: email, purpose: opts.purpose, provider: provider.name, reason: reason.slice(0, 200) } as never,
+    });
+    if (logErr) console.error("[auth] could not log the failed code email:", logErr.message);
     // Forgive this send so the person can retry straight away.
     await supabase.rpc("clear_email_code", { p_email: email, p_purpose: opts.purpose, p_send_id: sendId ?? undefined });
     return { ok: false, error: sendFailure(e, provider) };

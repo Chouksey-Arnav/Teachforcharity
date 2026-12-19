@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { adminDb } from "@/lib/admin/session";
 import { AdminPage, Empty, KindBadge, PersonLink, Tabs, actionLabel, when } from "@/components/admin/ui";
+import { describeDetails } from "@/lib/admin/activity-text";
 
 export const metadata: Metadata = { title: "Activity log" };
 
@@ -15,7 +16,10 @@ const FILTERS = [
   { key: "incident", label: "Reports" },
   { key: "safety", label: "Safety" },
   { key: "hours", label: "Hours" },
-  { key: "admin", label: "Admin logins" },
+  { key: "outreach", label: "Form sign-up emails" },
+  { key: "comms", label: "Family messages" },
+  { key: "email", label: "Email problems" },
+  { key: "admin", label: "Admin sign-ins" },
 ];
 
 export default async function ActivityPage({ searchParams }: PageProps<"/admin/activity">) {
@@ -28,19 +32,14 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/a
   const last = rows[rows.length - 1]?.id;
 
   return (
-    <AdminPage title="Activity log" description="Every important event, written by the database itself — it can’t be edited or deleted from the app.">
+    <AdminPage title="Activity log" description="Every important event, newest first, written by the database itself. Nobody can edit or delete it from the app.">
       <Tabs active={action} items={FILTERS.map((f) => ({ key: f.key, label: f.label, href: f.key ? `/admin/activity?action=${f.key}` : "/admin/activity" }))} />
       {!rows.length ? (
         <Empty>No events.</Empty>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
           {rows.map((a) => {
-            const data = (a.data ?? {}) as Record<string, unknown>;
-            const detail = Object.entries(data)
-              .filter(([k, v]) => v !== null && v !== "" && !["ids"].includes(k))
-              .slice(0, 5)
-              .map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`)
-              .join(" · ");
+            const detail = describeDetails(a.data);
             const targetIsPerson = a.target_type === "profile" || a.target_type === "tutor";
             return (
               <li key={a.id} className="grid gap-1 px-4 py-2.5 text-sm sm:grid-cols-[11rem_1fr]">
@@ -53,7 +52,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/a
                         by <PersonLink id={a.actor_id} name={a.actor_name} /> <KindBadge kind={a.actor_kind} />
                       </span>
                     ) : (
-                      <span className="text-xs text-muted">by the system</span>
+                      <span className="text-xs text-muted">{a.action.startsWith("admin.password") ? "on the admin sign-in page" : "by the system"}</span>
                     )}
                     {targetIsPerson && a.target_id && a.target_id !== a.actor_id && (
                       <Link href={`/admin/people/${a.target_id}`} className="text-xs text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
