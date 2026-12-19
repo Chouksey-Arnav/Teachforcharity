@@ -42,33 +42,51 @@ export const ADMIN_SETUP: Record<"env" | "database" | "auth" | "account", Action
 
 /**
  * Which admin database updates are missing, read from the database's own list
- * of callable functions. Returns null when the check itself can't run.
+ * of callable functions. That list only shows functions the caller may run, and
+ * some markers are callable only by the server (service role) while others only
+ * by a signed-in admin, so both views are combined: pass the admin's access
+ * token when there is one. Returns null when the check itself can't run.
  */
 let cached: { at: number; value: typeof ADMIN_DB_UPDATES | null } | null = null;
 
-export async function missingAdminDbUpdates(): Promise<typeof ADMIN_DB_UPDATES | null> {
+export async function missingAdminDbUpdates(userToken?: string | null): Promise<typeof ADMIN_DB_UPDATES | null> {
   // Checked at most once a minute per server instance once everything is in place.
   if (cached && cached.value?.length === 0 && Date.now() - cached.at < 60_000) return cached.value;
-  const value = await readMissing();
+  const value = await readMissing(userToken ?? null);
   cached = { at: Date.now(), value };
   return value;
 }
 
-async function readMissing(): Promise<typeof ADMIN_DB_UPDATES | null> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
+/** Forget the last answer (tests, or after running an update). */
+export function resetAdminSetupCache() {
+  cached = null;
+}
+
+async function callablePaths(url: string, apikey: string, bearer: string): Promise<Record<string, unknown> | null> {
   try {
     const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: "application/openapi+json" },
+      headers: { apikey, Authorization: `Bearer ${bearer}`, Accept: "application/openapi+json" },
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return null;
     const spec = (await res.json()) as { paths?: Record<string, unknown> };
-    const paths = spec.paths ?? {};
-    return ADMIN_DB_UPDATES.filter((u) => !(`/rpc/${u.marker}` in paths));
+    return spec.paths ?? {};
   } catch {
     return null;
   }
+}
+
+async function readMissing(userToken: string | null): Promise<typeof ADMIN_DB_UPDATES | null> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  const [server, admin] = await Promise.all([
+    callablePaths(url, key, key),
+    userToken && anon ? callablePaths(url, anon, userToken) : Promise.resolve(null),
+  ]);
+  if (!server || (userToken && anon && !admin)) return null;
+  const paths = { ...server, ...(admin ?? {}) };
+  return ADMIN_DB_UPDATES.filter((u) => !(`/rpc/${u.marker}` in paths));
 }

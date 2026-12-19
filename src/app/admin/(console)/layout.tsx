@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     db.from("incidents").select("id", { count: "exact", head: true }).neq("status", "resolved"),
     db.from("moderation_flags").select("id", { count: "exact", head: true }).eq("status", "open").in("severity", ["high", "critical"]),
     db.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new"),
-    missingAdminDbUpdates(),
+    db.auth.getSession().then(({ data }) => missingAdminDbUpdates(data.session?.access_token)),
   ]);
   const counts = { reports: r.count ?? 0, flags: f.count ?? 0, inbox: c.count ?? 0 };
 

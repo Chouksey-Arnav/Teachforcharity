@@ -44,7 +44,7 @@ export default async function SettingsPage() {
     db.from("partners").select("*").order("created_at"),
     db.from("profiles").select("id, full_name, email, role").in("role", ["reviewer", "admin"]).order("role"),
     db.rpc("admin_cron_http"),
-    missingAdminDbUpdates(),
+    db.auth.getSession().then(({ data }) => missingAdminDbUpdates(data.session?.access_token)),
   ]);
   // pg_cron marks a run "succeeded" once the request is queued; this is what the app actually answered.
   const admins = (reviewers ?? []).filter((r) => r.role === "admin");
