@@ -5,6 +5,8 @@ import { AdminMobileBar, AdminSideNav, PeopleSearch } from "@/components/admin/n
 import { AdminLiveProvider, LiveStatus } from "@/components/admin/live";
 import { adminDb, requireAdmin } from "@/lib/admin/session";
 import { adminLogout } from "@/app/actions/admin";
+import { missingAdminDbUpdates } from "@/lib/admin/setup";
+import { Notice } from "@/components/ui/notice";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { default: "Admin", template: "%s · Admin" }, robots: { index: false, follow: false } };
@@ -12,10 +14,11 @@ export const metadata: Metadata = { title: { default: "Admin", template: "%s · 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireAdmin();
   const db = await adminDb();
-  const [r, f, c] = await Promise.all([
+  const [r, f, c, missingUpdates] = await Promise.all([
     db.from("incidents").select("id", { count: "exact", head: true }).neq("status", "resolved"),
     db.from("moderation_flags").select("id", { count: "exact", head: true }).eq("status", "open").in("severity", ["high", "critical"]),
     db.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new"),
+    db.auth.getSession().then(({ data }) => missingAdminDbUpdates(data.session?.access_token)),
   ]);
   const counts = { reports: r.count ?? 0, flags: f.count ?? 0, inbox: c.count ?? 0 };
 
@@ -47,6 +50,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="mb-3 flex justify-end">
             <LiveStatus />
           </div>
+          {!!missingUpdates?.length && (
+            <Notice tone="warning" title="Some of the console isn’t switched on in the database yet" className="mb-5">
+              These database updates haven’t been run on Supabase, so the parts they power won’t load:{" "}
+              {missingUpdates.map((u) => `${u.what} (${u.file})`).join("; ")}.
+            </Notice>
+          )}
           {children}
         </main>
       </div>

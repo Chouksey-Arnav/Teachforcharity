@@ -4,7 +4,7 @@ import { AdminPage, Empty, Panel, SearchBox, Stat, ago, when } from "@/component
 import { AddContact, ComposeOutreach, ImportContacts, RemoveContactButton } from "@/components/admin/outreach";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
-import { emailProvider } from "@/lib/email/provider";
+import { senderInfo } from "@/lib/email/sender";
 
 export const metadata: Metadata = { title: "Form sign-ups" };
 
@@ -58,14 +58,12 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
     else d.waiting++;
     delivery.set(id, d);
   }
-  const provider = emailProvider();
-  const missing = provider.missingConfig();
-  const from = `${process.env.EMAIL_FROM_NAME || "Teach for a Cause"} <${process.env.EMAIL_FROM || "the program’s address"}>`;
+  const sender = senderInfo();
+  const provider = { name: sender.provider };
+  const missing = sender.missing;
+  const from = sender.from;
   const webhookOn = Boolean(process.env.FORMS_WEBHOOK_SECRET?.trim());
-  // Gmail sends only as the signed-in account (or an alias set up in Gmail): a different EMAIL_FROM is rewritten.
-  const fromAddr = (process.env.EMAIL_FROM ?? "").trim().toLowerCase();
-  const smtpUser = (process.env.SMTP_USER ?? "").trim().toLowerCase();
-  const gmailMismatch = provider.name === "smtp" && /gmail\.com$/i.test(process.env.SMTP_HOST ?? "") && fromAddr !== "" && smtpUser !== "" && fromAddr !== smtpUser;
+  const gmailMismatch = sender.gmailMismatch;
   const noAddress = !(process.env.OUTREACH_MAILING_ADDRESS ?? "").trim();
 
   return (

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { adminDb } from "@/lib/admin/session";
 import { Badge, sessionTone } from "@/components/ui/badge";
+import { describeTemplate } from "@/lib/admin/activity-text";
 import { KV, KindBadge, Panel, SeverityBadge, StatusBadge, actionLabel, ago, when } from "@/components/admin/ui";
 import { TutorActions } from "@/components/admin/tutor-actions";
 import { EraseAccount } from "@/components/admin/erase-account";
@@ -273,7 +274,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
           <ul className="max-h-96 divide-y divide-line overflow-y-auto">
             {d.emails.map((e) => (
               <li key={e.id} className="flex justify-between gap-3 px-4 py-2 text-sm">
-                <span>{e.template.replace(/_/g, " ")}</span>
+                <span>{describeTemplate(e.template)}</span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
                   <StatusBadge status={e.status} /> {ago(e.created_at)}
                 </span>

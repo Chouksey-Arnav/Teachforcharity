@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { describeAction } from "@/lib/admin/activity-text";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Badge, type Tone } from "@/components/ui/badge";
@@ -170,9 +171,9 @@ export function when(iso: string | null | undefined): string {
 }
 
 /** "safety.flag_review" → "Safety · flag review" */
+/** A log entry's action in plain English ("Admin signed in"). */
 export function actionLabel(action: string): string {
-  const [ns, rest] = action.split(".");
-  return rest ? `${ns[0].toUpperCase()}${ns.slice(1)} · ${rest.replace(/_/g, " ")}` : action.replace(/_/g, " ");
+  return describeAction(action);
 }
 
 export function PersonLink({ id, name, kind }: { id: string | null | undefined; name: string | null | undefined; kind?: string | null }) {
