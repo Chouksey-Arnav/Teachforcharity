@@ -51,7 +51,7 @@ export function ImportContacts() {
         <Textarea id="responses" rows={6} value={text} onChange={(e) => (setRes(null), setText(e.target.value))} className="font-mono text-[12.5px]" placeholder={"Timestamp,Email Address,Full name,…\n12/14/2026 9:05:00,parent@example.org,Pat Lee,…"} />
       </Field>
       {preview && (
-        <div className="rounded-xl border border-line bg-paper-2 px-4 py-3 text-sm">
+        <div className="rounded-xl border border-line bg-paper-2 px-3.5 py-2 text-[13px]">
           {preview.emailColumn ? (
             <>
               <p className="text-ink">
@@ -158,7 +158,7 @@ export function ComposeOutreach({ forms, contacts, from }: { forms: string[]; co
         <Textarea id="body" rows={9} value={body} onChange={(e) => (setBody(e.target.value), reset())} maxLength={5000} />
       </Field>
       {subject.trim() && body.trim() && (
-        <div className="rounded-xl border border-line bg-white px-4 py-3 text-sm">
+        <div className="rounded-xl border border-line bg-white px-3.5 py-2 text-[13px]">
           <p className="text-[12.5px] text-muted">
             Preview for {sample} · from {from}
           </p>

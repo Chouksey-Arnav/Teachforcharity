@@ -42,7 +42,7 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/a
             const detail = describeDetails(a.data);
             const targetIsPerson = a.target_type === "profile" || a.target_type === "tutor";
             return (
-              <li key={a.id} className="grid gap-1 px-4 py-2.5 text-sm sm:grid-cols-[11rem_1fr]">
+              <li key={a.id} className="grid gap-1 px-3.5 py-2 text-[13px] sm:grid-cols-[11rem_1fr]">
                 <span className="text-xs text-muted">{when(a.created_at)}</span>
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2">

@@ -102,3 +102,18 @@ describe("ADMIN_PASSWORD", () => {
     expect(adminPasswordIdentity(PLAIN)).not.toContain(PLAIN);
   });
 });
+
+describe("staying signed in", () => {
+  it("lasts 30 days and renews once it is a day old", async () => {
+    const { ADMIN_COOKIE_MAX_AGE, adminCookieDueForRenewal } = await import("./gate");
+    expect(ADMIN_COOKIE_MAX_AGE).toBe(30 * 24 * 60 * 60);
+    const t0 = Date.UTC(2026, 11, 1);
+    const cookie = makeAdminCookie("0b5f8c9e-1a2b-4c3d-8e9f-0a1b2c3d4e5f", KEY, t0, "env:x");
+    expect(adminCookieDueForRenewal(cookie, t0 + 60_000)).toBe(false);
+    expect(adminCookieDueForRenewal(cookie, t0 + 25 * 3600_000)).toBe(true);
+    // Still valid at day 29, gone after day 30.
+    expect(readAdminCookie(cookie, KEY, t0 + 29 * 86400_000, "env:x")).not.toBeNull();
+    expect(readAdminCookie(cookie, KEY, t0 + 30 * 86400_000 + 1000, "env:x")).toBeNull();
+    expect(adminCookieDueForRenewal("garbage")).toBe(false);
+  });
+});

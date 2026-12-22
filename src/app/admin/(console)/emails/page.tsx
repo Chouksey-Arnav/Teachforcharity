@@ -20,7 +20,7 @@ export default async function EmailsPage({ searchParams }: PageProps<"/admin/ema
 
   return (
     <AdminPage title="Emails" description="Every email the program sends goes through this queue, with automatic retries. Nothing is lost or sent twice." actions={<SendNow />}>
-      <Panel title="Delivery" className="mb-5">
+      <Panel title="Delivery" className="mb-4">
         <dl className="mb-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]">
           <dt className="text-muted">Sends from</dt>
           <dd className="font-medium break-all">{sender.from}</dd>
@@ -61,7 +61,7 @@ export default async function EmailsPage({ searchParams }: PageProps<"/admin/ema
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
           {data.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[13px]">
               <div className="min-w-0">
                 <p className="font-medium">{describeTemplate(e.template)}</p>
                 <p className="truncate text-xs text-muted">

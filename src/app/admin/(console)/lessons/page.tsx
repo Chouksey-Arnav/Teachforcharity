@@ -52,7 +52,7 @@ export default async function LessonsPage({ searchParams }: PageProps<"/admin/le
           {status === "confirmed" && <VerifyHours ids={lessons.map((l) => l.id)} />}
           <ul className="divide-y divide-line">
             {lessons.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-start gap-3 px-4 py-3 text-sm">
+              <li key={l.id} className="flex flex-wrap items-start gap-3 px-3.5 py-2 text-[13px]">
                 {status === "confirmed" && <input type="checkbox" name="verify" value={l.id} className="mt-1" aria-label="Select lesson" />}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">

@@ -649,6 +649,18 @@
     font-weight: 500;
     color: var(--color-faint);
   }
+  /* Admin console: a denser version of the same interior, made for quick
+     checks and quick actions. Same tokens, tighter spacing. */
+  .admin-compact .app-nav-item {
+    gap: 8px;
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .admin-compact .app-nav-label {
+    margin-bottom: 3px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
 }
 
 /* Outside any layer so it outranks utilities: small mono capitals used as

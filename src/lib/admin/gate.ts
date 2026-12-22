@@ -17,7 +17,9 @@ import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto
  * ADMIN_PASSWORD_HASH) to a long password of your own before real student
  * data is in the system.
  *
- * A correct password earns a signed, httpOnly cookie (12 hours). Every admin
+ * A correct password earns a signed, httpOnly cookie that lasts 30 days and
+ * renews itself while the console is in use (src/lib/supabase/proxy.ts), so
+ * the admin signs in once per browser rather than once a day. Every admin
  * page and admin action checks that cookie on the server, and also that the
  * Supabase session belongs to an admin, so the database's own rules
  * (private.is_admin()) still apply to every query.
@@ -27,7 +29,19 @@ import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto
 const BUILT_IN_HASH = "scrypt$32768$8$1$xt-lihnkPmWz-WvNSfNNmQ$GOkuU1fecEe6x0n_nU9ltsTYWYOXXAVbXhl1kMuB890";
 
 export const ADMIN_COOKIE = "tfac_admin";
-export const ADMIN_COOKIE_MAX_AGE = 12 * 60 * 60; // seconds
+export const ADMIN_COOKIE_MAX_AGE = 30 * 24 * 60 * 60; // seconds: 30 days
+/** How the console cookie is stored: never readable from page scripts, only sent over HTTPS in production, never on cross-site requests that change things. */
+export function adminCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: ADMIN_COOKIE_MAX_AGE,
+  };
+}
+/** Re-issue the cookie (another 30 days) once it is this old, so a console used regularly never times out. */
+export const ADMIN_COOKIE_RENEW_AFTER = 24 * 60 * 60; // seconds: 1 day
 
 export function adminPasswordHash(env: string | undefined = process.env.ADMIN_PASSWORD_HASH): string {
   const v = env?.trim();
@@ -117,6 +131,14 @@ export function makeAdminCookie(userId: string, key: Buffer, now = Date.now(), h
   const hv = createHmac("sha256", key).update(hash).digest("base64url").slice(0, 12);
   const body = `v1.${userId}.${exp}.${hv}`;
   return `${body}.${sign(key, body)}`;
+}
+
+/** True when a cookie that is otherwise valid was issued long enough ago to renew. */
+export function adminCookieDueForRenewal(value: string, now = Date.now()): boolean {
+  const exp = Number(value.split(".")[2]);
+  if (!Number.isInteger(exp)) return false;
+  const issued = exp - ADMIN_COOKIE_MAX_AGE;
+  return Math.floor(now / 1000) - issued >= ADMIN_COOKIE_RENEW_AFTER;
 }
 
 /** The user id a valid, unexpired cookie was issued to, or null. */

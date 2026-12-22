@@ -74,6 +74,8 @@ The dashboard layout (`src/app/dashboard/layout.tsx`) and the admin console layo
 | `lm-wash`, `lm-frost` | no painted sky; frost becomes a plain white bordered card |
 | Sidebar rows | `app-nav-item` (8px corners, grey fill when active) and `app-nav-label` group labels |
 
+The admin console adds `.admin-compact` on top of `.app-shell`: the same look at a denser spacing (smaller sidebar rows, tighter cards and headers) for quick checks and quick actions. Use the admin components in `src/components/admin/ui.tsx` (`AdminPage`, `Panel`, `Stat`, `QuickActions`, `JumpBar`) rather than new spacing.
+
 The wordmark stays serif (`.wordmark`). Buttons are still the shared ink pills. Don't hard-code colors to fight the scope; if something reads wrong inside it, fix the scope in `globals.css`.
 
 ## Reference

@@ -58,7 +58,7 @@ export default async function SettingsPage() {
 
   return (
     <AdminPage title="Settings & health" description="Program settings, who can verify hours, the current partner, and a live check of every part of the deployment.">
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Alerts & tutor approval">
           <SettingsForm
             requireApproval={health.settings.require_tutor_approval}
@@ -153,7 +153,7 @@ export default async function SettingsPage() {
         </Panel>
       </div>
 
-      <Panel title="Admins" className="mt-5">
+      <Panel title="Admins" className="mt-4">
         <p className="mb-4 text-sm text-muted">
           The console opens from the footer disclaimer line and asks for the one admin password, which signs in the program’s admin account. People
           given the Admin role below can see admin data in the database too, but they still need that password to open this console.
@@ -169,7 +169,7 @@ export default async function SettingsPage() {
         </ul>
       </Panel>
 
-      <Panel title="Partner reviewers (verify volunteer hours)" className="mt-5">
+      <Panel title="Partner reviewers (verify volunteer hours)" className="mt-4">
         <p className="mb-4 text-sm text-muted">
           Reviewers sign in to the regular site and see only the weekly hours queue. Ask them to create an account first, then enter their email here.
         </p>
@@ -188,7 +188,7 @@ export default async function SettingsPage() {
         )}
       </Panel>
 
-      <Panel title="Partner & cause" className="mt-5">
+      <Panel title="Partner & cause" className="mt-4">
         <PartnerEditor partners={partners ?? []} />
       </Panel>
     </AdminPage>

@@ -111,7 +111,7 @@ export default async function SafetyPage({ searchParams }: PageProps<"/admin/saf
         </div>
       )}
 
-      <Panel title="Recent scans" className="mt-6" flush>
+      <Panel title="Recent scans" className="mt-4" flush>
         <ul className="divide-y divide-line text-sm">
           {(runs ?? []).map((r) => (
             <li key={r.id} className="flex flex-wrap justify-between gap-2 px-4 py-2">

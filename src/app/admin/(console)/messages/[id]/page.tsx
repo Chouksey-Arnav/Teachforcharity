@@ -38,7 +38,7 @@ export default async function AdminThreadPage({ params }: PageProps<"/admin/mess
         <Link href={`/admin/people/${t.tutor_id}`} className="hover:underline">{t.tutor}</Link> <span className="text-muted">↔</span>{" "}
         <Link href={`/admin/people/${t.family_id}`} className="hover:underline">{familyLabel}</Link>
       </h1>
-      <p className="mb-5 mt-1 text-sm text-muted">Full conversation, including messages hidden from both sides. Hiding or restoring a message is logged.</p>
+      <p className="mb-4 mt-1 text-sm text-muted">Full conversation, including messages hidden from both sides. Hiding or restoring a message is logged.</p>
       <ol className="space-y-2 rounded-xl border border-line bg-paper/60 p-3 sm:p-4">
         {t.messages.map((m) => (
           <li key={m.id} className={cn("flex", m.side === "tutor" ? "justify-start" : m.side === "family" ? "justify-end" : "justify-center")}>

@@ -85,7 +85,7 @@ export function PeopleSearch({ className }: { className?: string }) {
 export function AdminSideNav({ counts }: { counts: Counts }) {
   const isActive = useIsActive();
   return (
-    <nav className="flex flex-col gap-5" aria-label="Admin">
+    <nav className="flex flex-col gap-3.5" aria-label="Admin">
       {GROUPS.map((g) => (
         <div key={g.label}>
           <p className="app-nav-label">{g.label}</p>
@@ -164,6 +164,9 @@ export function AdminMobileBar({ counts }: { counts: Counts }) {
           </button>
         </div>
         <div className="px-3 py-4">
+          <Link href="/admin/outreach#compose" className="lm-btn lm-btn-ink lm-btn-sm mb-3 w-full">
+            <Send className="size-4" /> Write an email
+          </Link>
           <PeopleSearch className="mb-5" />
           {GROUPS.map((g) => (
             <div key={g.label} className="mb-5">
