@@ -5,7 +5,7 @@ export type AdminSessionState =
   | "signed_out"
   /** Signed in, but the account isn't an admin. */
   | "not_admin"
-  /** An admin account, but this browser hasn't entered the admin password (or its 12 hours are up). */
+  /** An admin account, but this browser hasn't entered the admin password (or its 30 days are up). */
   | "locked"
   | "ok";
 

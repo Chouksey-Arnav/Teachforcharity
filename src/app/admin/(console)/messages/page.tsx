@@ -20,7 +20,7 @@ export default async function AdminMessagesPage({ searchParams }: PageProps<"/ad
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
           {rows.map((t) => (
             <li key={t.id}>
-              <Link href={`/admin/messages/${t.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-paper">
+              <Link href={`/admin/messages/${t.id}`} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[13px] hover:bg-paper">
                 <span className="min-w-0">
                   <span className="font-medium">{t.tutor_name}</span> <span className="text-muted">↔</span> <span className="font-medium">{t.student_name}</span>
                   <span className="text-xs text-muted"> ({t.family_kind === "student" ? "student account" : `parent: ${t.family_name}`})</span>

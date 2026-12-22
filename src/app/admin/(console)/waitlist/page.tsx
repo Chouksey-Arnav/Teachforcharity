@@ -42,7 +42,7 @@ export default async function WaitlistAdminPage({ searchParams }: PageProps<"/ad
         <Empty>The waitlist isn’t set up yet. Apply the database migration 20261007000200_public_waitlist_contact.sql.</Empty>
       ) : (
         <>
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Waiting on an instrument" value={waiting.filter((r) => r.reason === "instrument").length} href="/admin/waitlist" />
             <Stat label="Outside NC" value={waiting.filter((r) => r.reason === "region").length} href="/admin/waitlist?view=region" />
             <Stat label="Too young" value={waiting.filter((r) => r.reason === "grade").length} href="/admin/waitlist?view=grade" />
@@ -59,11 +59,11 @@ export default async function WaitlistAdminPage({ searchParams }: PageProps<"/ad
           {!rows.length ? (
             <Empty>Nobody is waiting here.</Empty>
           ) : (
-            <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
               <Panel title={view === "instrument" ? "Recruit for these" : "Counts"} flush>
                 <ul className="divide-y divide-ink/[0.08]">
                   {groups.map(([name, n]) => (
-                    <li key={name} className="flex items-center justify-between px-4 py-2.5 text-sm">
+                    <li key={name} className="flex items-center justify-between px-3.5 py-2 text-[13px]">
                       <span className="text-ink">{name}</span>
                       <Badge tone={n >= 3 ? "clay" : "neutral"}>{n}</Badge>
                     </li>
@@ -73,7 +73,7 @@ export default async function WaitlistAdminPage({ searchParams }: PageProps<"/ad
               <Panel title="Newest first" flush>
                 <ul className="divide-y divide-ink/[0.08]">
                   {rows.slice(0, 300).map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
+                    <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-2 text-[13px]">
                       <a href={`mailto:${r.email}`} className="min-w-0 flex-1 truncate font-medium text-ink underline decoration-ink/20 underline-offset-2">
                         {r.email}
                       </a>

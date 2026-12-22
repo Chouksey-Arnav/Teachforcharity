@@ -46,24 +46,24 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
 
   return (
     <AdminPage title={<>Student <em>communications</em></>} description="Stay in touch with students’ families, one conversation at a time.">
-      <div className="mb-6 rounded-[28px] border border-line bg-card p-5 shadow-card sm:p-6">
+      <div className="mb-4 rounded-[28px] border border-line bg-card p-5 shadow-card sm:p-6">
         <p className="eyebrow">A note about this workspace</p>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-2">Messages go to the student’s family account in Teach for a Cause. A student-owned family account can receive messages with guardian visibility. This is not email; the <Link href="/admin/inbox" className="font-semibold underline underline-offset-4">contact inbox</Link> is a separate workspace for website inquiries.</p>
       </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section aria-labelledby="directory-title" className="min-w-0 rounded-[28px] border border-line bg-card p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div><p className="eyebrow">01 / Find a student</p><h2 id="directory-title" className="display mt-1 text-3xl">Student <em>directory</em></h2><p className="mt-1 text-sm text-muted">Search students, then message their family account.</p></div>
             <span className="rounded-2xl bg-mint p-3 text-pine-800"><Users className="size-5" aria-hidden /></span>
           </div>
-          <form action="/admin/communications" className="mt-5 flex gap-2" role="search">
+          <form action="/admin/communications" className="mt-4 flex gap-2" role="search">
             <label htmlFor="student-search" className="sr-only">Search students and families</label>
             {threadPage > 1 && <input type="hidden" name="threadPage" value={threadPage} />}
             <Input id="student-search" name="q" defaultValue={q} placeholder="Search students or families" className="min-w-0 flex-1" />
             <Button type="submit">Search</Button>
           </form>
           {q && <Link href={href(1, threadPage, "")} className="mt-2 inline-block text-sm font-semibold text-ink underline underline-offset-4">Clear search</Link>}
-          <div className="mt-5">
+          <div className="mt-4">
             {studentThreadsResult?.error && <Notice tone="danger">Could not load recent conversation links for these students.</Notice>}
             {studentsResult.error ? <Notice tone="danger">Could not load the student directory. Please try again.</Notice> : students.length === 0 ? <Empty>{page > 1 ? "No students on this page. Go back to the previous page." : q ? "No students match your search." : "No students in the directory yet."}</Empty> : <>
               <p className="mb-3 text-xs text-muted">{total} {total === 1 ? "student" : "students"} · showing {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + students.length}</p>
@@ -83,7 +83,7 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
               </ul>
             </>}
           </div>
-          {!studentsResult.error && (page > 1 || page < pages) && <nav aria-label="Student directory pages" className="mt-5 flex flex-wrap items-center gap-3">
+          {!studentsResult.error && (page > 1 || page < pages) && <nav aria-label="Student directory pages" className="mt-4 flex flex-wrap items-center gap-3">
             {page > 1 && <LinkButton href={href(page - 1, threadPage)} variant="secondary" size="sm">Previous</LinkButton>}
             <span className="text-sm text-muted">{students.length ? `Page ${page} of ${pages}` : `Page ${page}`}</span>
             {page < pages && <LinkButton href={href(page + 1, threadPage)} variant="secondary" size="sm">Next</LinkButton>}
@@ -92,8 +92,8 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
         <div className="min-w-0 space-y-6">
           <section aria-labelledby="threads-title" className="rounded-[28px] border border-line bg-card p-5 shadow-card sm:p-6">
             <div className="flex items-start justify-between gap-3"><div><p className="eyebrow">02 / Conversations</p><h2 id="threads-title" className="display mt-1 text-3xl">Recent <em>messages</em></h2><p className="mt-1 text-sm text-muted">Open a conversation to read and reply. Browse all conversations, ordered by most recent message.</p></div><span className="rounded-2xl bg-lilac p-3 text-sky-700"><MessageCircle className="size-5" aria-hidden /></span></div>
-            <div className="mt-5">{threadError ? <Notice tone="danger">Could not load conversations. Please try again.</Notice> : !threads.length ? <Empty>{threadTotal ? "No conversations on this page. Go back to an earlier page." : "No family conversations yet. Start one from the student directory."}</Empty> : <><p className="mb-3 text-xs text-muted">{threadTotal} {threadTotal === 1 ? "conversation" : "conversations"} · showing {(threadPage - 1) * PAGE_SIZE + 1}–{(threadPage - 1) * PAGE_SIZE + threads.length}</p><ul className="divide-y divide-line">{threads.map((thread) => <li key={thread.thread_id}><Link href={`/admin/communications/${thread.thread_id}`} className="group flex items-start gap-3 py-4 first:pt-0 hover:text-pine-800"><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><span className="font-semibold">{thread.student_name || "Unnamed student"}</span>{thread.unread_admin && <Badge tone="brass" dot>Unread</Badge>}</span><span className="mt-0.5 block text-xs text-muted">Family: {thread.family_name || "Unnamed family"} · {ago(thread.last_message_at)}</span><span className="mt-1 block truncate text-sm text-ink-2">{thread.last_body || "No message preview"}</span></span><ArrowUpRight className="mt-1 size-4 shrink-0 text-muted group-hover:text-ink" aria-hidden /></Link></li>)}</ul></>}</div>
-            {!threadError && (threadPage > 1 || threadPage < threadPages) && <nav aria-label="Conversation pages" className="mt-5 flex flex-wrap items-center gap-3">
+            <div className="mt-4">{threadError ? <Notice tone="danger">Could not load conversations. Please try again.</Notice> : !threads.length ? <Empty>{threadTotal ? "No conversations on this page. Go back to an earlier page." : "No family conversations yet. Start one from the student directory."}</Empty> : <><p className="mb-3 text-xs text-muted">{threadTotal} {threadTotal === 1 ? "conversation" : "conversations"} · showing {(threadPage - 1) * PAGE_SIZE + 1}–{(threadPage - 1) * PAGE_SIZE + threads.length}</p><ul className="divide-y divide-line">{threads.map((thread) => <li key={thread.thread_id}><Link href={`/admin/communications/${thread.thread_id}`} className="group flex items-start gap-3 py-4 first:pt-0 hover:text-pine-800"><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><span className="font-semibold">{thread.student_name || "Unnamed student"}</span>{thread.unread_admin && <Badge tone="brass" dot>Unread</Badge>}</span><span className="mt-0.5 block text-xs text-muted">Family: {thread.family_name || "Unnamed family"} · {ago(thread.last_message_at)}</span><span className="mt-1 block truncate text-sm text-ink-2">{thread.last_body || "No message preview"}</span></span><ArrowUpRight className="mt-1 size-4 shrink-0 text-muted group-hover:text-ink" aria-hidden /></Link></li>)}</ul></>}</div>
+            {!threadError && (threadPage > 1 || threadPage < threadPages) && <nav aria-label="Conversation pages" className="mt-4 flex flex-wrap items-center gap-3">
               {threadPage > 1 && <LinkButton href={href(page, threadPage - 1)} variant="secondary" size="sm">Previous</LinkButton>}
               <span className="text-sm text-muted">Page {threadPage} of {threadPages} · {threadTotal} {threadTotal === 1 ? "conversation" : "conversations"}</span>
               {threadPage > threadPages && <LinkButton href={href(page, threadPages)} variant="secondary" size="sm">Last page</LinkButton>}

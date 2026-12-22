@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { LogOut } from "lucide-react";
+import { LogOut, Send } from "lucide-react";
+import { LinkButton } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 import { AdminMobileBar, AdminSideNav, PeopleSearch } from "@/components/admin/nav";
 import { AdminLiveProvider, LiveStatus } from "@/components/admin/live";
@@ -24,15 +25,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <AdminLiveProvider>
-    <div className="app-shell min-h-dvh bg-paper lg:grid lg:grid-cols-[248px_1fr]">
+    <div className="app-shell admin-compact min-h-dvh bg-paper lg:grid lg:grid-cols-[216px_1fr]">
       <a href="#main" className="sr-only z-50 rounded-full bg-ink px-4 py-2 text-sm text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Skip to content
       </a>
-      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-paper-2 px-3 py-5 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-paper-2 px-2.5 py-4 lg:flex">
         <Logo href="/admin" className="px-2" />
-        <p className="mt-2 px-2.5 text-[12px] font-medium text-faint">Admin console</p>
-        <PeopleSearch className="mx-1 mt-5" />
-        <div className="mt-5 flex-1">
+        <p className="mt-1 px-2 text-[11.5px] font-medium text-faint">Admin console</p>
+        <LinkButton href="/admin/outreach#compose" size="sm" className="mx-1 mt-4">
+          <Send className="size-3.5" /> Write an email
+        </LinkButton>
+        <PeopleSearch className="mx-1 mt-2" />
+        <div className="mt-4 flex-1">
           <AdminSideNav counts={counts} />
         </div>
         <form action={adminLogout}>
@@ -46,12 +50,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </aside>
       <div className="lm-wash min-w-0">
         <AdminMobileBar counts={counts} />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-16 pt-3 outline-none sm:px-6 lg:px-10 lg:pt-5">
-          <div className="mb-3 flex justify-end">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-3 pb-10 pt-2 outline-none sm:px-5 lg:px-7 lg:pt-3">
+          <div className="mb-2 flex justify-end">
             <LiveStatus />
           </div>
           {!!missingUpdates?.length && (
-            <Notice tone="warning" title="Some of the console isn’t switched on in the database yet" className="mb-5">
+            <Notice tone="warning" title="Some of the console isn’t switched on in the database yet" className="mb-4">
               These database updates haven’t been run on Supabase, so the parts they power won’t load:{" "}
               {missingUpdates.map((u) => `${u.what} (${u.file})`).join("; ")}.
             </Notice>

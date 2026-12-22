@@ -148,6 +148,39 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
     expect((await session.getAdminSession()).state).toBe("ok");
   });
 
+  it("stays signed in for 30 days, renewing the pass as the console is used, and turns away a bad pass", async () => {
+    const { NextRequest } = await import("next/server");
+    const { updateSession } = await import("@/lib/supabase/proxy");
+    const gate = await import("@/lib/admin/gate");
+    const visit = (admin: string | null, path = "/admin/people") => {
+      const cookie = [...jar].filter(([k]) => k !== "tfac_admin").map(([k, v]) => `${k}=${v}`);
+      if (admin) cookie.push(`tfac_admin=${admin}`);
+      return updateSession(new NextRequest(`http://localhost${path}`, { headers: { cookie: cookie.join("; ") } }));
+    };
+    const fresh = jar.get("tfac_admin")!;
+    const uid = fresh.split(".")[1];
+    const key = gate.adminCookieKey()!;
+
+    // A pass from today: straight in, nothing reissued.
+    let res = await visit(fresh);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.cookies.get("tfac_admin")).toBeUndefined();
+
+    // A pass from 20 days ago still works, and comes back renewed for another 30 days.
+    res = await visit(gate.makeAdminCookie(uid, key, Date.now() - 20 * 86400_000));
+    expect(res.headers.get("location")).toBeNull();
+    const renewed = res.cookies.get("tfac_admin");
+    expect(renewed?.maxAge).toBe(30 * 24 * 60 * 60);
+    expect(renewed?.httpOnly).toBe(true);
+    expect(gate.readAdminCookie(renewed!.value, key, Date.now() + 29 * 86400_000)).toBe(uid);
+
+    // An expired pass, someone else's pass, a forged pass or no pass: back to the password page.
+    for (const bad of [gate.makeAdminCookie(uid, key, Date.now() - 31 * 86400_000), gate.makeAdminCookie("00000000-0000-4000-8000-000000000000", key), fresh.slice(0, -3) + "AAA", null]) {
+      res = await visit(bad);
+      expect(res.headers.get("location")).toContain("/admin/login");
+    }
+  });
+
   it("imports form responses, emails them and leaves out anyone who unsubscribed", async () => {
     const csv = [
       "Timestamp,Email Address,Full name,Grade",

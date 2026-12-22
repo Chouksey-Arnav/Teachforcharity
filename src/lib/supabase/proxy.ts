@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "../database.types";
+import { ADMIN_COOKIE, adminCookieDueForRenewal, adminCookieKey, adminCookieOptions, makeAdminCookie, readAdminCookie } from "../admin/gate";
 
 const PROTECTED = ["/dashboard", "/onboarding"];
 const AUTH_PAGES = ["/login", "/signup"];
@@ -32,14 +33,22 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // Admin pages: unlock on the admin page, remembering where they were headed
-  // (e.g. a safety-alert email link). This is only a fast path: every admin
-  // page and action checks the signed console cookie and the admin role itself.
-  const adminUnlocked = request.cookies.has("tfac_admin");
-  if ((!signedIn || !adminUnlocked) && (path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login") {
-    const to = request.nextUrl.clone();
-    to.pathname = "/admin/login";
-    to.search = path === "/admin" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
-    return copyCookies(response, NextResponse.redirect(to));
+  // (e.g. a safety-alert email link). Every admin page and action also checks
+  // the signed console cookie and the admin role itself; this is the front door.
+  const isAdminPage = (path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login";
+  if (isAdminPage) {
+    const raw = request.cookies.get(ADMIN_COOKIE)?.value;
+    const key = adminCookieKey();
+    const owner = signedIn ? readAdminCookie(raw, key) : null;
+    if (!owner || owner !== data?.claims?.sub) {
+      const to = request.nextUrl.clone();
+      to.pathname = "/admin/login";
+      to.search = path === "/admin" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
+      return copyCookies(response, NextResponse.redirect(to));
+    }
+    // Stay signed in while the console is in use: once a day, swap the cookie
+    // for a fresh 30-day one. A console left alone for 30 days asks again.
+    if (raw && key && adminCookieDueForRenewal(raw)) response.cookies.set(ADMIN_COOKIE, makeAdminCookie(owner, key), adminCookieOptions());
   }
   if (!signedIn && PROTECTED.some((p) => path === p || path.startsWith(`${p}/`))) {
     const to = request.nextUrl.clone();

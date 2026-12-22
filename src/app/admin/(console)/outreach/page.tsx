@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { adminDb } from "@/lib/admin/session";
-import { AdminPage, Empty, Panel, SearchBox, Stat, ago, when } from "@/components/admin/ui";
+import { AdminPage, Empty, JumpBar, Panel, SearchBox, Stat, ago, when } from "@/components/admin/ui";
 import { AddContact, ComposeOutreach, ImportContacts, RemoveContactButton } from "@/components/admin/outreach";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
@@ -71,7 +71,16 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
       title="Form sign-ups"
       description="Everyone who filled out a Teach for a Cause Google Form, and email to them from the program’s address. People who unsubscribe are never emailed again."
     >
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <JumpBar
+        items={[
+          { href: "#compose", label: "Write an email" },
+          { href: "#import", label: "Import sign-ups" },
+          { href: "#add", label: "Add one person" },
+          { href: "#sent", label: "Sent" },
+          { href: "#people", label: "People" },
+        ]}
+      />
+      <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Stat label="Sign-ups" value={totals.count ?? 0} />
         <Stat label="Emailed at least once" value={emailed.count ?? 0} tone="good" />
         <Stat label="Unsubscribed" value={unsub.count ?? 0} />
@@ -79,7 +88,7 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
       </div>
 
       {missing.length > 0 && (
-        <div className="mb-5">
+        <div className="mb-3">
           <Notice tone="danger">
             Email isn’t set up in this deployment ({provider.name}: missing {missing.join(", ")}). Sends will wait in the queue until it is.
           </Notice>
@@ -87,7 +96,7 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
       )}
 
       {gmailMismatch && (
-        <div className="mb-5">
+        <div className="mb-3">
           <Notice tone="warning">
             Emails are sent through the Gmail account in SMTP_USER, but EMAIL_FROM is a different address. Gmail will show the SMTP_USER address as the
             sender unless EMAIL_FROM is added in that Gmail account under Settings, Accounts, “Send mail as”.
@@ -95,7 +104,7 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
         </div>
       )}
       {noAddress && (
-        <div className="mb-5">
+        <div className="mb-3">
           <Notice tone="warning">
             Add the program’s mailing address as OUTREACH_MAILING_ADDRESS on Vercel. US law (CAN-SPAM) expects one in emails like these, and it makes them look
             more trustworthy. It appears in small print at the bottom.
@@ -103,13 +112,19 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Write an email">
-          {totals.count ? <ComposeOutreach forms={forms} contacts={contacts.filter((c) => !c.unsubscribed_at).map((c) => ({ id: c.id, email: c.email, name: c.full_name }))} from={from} /> : <Empty>Import your form’s responses first.</Empty>}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Write an email" id="compose">
+          {totals.count ? (
+            <ComposeOutreach forms={forms} contacts={contacts.filter((c) => !c.unsubscribed_at).map((c) => ({ id: c.id, email: c.email, name: c.full_name }))} from={from} />
+          ) : (
+            <Empty>
+              Nobody to email yet. <a href="#import" className="underline underline-offset-4">Import your form’s responses</a> or <a href="#add" className="underline underline-offset-4">add one person</a> first.
+            </Empty>
+          )}
         </Panel>
-        <Panel title="Import Google Form responses">
+        <Panel title="Import Google Form responses" id="import">
           <ImportContacts />
-          <p className="mt-4 border-t border-line pt-3 text-[13px] text-muted">
+          <p className="mt-3 border-t border-line pt-2.5 text-[12.5px] text-muted">
             {webhookOn
               ? "Automatic import is on: new form answers arrive here within a minute of being submitted."
               : "Want new answers to arrive here by themselves? Add the short script in docs/GOOGLE_FORMS.md to the form and set FORMS_WEBHOOK_SECRET on Vercel."}
@@ -117,14 +132,14 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
         </Panel>
       </div>
 
-      <Panel title="Add one person" className="mt-5">
-        <p className="mb-3 text-sm text-muted">For someone who signed up another way. They get the same unsubscribe link as everyone else.</p>
+      <Panel title="Add one person" className="mt-4" id="add">
+        <p className="mb-2.5 text-[13px] text-muted">For someone who signed up another way. They get the same unsubscribe link as everyone else.</p>
         <AddContact forms={forms} />
       </Panel>
 
-      <Panel title="Sent" className="mt-5" flush>
+      <Panel title="Sent" className="mt-4" flush id="sent">
         {!campaigns.length ? (
-          <div className="px-4 py-4">
+          <div className="px-3.5 py-3">
             <Empty>Nothing sent yet.</Empty>
           </div>
         ) : (
@@ -132,7 +147,7 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
             {campaigns.map((c) => {
               const d = delivery.get(c.id);
               return (
-                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
+                <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3.5 py-2 text-[13px]">
                   <span className="min-w-0 flex-1 truncate font-medium text-ink">{c.subject}</span>
                   <span className="text-muted">
                     {AUDIENCE[c.audience] ?? c.audience}
@@ -155,18 +170,18 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
         )}
       </Panel>
 
-      <Panel title={`People${contactsRes.count != null && contactsRes.count > contacts.length ? ` (showing ${contacts.length} of ${contactsRes.count})` : ""}`} className="mt-5" flush>
-        <div className="border-b border-line px-4 pt-3">
+      <Panel title={`People${contactsRes.count != null && contactsRes.count > contacts.length ? ` (showing ${contacts.length} of ${contactsRes.count})` : ""}`} className="mt-4" flush id="people">
+        <div className="border-b border-line px-3.5 pt-2.5">
           <SearchBox action="/admin/outreach" q={q} placeholder="Search by name, email or form" />
         </div>
         {!contacts.length ? (
-          <div className="px-4 py-4">
+          <div className="px-3.5 py-3">
             <Empty>{q ? "Nobody matches that search." : "No sign-ups yet."}</Empty>
           </div>
         ) : (
           <ul className="divide-y divide-ink/[0.08]">
             {contacts.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
+              <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3.5 py-2 text-[13px]">
                 <span className="min-w-0 flex-1 truncate">
                   <span className="font-medium text-ink">{c.full_name || c.email}</span>
                   {c.full_name && <span className="text-muted"> · {c.email}</span>}

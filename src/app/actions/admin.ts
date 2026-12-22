@@ -15,7 +15,7 @@ import { logAppEvent } from "@/lib/audit";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { safeNext } from "@/lib/redirect";
 import { adminEmails } from "@/lib/admin/state";
-import { ADMIN_COOKIE, ADMIN_COOKIE_MAX_AGE, adminCookieKey, checkAdminPassword, makeAdminCookie } from "@/lib/admin/gate";
+import { ADMIN_COOKIE, adminCookieKey, adminCookieOptions, checkAdminPassword, makeAdminCookie } from "@/lib/admin/gate";
 import { findAuthUser, serviceOrNull } from "@/lib/auth/email-code";
 import { ADMIN_SETUP, isMissingFunction } from "@/lib/admin/setup";
 import { runSafetyScan } from "@/lib/safety/scanner";
@@ -112,13 +112,7 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
     return { ok: false, error: ADMIN_SETUP.auth };
   }
 
-  (await cookies()).set(ADMIN_COOKIE, makeAdminCookie(userId, key), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: ADMIN_COOKIE_MAX_AGE,
-  });
+  (await cookies()).set(ADMIN_COOKIE, makeAdminCookie(userId, key), adminCookieOptions());
   await logAppEvent(userId, "admin.login", "admin", userId);
   await recordSignInDevice(userId);
   redirect(adminNext(form.get("next")) ?? "/admin");

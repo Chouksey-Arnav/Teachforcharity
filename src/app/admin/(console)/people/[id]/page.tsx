@@ -44,7 +44,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
       <Link href="/admin/people" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
         <ArrowLeft className="size-4" /> People
       </Link>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{p.full_name || "(no name yet)"}</h1>
@@ -63,7 +63,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Account">
           <KV
             items={[
@@ -158,11 +158,11 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
         })}
       </div>
 
-      <Panel title={`Lessons (${d.sessions.length})`} className="mt-5" flush>
+      <Panel title={`Lessons (${d.sessions.length})`} className="mt-4" flush>
         {d.sessions.length ? (
           <ul className="divide-y divide-line">
             {d.sessions.slice(0, 60).map((x) => (
-              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[13px]">
                 <span>
                   {when(x.start_at)} · {x.minutes} min · {x.subject} ·{" "}
                   {p.role === "tutor" ? (
@@ -180,13 +180,13 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
         )}
       </Panel>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Panel title={`Conversations (${d.threads.length})`} flush>
           {d.threads.length ? (
             <ul className="divide-y divide-line">
               {d.threads.map((th) => (
                 <li key={th.id}>
-                  <Link href={`/admin/messages/${th.id}`} className="flex justify-between gap-3 px-4 py-2.5 text-sm hover:bg-paper">
+                  <Link href={`/admin/messages/${th.id}`} className="flex justify-between gap-3 px-3.5 py-2 text-[13px] hover:bg-paper">
                     <span>
                       {th.tutor} ↔ {th.student}
                     </span>
@@ -206,7 +206,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
           {d.incidents.length ? (
             <ul className="divide-y divide-line">
               {d.incidents.map((i) => (
-                <li key={i.id} className="px-4 py-2.5 text-sm">
+                <li key={i.id} className="px-3.5 py-2 text-[13px]">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={i.status} />
                     <span className="font-medium">{i.category}</span>
@@ -225,7 +225,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
           {d.flags.length ? (
             <ul className="divide-y divide-line">
               {d.flags.map((f) => (
-                <li key={f.id} className="px-4 py-2.5 text-sm">
+                <li key={f.id} className="px-3.5 py-2 text-[13px]">
                   <div className="flex flex-wrap items-center gap-2">
                     <SeverityBadge severity={f.severity} />
                     <span className="font-medium">{CATEGORY_LABEL[f.category as keyof typeof CATEGORY_LABEL] ?? f.category}</span>
@@ -246,7 +246,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
           <Panel title={`Offers to teach (${d.offers.length})`} flush>
             <ul className="divide-y divide-line">
               {d.offers.map((o, i) => (
-                <li key={i} className="px-4 py-2.5 text-sm">
+                <li key={i} className="px-3.5 py-2 text-[13px]">
                   {o.student} · {o.subject} <span className="text-xs text-muted">· {ago(o.created_at)}</span>
                   {o.note && <p className="text-[13px] text-muted">“{o.note}”</p>}
                 </li>
