@@ -34,7 +34,7 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "What does a parent need to do?",
-        a: "Create the account (we email you a code to confirm the address), add your child, answer a short questionnaire about their instrument and schedule, and sign the consent form. It takes about five minutes. During each lesson, be home or nearby and reachable; you don’t need to sit in. From your account you can read every message, see every lesson, and report a concern or withdraw consent at any time.",
+        a: "Create the account (we email you a code to confirm the address), add your child, tell us their grade, instrument and level, and sign the consent form. It takes about three minutes. Goals and free times are optional and can wait. During each lesson, be home or nearby and reachable; you don’t need to sit in. From your account you can read every message, see every lesson, and report a concern or withdraw consent at any time.",
       },
       {
         q: "How long are lessons, and how many can my child have?",
@@ -58,11 +58,11 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "How are students and tutors matched?",
-        a: "Instrument comes first. Then we compare your child’s level with the levels each tutor wants to teach, when you’re both free, what your child wants to work on, and how they like to learn. We deliberately don’t favor the most experienced tutor: a patient tutor who loves teaching beginners is usually the better fit for a beginner. We also spread students across tutors so nobody gets overloaded.",
+        a: "Same instrument first, always. Then we compare your child’s level with the levels each tutor wants to teach, when you’re both free, what your child wants to work on, and how they like to learn. We deliberately don’t favor the most experienced tutor: a patient tutor who loves teaching beginners is usually the better fit for a beginner. We also spread students across tutors so nobody gets overloaded.",
       },
       {
         q: "What if there’s no tutor for my child’s instrument?",
-        a: "You’ll see tutors who play a closely related instrument (a saxophone player for a clarinet student, for example), clearly labelled. You can also join the waitlist for your instrument, with or without an account, and we’ll email you once when a tutor who teaches it joins. Those lists show us which instruments to recruit for.",
+        a: "We only match your child with someone who teaches the same instrument, so we won’t offer a saxophone player to a clarinet student. Join the waitlist for your instrument, with or without an account, and we’ll email you once when a tutor who teaches it joins. Those lists show us which instruments to recruit for.",
       },
       {
         q: "Can we message the tutor?",

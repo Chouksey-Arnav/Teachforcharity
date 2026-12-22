@@ -118,7 +118,7 @@ export function SignupForm({ initialRole, invitedEmail, invitedChild }: { initia
           )}
           {role === "family" && invitedChild && (
             <Notice tone="info" title={`${invitedChild} asked you to sign them up`}>
-              Create your parent account, then add {invitedChild} and sign the consent form. It takes about five minutes.
+              Create your parent account, then add {invitedChild} and sign the consent form. It takes about three minutes.
             </Notice>
           )}
           {role === "family" && invitedChild && <input type="hidden" name="invitedChild" value={invitedChild} />}

@@ -27,17 +27,16 @@ export interface ExplorerFilters {
 const TIER_HEADINGS: Record<Tier, { title: string; body: string }> = {
   ideal: { title: "Great matches", body: "Plays your instrument, teaches your level, and has room for a new student." },
   stretch: { title: "Possible matches", body: "Plays your instrument and has room, but usually teaches a different level." },
-  related: { title: "Related instruments", body: "No exact match yet — these tutors play a closely related instrument." },
   full: { title: "Currently full", body: "Play your instrument but aren’t taking new students right now." },
 };
 
 const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /** Search, filter and sort the matched tutors instantly, keeping the choices in the URL so Back restores them. */
-export function TutorExplorer({ items, initial, youLabel }: { items: ExplorerItem[]; initial: ExplorerFilters; youLabel: string }) {
+export function TutorExplorer({ items, initial, youLabel, hasTimes }: { items: ExplorerItem[]; initial: ExplorerFilters; youLabel: string; /** The student has told us when they’re free, so "fits" can mean something. */ hasTimes: boolean }) {
   const [q, setQ] = useState(initial.q);
   const [days, setDays] = useState<string[]>(initial.days);
-  const [fits, setFits] = useState(initial.fits);
+  const [fits, setFits] = useState(initial.fits && hasTimes);
   const [sort, setSort] = useState<Sort>(initial.sort);
 
   useEffect(() => {
@@ -81,7 +80,7 @@ export function TutorExplorer({ items, initial, youLabel }: { items: ExplorerIte
   const toggleDay = (d: string) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
   const groups =
     sort === "fit"
-      ? (["ideal", "stretch", "related", "full"] as Tier[]).map((tier) => ({ tier, list: filtered.filter((i) => i.match.tier === tier) })).filter((g) => g.list.length)
+      ? (["ideal", "stretch", "full"] as Tier[]).map((tier) => ({ tier, list: filtered.filter((i) => i.match.tier === tier) })).filter((g) => g.list.length)
       : [{ tier: null, list: filtered }];
 
   return (
@@ -119,7 +118,7 @@ export function TutorExplorer({ items, initial, youLabel }: { items: ExplorerIte
           </div>
         </div>
         <div className="-mx-1 mt-2.5 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Filter by open times">
-          <button
+          {hasTimes && <button
             type="button"
             aria-pressed={fits}
             onClick={() => setFits(!fits)}
@@ -129,8 +128,8 @@ export function TutorExplorer({ items, initial, youLabel }: { items: ExplorerIte
             )}
           >
             <Star className={cn("size-3.5", fits && "fill-current")} aria-hidden /> Fits {youLabel} free times
-          </button>
-          <span className="mx-1 h-5 w-px shrink-0 bg-line-2" aria-hidden />
+          </button>}
+          {hasTimes && <span className="mx-1 h-5 w-px shrink-0 bg-line-2" aria-hidden />}
           {DAYS.map((d) => {
             const on = days.includes(d.key);
             return (

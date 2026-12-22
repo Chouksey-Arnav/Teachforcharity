@@ -112,7 +112,7 @@ export default function SafetyPage() {
             A parent says yes <em>before anything happens.</em>
           </>
         }
-        lead="Create the account, add your student, and sign consent. It takes about five minutes."
+        lead="Create the account, add your student, and sign the waiver. It takes about three minutes."
         micro="Free · Online · Never recorded"
       >
         <Link href="/signup?role=family" className="lm-btn lm-btn-ink">

@@ -3,9 +3,10 @@ import { ArrowRight, HandHeart, ShieldAlert, Sparkles } from "lucide-react";
 import type { Viewer } from "@/lib/viewer";
 import { getPublicConfig } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyUpdates, getOpenSlotsByTutor, relatedSubjectIds, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
+import { getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyUpdates, getOpenSlotsByTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
 import { dailyEnded } from "@/lib/practice";
 import { bookAgainSlot, defaultMinutes, openSlots } from "@/lib/slots";
+import { BetterMatches } from "@/components/dashboard/better-matches";
 import { UpdatesPreview } from "@/components/dashboard/updates-preview";
 import { PracticeBoard } from "@/components/dashboard/practice-board";
 import { NextLessonSection, YourTutors, type MyTutor } from "./family-sections";
@@ -29,12 +30,11 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
   const supabase = await createClient();
   const config = await getPublicConfig();
   const isStudent = viewer.profile.account_kind === "student";
-  const [students, action, upcoming, history, { data: subjects }, offers, { data: guardian }, practice, updates, teacherships, room] = await Promise.all([
+  const [students, action, upcoming, history, offers, { data: guardian }, practice, updates, teacherships, room] = await Promise.all([
     getFamilyStudents(supabase, viewer.id, config),
     getMySessions(supabase, "action"),
     getMySessions(supabase, "upcoming", 100),
     getMySessions(supabase, "all", 50),
-    supabase.from("subjects").select("id, slug"),
     getMyOffers(supabase),
     isStudent
       ? supabase.from("guardians").select("name, email, last_invited_at").eq("account_id", viewer.id).maybeSingle()
@@ -58,7 +58,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
       .map(async (s) => {
         const target = s.subjects[0];
         const [cands, current] = await Promise.all([
-          getCandidates(supabase, relatedSubjectIds(target.slug, subjects ?? [])),
+          getCandidates(supabase, target.subject_id),
           getCurrentTutorIds(supabase, s.id),
         ]);
         // Current tutors have their own "Your tutors" row, so suggest others here.
@@ -128,7 +128,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         { label: "Have your first lesson", detail: "Join from Lessons when it’s time. Afterward, we’ll ask you here if your tutor was there.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
       ]
     : [
-        { label: "Add your student", detail: "A short questionnaire about their instrument, level and free times.", done: students.length > 0, href: "/dashboard/students/new", cta: "Add a student" },
+        { label: "Add your student", detail: "Their grade, instrument and level.", done: students.length > 0, href: "/dashboard/students/new", cta: "Add a student" },
         { label: "Sign consent", detail: "Lessons can’t be booked until a parent or guardian signs the consent form.", done: consented, href: "/dashboard/students", cta: "Sign consent" },
         { label: "Request a lesson", detail: "Open a matched tutor and pick a time — they’re emailed right away.", done: requested, href: "/dashboard/tutors", cta: "Find tutors" },
         { label: "First lesson", detail: "After the lesson, the site asks whether the tutor was there — your answer is how their hours count.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
@@ -212,6 +212,8 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
           </div>
         </section>
       )}
+
+      {students.filter((s) => s.subjects.length && s.consent).slice(0, 1).map((s) => <BetterMatches key={s.id} student={s} isStudent={isStudent} />)}
 
       {homePractice.length > 0 && (
         <section className="mb-10" aria-labelledby="home-practice">

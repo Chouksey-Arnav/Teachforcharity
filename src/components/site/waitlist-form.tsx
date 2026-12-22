@@ -77,7 +77,7 @@ export function WaitlistForm({
             </>
           ) : done.reason === "instrument" ? (
             <>
-              We’ll email <strong>{done.email}</strong> once, when a tutor who teaches {name?.toLowerCase() ?? "your instrument"} (or a closely related one) joins.
+              We’ll email <strong>{done.email}</strong> once, when a tutor who teaches {name?.toLowerCase() ?? "your instrument"} joins.
             </>
           ) : (
             <>

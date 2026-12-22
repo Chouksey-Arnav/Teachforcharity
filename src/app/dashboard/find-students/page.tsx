@@ -4,7 +4,7 @@ import { Compass, Search, Sparkles } from "lucide-react";
 import { requireViewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { getMyThreads, getTutor, listStudentsForTutor, type DirectoryStudent } from "@/lib/data";
-import { areRelated, rankStudentsForTutor, type StudentMatch } from "@/lib/matching";
+import { rankStudentsForTutor, type StudentMatch } from "@/lib/matching";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Empty } from "@/components/ui/empty";
 import { Notice } from "@/components/ui/notice";
@@ -65,9 +65,9 @@ export default async function FindStudentsPage({ searchParams }: PageProps<"/das
       connected: s.connected,
       offeredAt: s.offeredAt,
       threadId: threadByStudent.get(s.id) ?? null,
-      match: m ? { tier: m.match.tier, score: m.match.score, subjectId: m.subject.subjectId, reasons: m.match.reasons, cautions: m.match.cautions } : null,
+      match: m ? { tier: m.match.tier, score: m.match.score, basic: m.match.basic, subjectId: m.subject.subjectId, reasons: m.match.reasons, cautions: m.match.cautions } : null,
       offerable: s.subjects
-        .filter((x) => me.subjects.some((ts) => ts.subjectId === x.subjectId || areRelated(ts.slug, x.slug)))
+        .filter((x) => me.subjects.some((ts) => ts.subjectId === x.subjectId))
         .map((x) => ({ subjectId: x.subjectId, name: x.name })),
     };
   };

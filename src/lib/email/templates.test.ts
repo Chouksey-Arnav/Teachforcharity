@@ -149,7 +149,6 @@ describe("renderEmail", () => {
     expect(r.html).toContain(`/waitlist/leave/${"a".repeat(32)}`);
     expect(r.text).toContain(`/waitlist/leave/${"a".repeat(32)}`);
     expect(r.html).toContain("only email");
-    expect(renderEmail("interest_match", { subject: "Clarinet", exact: false, leave_token: "b".repeat(32) })!.html).toContain("closely related");
   });
 
   it("contact alerts never include the message itself", () => {

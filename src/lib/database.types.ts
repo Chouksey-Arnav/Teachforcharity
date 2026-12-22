@@ -1647,7 +1647,7 @@ export type Database = {
           level: Database["public"]["Enums"]["skill_level"]
           student_id: string
           subject_id: string
-          years_playing: number
+          years_playing: number | null
         }
         Insert: {
           created_at?: string
@@ -1656,7 +1656,7 @@ export type Database = {
           level: Database["public"]["Enums"]["skill_level"]
           student_id: string
           subject_id: string
-          years_playing?: number
+          years_playing?: number | null
         }
         Update: {
           created_at?: string
@@ -1665,7 +1665,7 @@ export type Database = {
           level?: Database["public"]["Enums"]["skill_level"]
           student_id?: string
           subject_id?: string
-          years_playing?: number
+          years_playing?: number | null
         }
         Relationships: [
           {
@@ -2646,6 +2646,7 @@ export type Database = {
         }[]
       }
       admin_overview: { Args: never; Returns: Json }
+      admin_program_board: { Args: never; Returns: Json }
       admin_people: {
         Args: {
           p_kind?: string

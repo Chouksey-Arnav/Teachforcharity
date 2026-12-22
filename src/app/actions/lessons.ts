@@ -431,13 +431,16 @@ export async function getProposeSlots(input: { studentId: string }): Promise<Act
     supabase.from("sessions").select("start_at, end_at, move_start_at, move_minutes").eq("tutor_id", me).in("status", ["pending", "scheduled"]).gt("end_at", from.toISOString()),
     supabase.rpc("my_booking_room"),
   ]);
-  if (!tp || !profile) return { ok: false, error: { message: "Student not found." } };
+  if (!tp) return { ok: false, error: { message: "Finish your tutor profile first." } };
+  // Someone they haven't met yet has no full profile to show, but is on the Find students list.
+  const student = profile ?? (await supabase.rpc("list_students_for_tutor", { p_student: input.studentId, p_limit: 1 })).data?.[0];
+  if (!student) return { ok: false, error: { message: "This student isn’t available any more. Refresh the page to see who is." } };
   const leadHours = th ? tp.min_notice_hours : NEW_STUDENT_NOTICE_HOURS;
   const busy: BusyInterval[] = (mine ?? []).flatMap((r) => [
     { start: r.start_at, end: r.end_at },
     ...(r.move_start_at && r.move_minutes ? [{ start: r.move_start_at, end: new Date(Date.parse(r.move_start_at) + r.move_minutes * 60000).toISOString() }] : []),
   ]);
-  const studentAvailability = (profile as { availability?: string[] }).availability ?? [];
+  const studentAvailability = (student as { availability?: string[] }).availability ?? [];
   const byMinutes: Record<number, OpenSlot[]> = {};
   for (const m of tp.session_minutes) {
     byMinutes[m] = openSlots({ tutorAvailability: tp.availability, studentAvailability, busy, minutes: m, days: PICK_DAYS, leadHours });

@@ -90,12 +90,12 @@ export function WhoItsFor() {
 
 export const STEPS = [
   {
-    title: "Sign up in a few minutes",
-    body: "Students (or a parent) answer a short questionnaire — instrument, level, goals, favorite music, and when they're free. A parent approves before any lesson or message.",
+    title: "Sign up in about three minutes",
+    body: "A parent adds their child’s grade, instrument and level. Goals, favorite music and free times can come later. A parent approves before any lesson or message.",
   },
   {
     title: "Get matched",
-    body: "Instrument first, then level, schedule, goals, learning style, and the music you love. A beginner gets a tutor who wants to teach beginners — not whoever has played the longest.",
+    body: "Same instrument, always. Then level, schedule, goals, learning style, and the music you love. A beginner gets a tutor who wants to teach beginners — not whoever has played the longest.",
   },
   {
     title: "Request a time",

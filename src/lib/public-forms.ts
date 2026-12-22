@@ -45,11 +45,9 @@ export interface InstrumentSupply {
   family: string;
   /** Live tutors taking new students who teach this instrument. */
   open: number;
-  /** Other live tutors who teach a closely related instrument. */
-  related: number;
 }
 
 /** What to tell a family about one instrument, in one place so every screen says the same thing. */
-export function supplyStatus(i: Pick<InstrumentSupply, "open" | "related">): "open" | "related" | "waitlist" {
-  return i.open > 0 ? "open" : i.related > 0 ? "related" : "waitlist";
+export function supplyStatus(i: Pick<InstrumentSupply, "open">): "open" | "waitlist" {
+  return i.open > 0 ? "open" : "waitlist";
 }

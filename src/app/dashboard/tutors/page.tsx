@@ -10,7 +10,6 @@ import {
   getFamilyStudents,
   getMySessions,
   getOpenSlotsByTutor,
-  relatedSubjectIds,
   searchTutors,
   studentBusy,
   toStudentProfile,
@@ -23,6 +22,7 @@ import { TutorCard } from "@/components/dashboard/tutor-card";
 import { Notice } from "@/components/ui/notice";
 import { Empty } from "@/components/ui/empty";
 import { LinkButton } from "@/components/ui/button";
+import { BetterMatches } from "@/components/dashboard/better-matches";
 import { cn } from "@/lib/cn";
 import { WaitlistButton } from "@/components/dashboard/waitlist-button";
 import { TutorExplorer, type ExplorerFilters, type ExplorerItem } from "./explorer";
@@ -62,14 +62,9 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
         description={
           isStudent
             ? "Tutors are ranked by how well they fit you. Tap a time on any card to book it."
-            : "Ranked by fit — instrument first, then level, schedule, goals and learning style. Tap a time to book it."
+            : view === "matches" ? "Everyone here teaches the same instrument. Best fit first. Tap a time to ask for a lesson." : "Every approved tutor, for every instrument."
         }
       />
-      {sp.welcome && (
-        <Notice tone="success" className="mb-6" title="You’re all set!">
-          Consent is signed, so you can request lessons now. Tap an open time on any tutor below.
-        </Notice>
-      )}
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-full border border-line bg-paper-2/70 p-0.5" role="tablist" aria-label="Which tutors">
@@ -117,7 +112,7 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
   async function MatchesView({ s, targetId }: { s: FamilyStudent; targetId: string }) {
     const t = s.subjects.find((x) => x.subject_id === targetId)!;
     const [cands, current, mine] = await Promise.all([
-      getCandidates(supabase, relatedSubjectIds(t.slug, subjects ?? [])),
+      getCandidates(supabase, t.subject_id),
       getCurrentTutorIds(supabase, s.id),
       getMySessions(supabase, "upcoming", 200),
     ]);
@@ -210,6 +205,13 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
             </Notice>
           ))}
 
+        {sp.welcome && consent !== "none" && (
+          <Notice tone="success" className="mb-6" title="You’re all set!">
+            {nobodyOpen
+              ? `The waiver is signed. No ${t.name.toLowerCase()} tutor has room right now, so tap the button below and we’ll email you the moment one does.`
+              : "The waiver is signed, so you can book now. Tap an open time on any tutor below."}
+          </Notice>
+        )}
         {matches.length === 0 ? (
           <Empty title={`No ${t.name.toLowerCase()} tutors yet`}>
             We don’t have an approved tutor for {t.name.toLowerCase()} yet. The program team can see that {isStudent ? "you’re" : `${s.first_name} is`} waiting and
@@ -224,7 +226,10 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
                 {waitlist}
               </div>
             )}
-            <TutorExplorer items={items} initial={initial} youLabel={isStudent ? "your" : `${s.first_name}’s`} />
+            <TutorExplorer items={items} initial={initial} youLabel={isStudent ? "your" : `${s.first_name}’s`} hasTimes={s.availability.length > 0} />
+            <div className="mt-6">
+              <BetterMatches student={s} isStudent={isStudent} />
+            </div>
           </>
         )}
       </>

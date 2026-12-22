@@ -76,26 +76,13 @@ export default async function OnboardingPage() {
       .order("created_at")
       .limit(1);
     const s = students?.[0] ?? null;
-    const { data: consent } = s
-      ? await supabase.from("consents").select("id").eq("student_id", s.id).eq("version", config?.consent_version ?? "").is("revoked_at", null).maybeSingle()
-      : { data: null };
     const p = viewer.profile;
-    const initialStep =
-      !p.full_name || !p.phone || !p.adult_attested_at || p.terms_version !== config?.terms_version
-        ? 0
-        : !s
-          ? 1
-          : !s.student_subjects?.length
-            ? 2
-            : !s.learning_style
-              ? 3
-              : !s.availability?.length
-                ? 4
-                : 5;
+    // Half-finished sign-ups pick up at the first thing still missing.
+    const initialStep = !s ? 0 : !s.student_subjects?.length ? 1 : 2;
     return (
       <FamilyWizard
         invitedChild={await invitedChildName(supabase)}
-        initialStep={consent ? 5 : initialStep}
+        initialStep={initialStep}
         subjects={subjects ?? []}
         profile={{ fullName: p.full_name, phone: p.phone ?? "" }}
         student={
@@ -106,13 +93,7 @@ export default async function OnboardingPage() {
                 grade: s.grade,
                 county: s.county ?? "",
                 school: s.school ?? "",
-                goals: s.goals,
-                interests: s.interests ?? [],
-                learningStyle: s.learning_style,
-                explainStyle: s.explain_style,
-                preferredMinutes: s.preferred_minutes,
-                notes: s.notes ?? "",
-                availability: s.availability,
+                about: s.notes ?? "",
                 instruments: (s.student_subjects ?? []).map((ss) => ({
                   subjectId: ss.subject_id,
                   name: ss.subjects?.name ?? "Instrument",

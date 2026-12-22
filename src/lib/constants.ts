@@ -158,3 +158,6 @@ export const SESSION_STATUS_LABEL: Record<string, string> = {
 
 /** Longest note a student can add to their parent's invitation (the database enforces the same). */
 export const INVITE_NOTE_MAX = 200;
+
+/** "One sentence about them" on the short sign-up. */
+export const ABOUT_MAX = 160;

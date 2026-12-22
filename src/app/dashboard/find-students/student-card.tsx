@@ -28,20 +28,20 @@ export interface StudentCardData {
   offeredAt: string | null;
   threadId: string | null;
   match: {
-    tier: "ideal" | "stretch" | "related" | "full";
+    tier: "ideal" | "stretch" | "full";
     score: number;
+    basic: boolean;
     subjectId: string;
     reasons: string[];
     cautions: string[];
   } | null;
-  /** Subjects this tutor can offer (exact or related) */
+  /** Subjects this tutor can offer (the same instrument, always) */
   offerable: { subjectId: string; name: string }[];
 }
 
 const TIER: Record<string, { label: string; tone: Tone }> = {
   ideal: { label: "Great match", tone: "pine" },
   stretch: { label: "Possible match", tone: "brass" },
-  related: { label: "Related instrument", tone: "sky" },
   full: { label: "Match", tone: "neutral" },
 };
 
@@ -78,7 +78,7 @@ export function StudentCard({ s, canOffer, blockedReason, durations }: { s: Stud
             ))}
           </div>
         </div>
-        {s.match && <MatchScore score={s.match.score} tier={s.match.tier} />}
+        {s.match && !s.match.basic && <MatchScore score={s.match.score} tier={s.match.tier} />}
       </div>
 
       <div className="mt-4 space-y-1.5 border-t border-line pt-4">
@@ -96,7 +96,7 @@ export function StudentCard({ s, canOffer, blockedReason, durations }: { s: Stud
             ))}
           </>
         ) : (
-          <p className="text-[13px] text-muted">You don’t play any of {s.firstName}’s instruments (or a related one).</p>
+          <p className="text-[13px] text-muted">You don’t play any of {s.firstName}’s instruments.</p>
         )}
         {(s.goals.length > 0 || s.interests.length > 0) && (
           <p className="pt-1 text-[12.5px] text-muted">

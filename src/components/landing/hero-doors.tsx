@@ -16,7 +16,7 @@ const DOORS = [
 export function HeroDoors() {
   return (
     <nav aria-label="Sign up" className={cn(s.doorsWrap, "animate-rise [animation-delay:180ms]")}>
-      <p className={s.doorsLabel}>Start here · free · about five minutes</p>
+      <p className={s.doorsLabel}>Start here · free · about three minutes</p>
       <ul className={s.doors}>
         {DOORS.map(({ href, icon: Icon, who, what, tone, lead }, n) => (
           <li key={href} className={cn("animate-rise", lead && s.doorLead)} style={{ animationDelay: `${240 + n * 70}ms` }}>

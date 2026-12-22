@@ -49,7 +49,7 @@ try {
   step("form sign-ups page opens");
 
   await page.goto(`${BASE}/admin/activity`);
-  await page.locator("li", { hasText: "Admin · login" }).first().waitFor();
+  await page.locator("li", { hasText: "Admin signed in" }).first().waitFor();
   step("sign-in recorded in the activity log");
   await ctx.close();
   console.log("ADMIN SIGN-IN E2E PASSED");

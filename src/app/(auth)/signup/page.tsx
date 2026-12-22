@@ -24,7 +24,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
           ? "A parent or guardian signs you up. We’ll email them, or give you a link to send them."
           : role === "tutor"
             ? "Free. About five minutes, plus a quick OK from your parent."
-            : "Free for everyone. About five minutes, start to finish."}
+            : "Free for everyone. About three minutes for parents, five for tutors."}
       </p>
       <SignupForm initialRole={role} invitedEmail={invitedEmail} invitedChild={invitedChild} />
       <p className="mt-8 text-center text-sm text-muted">

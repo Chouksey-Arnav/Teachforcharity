@@ -2,7 +2,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BadgeCheck, BellRing, CalendarDays, Gauge, Inbox, LogOut, Mail, Menu, MessagesSquare, RotateCw, Search, Send, Settings, ShieldAlert, Siren, Users, X } from "lucide-react";
+import { LayoutList, Activity, BadgeCheck, BellRing, CalendarDays, Gauge, Inbox, LogOut, Mail, Menu, MessagesSquare, RotateCw, Search, Send, Settings, ShieldAlert, Siren, Users, X } from "lucide-react";
 import { Spinner } from "@/components/ui/button";
 import { LogoMark } from "@/components/brand/logo";
 import { adminLogout } from "@/app/actions/admin";
@@ -17,6 +17,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
     label: "Program",
     items: [
       { href: "/admin", label: "Overview", icon: Gauge, exact: true, hint: "What needs attention right now" },
+      { href: "/admin/program", label: "All in one place", icon: LayoutList, hint: "Students, tutors, instruments and lessons on one page, plus the sign-up link" },
       { href: "/admin/people", label: "People", icon: Users, hint: "Students, parents, tutors, reviewers" },
       { href: "/admin/lessons", label: "Lessons", icon: CalendarDays, hint: "Every lesson, disputes, hour verification" },
       { href: "/admin/waitlist", label: "Waitlist", icon: BellRing, hint: "Who's waiting on which instrument: the recruiting list" },

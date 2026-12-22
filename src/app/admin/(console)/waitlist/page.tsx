@@ -36,7 +36,7 @@ export default async function WaitlistAdminPage({ searchParams }: PageProps<"/ad
   return (
     <AdminPage
       title="Waitlist"
-      description="Families waiting on an instrument, a state or a grade, from the public form. Instrument waiters get one email automatically when a tutor who teaches it (or a related instrument) goes live. Use the counts to recruit."
+      description="Families waiting on an instrument, a state or a grade, from the public form. Instrument waiters get one email automatically when a tutor who teaches it goes live. Use the counts to recruit."
     >
       {error ? (
         <Empty>The waitlist isn’t set up yet. Apply the database migration 20261007000200_public_waitlist_contact.sql.</Empty>

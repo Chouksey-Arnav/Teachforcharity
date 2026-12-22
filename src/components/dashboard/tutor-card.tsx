@@ -9,12 +9,12 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 
-const TIER_TONE: Record<MatchResult["tier"], Tone> = { ideal: "pine", stretch: "brass", related: "sky", full: "neutral" };
+const TIER_TONE: Record<MatchResult["tier"], Tone> = { ideal: "pine", stretch: "brass", full: "neutral" };
 
 export function MatchScore({ score, tier, size = 48 }: { score: number; tier: MatchResult["tier"]; size?: number }) {
   const r = 18;
   const c = 2 * Math.PI * r;
-  const color = tier === "ideal" ? "#2A6A57" : tier === "full" ? "#8C958F" : tier === "related" ? "#2F5470" : "#A87B2A";
+  const color = tier === "ideal" ? "#2A6A57" : tier === "full" ? "#8C958F" : "#A87B2A";
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} title={`Match score ${score} out of 100`}>
       <svg viewBox="0 0 44 44" className="size-full -rotate-90" aria-hidden>
@@ -89,7 +89,7 @@ export function TutorCard({
             {subjects.length > 2 && <span className="px-1 py-0.5 text-[12px] text-muted">+{subjects.length - 2}</span>}
           </div>
         </div>
-        {match && <MatchScore score={match.score} tier={match.tier} size={46} />}
+        {match && !match.basic && <MatchScore score={match.score} tier={match.tier} size={46} />}
       </div>
 
       {match ? (

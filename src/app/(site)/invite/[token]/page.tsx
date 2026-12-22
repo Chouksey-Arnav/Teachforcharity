@@ -68,7 +68,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
             How we keep students safe
           </LinkButton>
         </div>
-        <p className="lm-micro mt-6">Free · Online · Never recorded · About five minutes</p>
+        <p className="lm-micro mt-6">Free · Online · Never recorded · About three minutes</p>
       </PageHero>
 
       <div className="lm-wrap py-[clamp(48px,7vw,96px)]">
@@ -153,7 +153,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
                 ? "You already have an account with this email."
                 : "We email you a code to confirm the address is yours. That’s how we know it’s really you.",
             },
-            { t: `Add ${child} and sign consent`, b: `A short questionnaire about ${child}’s instrument, level and free times, then the consent form. Lessons unlock the moment you sign.` },
+            { t: `Add ${child} and sign consent`, b: `${child}’s grade, instrument and level, then the consent form. Lessons unlock the moment you sign.` },
             { t: "Pick a tutor together", b: "Your best matches appear right away. Request a time, and the tutor is emailed straight away." },
           ].map(({ t, b }, i) => (
             <li key={t} className="rv rounded-[22px] bg-white/60 p-6">

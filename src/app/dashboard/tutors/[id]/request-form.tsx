@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { CalendarCheck2, CalendarPlus, Clock, MessageCircle, Repeat, Send, Zap } from "lucide-react";
 import { requestLesson } from "@/app/actions/lessons";
@@ -9,7 +10,6 @@ import { Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { easternDateOffset, easternToUtc, formatDate, formatTime, formatWhen, validateSlot } from "@/lib/time";
 import { messageViolation } from "@/lib/moderation";
-import { RELATED_GROUPS } from "@/lib/matching";
 import { MAX_UPCOMING, NEW_STUDENT_NOTICE_HOURS, defaultMinutes, friendlyDay, openSlots, weeklyStarts, type BusyInterval, type OpenSlot } from "@/lib/slots";
 import type { ActionState } from "@/lib/errors";
 import type { ConsentState } from "@/lib/data";
@@ -50,7 +50,6 @@ interface Props {
   threadHref?: string;
 }
 
-const related = (a: string, b: string) => a === b || RELATED_GROUPS.some((g) => g.includes(a) && g.includes(b));
 const WEEK_CHOICES = Array.from({ length: MAX_UPCOMING - 1 }, (_, i) => i + 2);
 const DAYS_SHOWN = 14;
 const weekdayLong = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long" }).format(d);
@@ -74,7 +73,7 @@ function Step({ n, title, aside, children }: { n: number; title: string; aside?:
 export function RequestLessonForm({ tutor, students, initialStudentId, initialSubjectId, initialStart, canRequest, booking = {}, isStudent, threadHref }: Props) {
   const [studentId, setStudentId] = useState(initialStudentId ?? students[0]?.id ?? "");
   const student = students.find((s) => s.id === studentId);
-  const teachable = useMemo(() => (student?.subjects ?? []).filter((s) => tutor.subjects.some((t) => related(t.slug, s.slug))), [student, tutor.subjects]);
+  const teachable = useMemo(() => (student?.subjects ?? []).filter((s) => tutor.subjects.some((t) => t.id === s.id)), [student, tutor.subjects]);
   const [subjectId, setSubjectId] = useState(initialSubjectId && teachable.some((t) => t.id === initialSubjectId) ? initialSubjectId : (teachable[0]?.id ?? ""));
   const [minutes, setMinutes] = useState(() => defaultMinutes(tutor.sessionMinutes, student?.preferredMinutes));
   // Working together already: the tutor's own notice, and maybe instant booking. New: 12 hours, always a request.
@@ -105,7 +104,7 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
   const [note, setNote] = useState("");
   const [result, setResult] = useState<ActionState<{ id: string; booked: boolean; respondBy: string | null }>>(null);
   const [pending, start] = useTransition();
-
+  const router = useRouter();
 
   const chosen = manual ? (dt.date && dt.time ? { date: dt.date, time: dt.time } : null) : picked ? { date: picked.date, time: picked.time } : null;
   const effectiveMinutes = manual ? dt.minutes : minutes;
@@ -124,6 +123,14 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
   const nWeeks = repeat && weekChoices.length ? Math.min(weeks, room) : 1;
   const series = chosen && !slotIssue ? weeklyStarts(chosen.date, chosen.time, nWeeks) : [];
   const tooFar = series.length > 1 && series[series.length - 1].getTime() > Date.now() + 90 * 86400000;
+  // Someone else took it while this page was open (the times refresh after a failed request).
+  const gone = !manual && Boolean(picked) && !slots.some((s) => s.start === picked?.start);
+  // A weekly run checks every week, not just the first.
+  const busy = [...tutor.busy, ...(student?.busy ?? [])];
+  const clash =
+    series.length > 1
+      ? series.find((d) => busy.some((b) => d.getTime() < Date.parse(b.end) && d.getTime() + effectiveMinutes * 60000 > Date.parse(b.start)))
+      : undefined;
   const noteIssue = note ? messageViolation(note) : null;
   const tutorFirst = tutor.name.split(" ")[0];
   const yours = isStudent ? "your" : `${student?.name ?? "your student"}’s`;
@@ -139,6 +146,9 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
           : room === 0
             ? `${isStudent ? "You have" : `${student?.name} has`} ${MAX_UPCOMING} lessons booked ahead with ${tutorFirst}, the most at once. Book the next one after ${isStudent ? "your" : "their"} next lesson.`
             : null;
+  const ready = Boolean(chosen) && !slotIssue && !gone && !clash && !tooFar;
+  // Step 1 only appears when there's something to choose: most families go straight to the times.
+  const hasChoices = students.length > 1 || teachable.length > 1 || (!manual && tutor.sessionMinutes.length > 1);
   const subjectName = teachable.find((t) => t.id === subjectId)?.name ?? "";
 
   if (result?.ok && result.data?.booked) {
@@ -209,22 +219,40 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
         <p className="mt-0.5 text-[13px] text-muted">
           {together?.instant
             ? `Pick one of ${tutorFirst}’s open times and it’s booked right away. Times are Eastern.`
-            : `Pick a time and ${tutorFirst} says yes or suggests another. Times are Eastern.`}
+            : `${teachable.length === 1 ? `${teachable[0].name}, online and free. ` : "Online and free. "}All times are Eastern.`}
         </p>
+        {!together && (
+          <ol className="mt-3 grid grid-cols-3 gap-2 text-[12.5px] leading-snug text-ink-2" aria-label="How booking works">
+            {["You pick a time", `${tutorFirst} says yes`, "You both join the video call"].map((t, i) => (
+              <li key={t} className="rounded-xl bg-paper-2/70 px-2.5 py-2">
+                <span className="block text-[11px] font-semibold text-muted">{i + 1}</span>
+                {t}
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
       <form
         className="space-y-6 p-5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!chosen || lockReason) return;
-          start(async () =>
-            setResult(await requestLesson({ studentId, tutorId: tutor.id, subjectId, date: chosen.date, time: chosen.time, minutes: effectiveMinutes, note, weeks: nWeeks })),
-          );
+          if (!ready || pending) return;
+          start(async () => {
+            try {
+              const r = await requestLesson({ studentId, tutorId: tutor.id, subjectId, date: chosen.date, time: chosen.time, minutes: effectiveMinutes, note, weeks: nWeeks });
+              setResult(r);
+              // Usually the time was taken a moment ago: show the times that are really open now.
+              if (r && !r.ok) router.refresh();
+            } catch {
+              setResult({ ok: false, error: { message: "We couldn’t reach the site. Check your connection, then look at your Lessons page before trying again." } });
+            }
+          });
         }}
       >
         {lockReason && <Notice tone={canRequest && subjectId ? "info" : "warning"}>{lockReason}{student?.consent === "none" && !isStudent && <> <Link href="/dashboard/students" className="font-medium underline underline-offset-2">Sign it here</Link>.</>}</Notice>}
 
-        <Step n={1} title="Lesson">
+        {hasChoices && <Step n={1} title={students.length > 1 ? "Who and how long" : teachable.length > 1 ? "Instrument and length" : "How long"}>
           <div className="space-y-3">
             {students.length > 1 && (
               <Select
@@ -234,7 +262,8 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
                   setStudentId(e.target.value);
                   setPicked(null);
                   const s = students.find((x) => x.id === e.target.value);
-                  setSubjectId(s?.subjects.find((x) => tutor.subjects.some((ts) => related(ts.slug, x.slug)))?.id ?? "");
+                  setMinutes(defaultMinutes(tutor.sessionMinutes, s?.preferredMinutes));
+                  setSubjectId(s?.subjects.find((x) => tutor.subjects.some((ts) => ts.id === x.id))?.id ?? "");
                 }}
               >
                 {students.map((s) => (
@@ -253,7 +282,6 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
                 ))}
               </Select>
             )}
-            {teachable.length === 1 && <p className="text-[14px] font-medium">{teachable[0].name}</p>}
             {!manual && tutor.sessionMinutes.length > 1 && (
               <div className="flex w-full rounded-full border border-line bg-paper-2/70 p-0.5" role="radiogroup" aria-label="Lesson length">
                 {tutor.sessionMinutes.map((m) => (
@@ -276,16 +304,15 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
                 ))}
               </div>
             )}
-            {!manual && tutor.sessionMinutes.length === 1 && <p className="text-[13px] text-muted">{minutes}-minute lessons</p>}
           </div>
-        </Step>
+        </Step>}
 
         <Step
-          n={2}
+          n={hasChoices ? 2 : 1}
           title="Pick a time"
           aside={
             <button type="button" onClick={() => setManual(!manual)} className="text-[12.5px] font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
-              {manual ? "Back to open times" : "Suggest your own"}
+              {manual ? "Back to open times" : "None of these work?"}
             </button>
           }
         >
@@ -315,9 +342,8 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
         </Step>
 
         <Step
-          n={3}
+          n={hasChoices ? 3 : 2}
           title="How often"
-          aside={<span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-faint">{room < MAX_UPCOMING ? `${room} of ${MAX_UPCOMING} left` : `Up to ${MAX_UPCOMING} ahead`}</span>}
         >
           <div className="inline-flex w-full rounded-full border border-line bg-paper-2/70 p-0.5" role="radiogroup" aria-label="How often">
             {[false, true].map((r) => (
@@ -359,11 +385,13 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
               <span className="ml-1 text-[13px] text-muted">weeks</span>
             </div>
           )}
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-            {room === 0
-              ? "Booking opens again as soon as a lesson happens."
-              : `You can have up to ${MAX_UPCOMING} lessons booked ahead with one tutor${room < MAX_UPCOMING ? `, so ${room} more for now` : ""}. After each lesson, book the next.`}
-          </p>
+          {(repeat || room < MAX_UPCOMING) && (
+            <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+              {room === 0
+                ? "Booking opens again as soon as a lesson happens."
+                : `You can have up to ${MAX_UPCOMING} lessons booked ahead with one tutor${room < MAX_UPCOMING ? `, so ${room} more for now` : ""}. After each lesson, book the next.`}
+            </p>
+          )}
         </Step>
 
         {showNote ? (
@@ -389,8 +417,10 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
           </button>
         )}
 
-        <div className={cn("rounded-xl border p-4 transition", chosen && !slotIssue ? "border-pine-200 bg-pine-50/60" : "border-dashed border-line-2 bg-paper/50")} aria-live="polite">
-          {chosen && !slotIssue && startDate ? (
+        <div className={cn("rounded-xl border p-4 transition", ready ? "border-pine-200 bg-pine-50/60" : "border-dashed border-line-2 bg-paper/50")} aria-live="polite">
+          {gone && !pending ? (
+            <p className="text-[13px] text-ink-2">That time isn’t open any more. Pick another one above.</p>
+          ) : chosen && !slotIssue && startDate ? (
             <>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-pine-800">{instant ? "You’re booking" : "You’re requesting"}</p>
               <p className="mt-1 text-[16px] font-semibold">
@@ -406,6 +436,11 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
                   {series.length} lessons: {series.map((d) => short(d)).join(" · ")}
                 </p>
               )}
+              {clash && (
+                <p className="mt-2 text-[13px] text-clay-700">
+                  {short(clash)} at this time is already taken. Choose fewer weeks or another time.
+                </p>
+              )}
               {tooFar && <p className="mt-2 text-[13px] text-clay-700">Weekly lessons need to fit within the next 90 days — choose fewer weeks.</p>}
             </>
           ) : (
@@ -415,9 +450,9 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
 
         {result && !result.ok && <Notice tone="danger">{result.error.message}</Notice>}
 
-        <Button type="submit" size="lg" className="w-full" pending={pending} disabled={Boolean(lockReason) || Boolean(slotIssue) || Boolean(noteIssue) || tooFar}>
-          {!pending && (instant ? <Zap className="size-4" aria-hidden /> : <Send className="size-4" aria-hidden />)}{" "}
-          {instant ? (nWeeks > 1 ? `Book ${nWeeks} weekly lessons` : "Book it") : nWeeks > 1 ? `Request ${nWeeks} weekly lessons` : `Send request to ${tutorFirst}`}
+        <Button type="submit" size="lg" className="w-full" pending={pending} disabled={Boolean(lockReason) || Boolean(noteIssue) || !ready}>
+          {!pending && !chosen ? null : !pending && (instant ? <Zap className="size-4" aria-hidden /> : <Send className="size-4" aria-hidden />)}{" "}
+          {!chosen && !lockReason ? "Pick a time first" : instant ? (nWeeks > 1 ? `Book ${nWeeks} weekly lessons` : "Book it") : nWeeks > 1 ? `Request ${nWeeks} weekly lessons` : `Send request to ${tutorFirst}`}
         </Button>
         <p className="text-center text-[12.5px] text-muted">
           {instant
