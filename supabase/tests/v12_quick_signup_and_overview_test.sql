@@ -134,6 +134,15 @@ begin
   if (select "Total"::int from overview.program_totals where "What we count" = 'Lessons booked') <> (select count(*) from public.sessions where status = 'scheduled')
     then raise exception 'FAIL wrong lesson total'; end if;
 
+  -- A tutor with no open spot doesn't cover an instrument, and nobody "needs" an instrument no student plays.
+  if (select "Status" from overview.instruments where "Instrument" = 'Clarinet') <> 'Covered' then raise exception 'FAIL an open tutor does not cover Clarinet'; end if;
+  update public.tutor_profiles set accepting_students = false where user_id in (select ts.tutor_id from public.tutor_subjects ts join public.subjects sub on sub.id = ts.subject_id where sub.name = 'Clarinet');
+  if not exists (select 1 from overview.instruments where "Instrument" = 'Clarinet' and "Tutors ready" = 0 and "Status" = 'No open spots')
+    then raise exception 'FAIL a tutor who takes nobody still covers Clarinet'; end if;
+  if (select "Total"::int from overview.program_totals where "What we count" = 'Instruments needing a tutor')
+     <> (select count(*) from overview.instruments where "Status" <> 'Covered' and "Students" + "On the waitlist" > 0)
+    then raise exception 'FAIL wrong count of instruments needing a tutor'; end if;
+
   -- The admin console's copy has names, so it's for admins only.
   perform set_config('request.jwt.claims', json_build_object('sub', f1, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
