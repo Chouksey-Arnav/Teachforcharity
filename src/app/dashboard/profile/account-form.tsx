@@ -23,7 +23,7 @@ export function AccountForm({ role, kind, initial }: { role: string; kind?: stri
           <Input id="an" value={v.fullName} onChange={(e) => setV({ ...v, fullName: e.target.value })} />
         </Field>
         {role !== "tutor" && kind !== "student" && (
-          <Field label="Mobile phone" htmlFor="ap" hint={role === "family" ? "Must be reachable during lessons. Never shown to tutors." : undefined}>
+          <Field label="Mobile phone" htmlFor="ap" hint={role === "family" ? "Optional. So we can reach you during a lesson. Never shown to tutors." : undefined}>
             <Input id="ap" type="tel" value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} />
           </Field>
         )}

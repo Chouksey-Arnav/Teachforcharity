@@ -49,32 +49,25 @@ try {
   await shot(page, "newcomer-02-instrument");
   await page.getByRole("button", { name: /Continue/ }).click();
 
-  // ---- Screen 3: the waiver can't be skipped ----
-  await page.getByRole("button", { name: "Check all" }).waitFor();
+  // ---- Screen 3: approving can't be skipped ----
+  await page.getByRole("button", { name: "I approve" }).waitFor();
   await page.goto(`${BASE}/dashboard/tutors`);
   await page.waitForURL("**/onboarding");
-  await page.getByRole("button", { name: /Sign & find tutors/ }).click();
-  await page.getByText(/Please check every box/).waitFor();
-  await page.getByRole("button", { name: "Check all" }).click();
-  await page.getByLabel("Relationship to student").selectOption("Father");
-  await page.getByLabel(/reachable at during lessons/).fill("(919) 555-0123");
-  await page.getByLabel("Signature").fill("Somebody Else");
-  await page.getByRole("button", { name: /Sign & find tutors/ }).click();
-  await page.getByText(/needs to match your name exactly/).waitFor();
-  await page.getByLabel("Signature").fill("Pat Parent");
-  await page.getByRole("button", { name: /Sign & find tutors/ }).click();
-  await page.getByText(/confirm you’re the parent or legal guardian/).waitFor();
-  await page.getByRole("checkbox", { name: /parent or legal guardian/ }).check();
-  await fits(page, "the waiver");
-  await shot(page, "newcomer-03-waiver");
-  await page.getByRole("button", { name: /Sign & find tutors/ }).click();
+  await page.getByText("Approving as").waitFor();
+  await page.getByLabel(/Best number to reach you/).fill("555");
+  await page.getByRole("button", { name: "I approve" }).click();
+  await page.getByText(/leave it blank/).waitFor();
+  await page.getByLabel(/Best number to reach you/).fill("");
+  await fits(page, "the approval screen");
+  await shot(page, "newcomer-03-approve");
+  await page.getByRole("button", { name: "I approve" }).click();
   await page.waitForURL("**/dashboard/tutors**", { timeout: 20000 });
   await page.getByText("You’re all set!").waitFor();
   expect((await sql(`select notes || '/' || coalesce((select years_playing::text from student_subjects ss where ss.student_id = s.id), 'null') || '/' || private.has_consent(s.id) from students s where family_id = ${family}`)) === "Just started and loves movie music./null/true", "sign-up not saved as entered");
-  step("three-screen sign-up on a phone; the waiver can’t be skipped; a reload picks up where they left off");
+  step("three-screen sign-up on a phone; approving can’t be skipped; a reload picks up where they left off");
 
   // ---- Matches: same instrument only, extra questions optional ----
-  await page.getByText("Want sharper matches?").waitFor();
+  await page.getByRole("heading", { name: "When is Nia usually free?" }).waitFor();
   await fits(page, "matches");
   await shot(page, "newcomer-04-matches");
   step("matches straight after signing; the deeper questions are optional");
@@ -135,10 +128,8 @@ try {
   await page.getByLabel(/first name/i).first().fill("Theo");
   await page.getByRole("button", { name: "7th" }).click();
   await instrument(page, "trump", "Trumpet");
-  await page.getByRole("button", { name: "Check all" }).click();
-  await page.getByLabel("Relationship to student").selectOption("Father");
-  await page.getByLabel("Signature").fill("Pat Parent");
-  await page.getByRole("button", { name: /^(Save|Add)/ }).last().click();
+  await page.getByText("Approving as").waitFor();
+  await page.getByRole("button", { name: "Save and approve" }).last().click();
   await page.waitForURL((u) => !u.pathname.endsWith("/new"), { timeout: 20000 });
   const theo = await sql(`select id from students where first_name = 'Theo' and family_id = ${family}`);
   expect(theo, "a second student couldn't be added without the optional answers");

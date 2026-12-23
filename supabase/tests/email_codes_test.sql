@@ -75,7 +75,7 @@ begin
   perform public.clear_email_code('d@tfac-e2e.test', 'signup', sid);
   perform public.issue_email_code('d@tfac-e2e.test', 'signup', 'h3');
 
-  -- 6. Hourly cap per email (5) and per IP (20).
+  -- 6. Hourly cap per email (5) and per network (100).
   delete from public.email_code_sends;
   insert into public.email_code_sends (email, created_at)
   select 'e@tfac-e2e.test', now() - interval '10 minutes' from generate_series(1, 5);
@@ -88,7 +88,7 @@ begin
   assert failed, 'per-email hourly cap';
 
   insert into public.email_code_sends (email, ip, created_at)
-  select 'f' || g || '@tfac-e2e.test', '9.9.9.9', now() - interval '10 minutes' from generate_series(1, 20) g;
+  select 'f' || g || '@tfac-e2e.test', '9.9.9.9', now() - interval '10 minutes' from generate_series(1, 100) g;
   failed := false;
   begin
     perform public.issue_email_code('new@tfac-e2e.test', 'signup', 'h', '9.9.9.9');

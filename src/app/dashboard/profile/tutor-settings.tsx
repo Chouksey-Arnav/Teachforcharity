@@ -125,7 +125,7 @@ export function TutorSettings({ subjects, initial }: { subjects: SubjectOption[]
         />
       </Card>
 
-      <Card className="p-5 sm:p-7">
+      <Card id="teaching" className="scroll-mt-20 p-5 sm:p-7">
         <h2 className="display text-3xl">Teaching</h2>
         <div className="mt-6 space-y-7">
           <Checkbox
@@ -184,7 +184,7 @@ export function TutorSettings({ subjects, initial }: { subjects: SubjectOption[]
         />
       </Card>
 
-      <Card className="p-5 sm:p-7">
+      <Card id="free-times" className="scroll-mt-20 p-5 sm:p-7">
         <h2 className="display text-3xl">Usual availability</h2>
         <p className="mt-1 text-sm text-muted">Eastern time.</p>
         <div className="mt-6">
@@ -231,7 +231,7 @@ export function TutorSettings({ subjects, initial }: { subjects: SubjectOption[]
         <SaveBar pending={busy === "booking"} res={results.booking} onSave={() => save("booking", () => setBookingRules({ instantBook: v.instantBook, minNoticeHours: v.minNoticeHours }))} />
       </Card>
 
-      <Card className="p-5 sm:p-7">
+      <Card id="meet" className="scroll-mt-20 p-5 sm:p-7">
         <h2 className="display text-3xl">Google Meet link</h2>
         <p className="mt-1 text-sm text-muted">Shown to families only for booked lessons. Changing it updates every upcoming lesson.</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">

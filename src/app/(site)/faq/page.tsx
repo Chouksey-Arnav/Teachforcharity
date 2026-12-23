@@ -46,17 +46,17 @@ export default function FaqPage() {
             A parent says yes, <em>then the music starts.</em>
           </>
         }
-        lead="Create the account, add your student, and sign the waiver. It takes about three minutes."
+        lead="Register, get a parent’s yes, and pick a tutor. It takes a couple of minutes."
         micro="Free · Online · Never recorded"
       >
         <Link href="/signup?role=family" className="lm-btn lm-btn-ink">
-          I’m a parent — get started <ArrowRight className="size-4" />
+          Register as a parent <ArrowRight className="size-4" />
         </Link>
         <Link href="/signup?role=student" className="lm-btn lm-btn-glass">
-          I’m a student
+          Register as a student
         </Link>
         <Link href="/signup?role=tutor" className="lm-btn lm-btn-glass">
-          I want to tutor
+          Register as a tutor
         </Link>
       </ClosingCta>
     </>

@@ -192,8 +192,8 @@ function LessonScreen() {
 
 const STEPS: { title: string; body: string; screen: ReactNode }[] = [
   {
-    title: "Sign up, and a parent says yes",
-    body: "A parent creates the account, adds their child and picks an instrument and level. Goals and free times can come later. Nothing unlocks until they sign consent.",
+    title: "Register, and a parent says yes",
+    body: "A student or a parent registers with an email. A parent taps to approve, you pick an instrument and level, and that’s it. Nothing unlocks until the parent says yes.",
     screen: <SignupScreen />,
   },
   {

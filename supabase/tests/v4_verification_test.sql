@@ -236,6 +236,7 @@ begin
   if pg_temp.tutor_status(newt) <> 'pending' then raise exception 'FAIL went live without a parent''s approval'; end if;
   -- Parent approves (profile changes → stale), then the check verifies: live, no human involved.
   execute 'reset role';
+  update public.tutor_profiles set meet_url = 'https://meet.google.com/abc-defg-hij', availability = '{mon_afternoon}' where user_id = newt;
   update public.tutor_profiles set guardian_approved_at = now(), guardian_approved_name = 'Rob Brooks' where user_id = newt;
   if (select verification_status from public.tutor_profiles where user_id = newt) <> 'stale' then raise exception 'FAIL approval didn''t require a fresh check'; end if;
   if private.activate_tutor_if_ready(newt) <> 'pending' then raise exception 'FAIL stale account went live'; end if;

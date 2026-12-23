@@ -266,4 +266,23 @@ describe("outreach email looks like a normal email", () => {
   it("never lets a subject carry a new line (header injection)", () => {
     expect(renderEmail("form_outreach", { ...p, subject: "Hi\r\nBcc: x@y.z" })!.subject).toBe("Hi Bcc: x@y.z");
   });
+
+  it("a consent copy leaves the phone row out when the parent didn't give one", () => {
+    expect(renderEmail("consent_receipt", base)!.text).toContain("919-555-0100");
+    const r = renderEmail("consent_receipt", { ...base, guardian_phone: null })!;
+    expect(r.text).not.toContain("Reachable at");
+    expect(r.text).not.toContain("null");
+  });
+
+  it("tells an approved tutor to finish setup when families still can't see them", () => {
+    expect(renderEmail("tutor_guardian_approved", { ...base, needs_setup: true })!.text).toContain("Google Meet link");
+    expect(renderEmail("tutor_guardian_approved", base)!.text).not.toContain("finish your setup");
+  });
+
+  it("sign-in codes and the no-account notice say what they are", () => {
+    const r = renderEmail("verification_code", { code: "123456", purpose: "signin", recipient_first: "Pat" })!;
+    expect(r.text).toContain("sign-in code");
+    expect(r.text).toContain("123456");
+    expect(renderEmail("no_account", { recipient_first: "" })!.html).toContain("/signup");
+  });
 });

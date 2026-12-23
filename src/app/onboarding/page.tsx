@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getViewer, getPublicConfig } from "@/lib/viewer";
+import { getViewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { FamilyWizard } from "./family-wizard";
 import { TutorWizard } from "./tutor-wizard";
-import { StudentWizard } from "./student-wizard";
+import { StudentFinish, StudentStart, StudentWaiting } from "./student-start";
+import { formatDate } from "@/lib/time";
 import type { Level } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "Get set up" };
@@ -19,10 +20,7 @@ export default async function OnboardingPage() {
   }
 
   const supabase = await createClient();
-  const [{ data: subjects }, config] = await Promise.all([
-    supabase.from("subjects").select("id, slug, name, family, aliases, is_custom").eq("is_active", true).order("name"),
-    getPublicConfig(),
-  ]);
+  const { data: subjects } = await supabase.from("subjects").select("id, slug, name, family, aliases, is_custom").eq("is_active", true).order("name");
 
   if (viewer.role === "family" && viewer.profile.account_kind === "student") {
     const [{ data: st }, { data: g }] = await Promise.all([
@@ -31,30 +29,18 @@ export default async function OnboardingPage() {
         .select("*, student_subjects(subject_id, level, years_playing, has_instrument, in_school_program, subjects(name, family))")
         .eq("family_id", viewer.id)
         .maybeSingle(),
-      supabase.from("guardians").select("name, email").eq("account_id", viewer.id).maybeSingle(),
+      supabase.from("guardians").select("name, email, last_invited_at").eq("account_id", viewer.id).maybeSingle(),
     ]);
-    const p = viewer.profile;
-    const termsOk = p.terms_version === config?.terms_version;
-    const initialStep = !st || !g || !termsOk ? 0 : !st.student_subjects?.length ? 1 : !st.learning_style ? 2 : 3;
-    return (
-      <StudentWizard
-        initialStep={initialStep}
-        subjects={subjects ?? []}
-        termsAccepted={termsOk}
-        initial={{
-          id: st?.id ?? null,
-          firstName: st?.first_name ?? p.full_name,
-          grade: st?.grade ?? null,
-          county: st?.county ?? "",
-          guardianName: g?.name ?? "",
-          guardianEmail: g?.email ?? "",
-          goals: st?.goals ?? [],
-          interests: st?.interests ?? [],
-          learningStyle: st?.learning_style ?? null,
-          explainStyle: st?.explain_style ?? null,
-          preferredMinutes: st?.preferred_minutes ?? 45,
-          availability: st?.availability ?? [],
-          instruments: (st?.student_subjects ?? []).map((ss) => ({
+    const { data: signed } = st ? await supabase.from("consents").select("id").eq("student_id", st.id).is("revoked_at", null).maybeSingle() : { data: null };
+    // Approved: the grade and instrument, then the dashboard. Not yet: wait for the parent.
+    if (st && signed)
+      return (
+        <StudentFinish
+          id={st.id}
+          firstName={st.first_name}
+          grade={st.grade}
+          subjects={subjects ?? []}
+          instruments={(st.student_subjects ?? []).map((ss) => ({
             subjectId: ss.subject_id,
             name: ss.subjects?.name ?? "Instrument",
             family: ss.subjects?.family ?? "other",
@@ -62,10 +48,12 @@ export default async function OnboardingPage() {
             yearsPlaying: ss.years_playing,
             hasInstrument: ss.has_instrument,
             inSchoolProgram: ss.in_school_program,
-          })),
-        }}
-      />
-    );
+          }))}
+        />
+      );
+    if (!st || !g || !viewer.profile.terms_version)
+      return <StudentStart firstName={st?.first_name ?? viewer.profile.full_name} guardianName={g?.name ?? ""} guardianEmail={g?.email ?? ""} />;
+    return <StudentWaiting key={g.email} guardian={g} deleteOn={formatDate(new Date(new Date(viewer.profile.created_at).getTime() + 14 * 86400000))} />;
   }
 
   if (viewer.role === "family") {
@@ -117,38 +105,17 @@ export default async function OnboardingPage() {
       .eq("tutor_id", viewer.id);
     const t = viewer.tutor;
     const p = viewer.profile;
-    const initialStep =
-      !t.grade || !t.school || p.terms_version !== config?.terms_version
-        ? 0
-        : !ts?.length
-          ? 1
-          : !t.teaching_style || !t.teaching_strengths.length
-            ? 2
-            : !t.availability.length
-              ? 3
-              : !t.meet_url
-                ? 4
-                : 5;
+    const initialStep = !t.grade || !t.school ? 0 : !ts?.length ? 1 : 2;
     return (
       <TutorWizard
         initialStep={initialStep}
-        userId={viewer.id}
         subjects={subjects ?? []}
         profile={{
           fullName: p.full_name,
-          avatarPath: p.avatar_path,
           grade: t.grade,
           school: t.school ?? "",
           county: t.county ?? "",
           bio: t.bio ?? "",
-          strengths: t.teaching_strengths,
-          interests: t.interests ?? [],
-          teachingStyle: t.teaching_style,
-          explainStyle: t.explain_style,
-          maxStudents: t.max_students,
-          sessionMinutes: t.session_minutes,
-          availability: t.availability,
-          meetUrl: t.meet_url ?? "",
           guardianName: t.guardian_name ?? "",
           guardianEmail: t.guardian_email ?? "",
           guardianPhone: t.guardian_phone ?? "",
@@ -162,7 +129,7 @@ export default async function OnboardingPage() {
             teachLevels: x.teach_levels as Level[],
           })),
         }}
-        requireApproval={config?.require_tutor_approval ?? true}
+        termsAccepted={Boolean(p.terms_version)}
       />
     );
   }

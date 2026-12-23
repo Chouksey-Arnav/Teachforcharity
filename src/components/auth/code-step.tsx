@@ -2,13 +2,14 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { MailCheck } from "lucide-react";
 import { resendCode } from "@/app/actions/auth";
+import type { CodePurpose } from "@/lib/auth/email-code";
 import { Field } from "@/components/ui/field";
 import { CodeInput } from "@/components/ui/secret-inputs";
 import { Notice } from "@/components/ui/notice";
 
 const RESEND_AFTER = 60;
 
-/** The "enter the code we emailed you" block shared by sign-up and password reset. */
+/** The "enter the code we emailed you" block shared by sign-up, sign-in and password reset. */
 export function CodeStep({
   email,
   purpose,
@@ -18,7 +19,7 @@ export function CodeStep({
   children,
 }: {
   email: string;
-  purpose: "signup" | "reset";
+  purpose: CodePurpose;
   name?: string;
   error?: string | null;
   onBack: () => void;
@@ -42,9 +43,9 @@ export function CodeStep({
           <MailCheck className="size-5" />
         </span>
         <p className="text-[14.5px] leading-relaxed text-muted">
-          {purpose === "reset" ? "If an account exists for " : "We sent a 6-digit code to "}
+          {purpose === "signup" ? "We sent a 6-digit code to " : "If an account exists for "}
           <strong className="text-ink">{email}</strong>
-          {purpose === "reset" ? ", we sent it a 6-digit code." : "."} It expires in 10 minutes — check spam if you don’t see it.
+          {purpose === "signup" ? "." : ", we sent it a 6-digit code."} It expires in 10 minutes — check spam if you don’t see it.
         </p>
       </div>
 
@@ -54,8 +55,8 @@ export function CodeStep({
           name="code"
           value={code}
           onValueChange={setCode}
-          // Sign-up has nothing else to fill in, so finish as soon as the code is complete.
-          autoSubmit={purpose === "signup"}
+          // Unless there's a new password to choose, nothing is left to fill in: finish as soon as the code is complete.
+          autoSubmit={purpose !== "reset"}
           required
           autoFocus
           aria-invalid={Boolean(error)}

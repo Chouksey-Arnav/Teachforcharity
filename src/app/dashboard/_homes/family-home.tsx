@@ -3,7 +3,7 @@ import { ArrowRight, HandHeart, ShieldAlert, Sparkles } from "lucide-react";
 import type { Viewer } from "@/lib/viewer";
 import { getPublicConfig } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyUpdates, getOpenSlotsByTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
+import { getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getKeptTutorIds, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyUpdates, getOpenSlotsByTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
 import { dailyEnded } from "@/lib/practice";
 import { bookAgainSlot, defaultMinutes, openSlots } from "@/lib/slots";
 import { BetterMatches } from "@/components/dashboard/better-matches";
@@ -57,12 +57,13 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
       .slice(0, 3)
       .map(async (s) => {
         const target = s.subjects[0];
-        const [cands, current] = await Promise.all([
+        const [cands, current, kept] = await Promise.all([
           getCandidates(supabase, target.subject_id),
           getCurrentTutorIds(supabase, s.id),
+          getKeptTutorIds(supabase, s.id),
         ]);
         // Current tutors have their own "Your tutors" row, so suggest others here.
-        const matches = matchTutors(toStudentProfile(s, current), target.subject_id, cands)
+        const matches = matchTutors(toStudentProfile(s, current, kept), target.subject_id, cands)
           .filter((m) => m.canRequest && !current.includes(m.tutorId))
           .slice(0, 3);
         const picked = matches.map((m) => ({ m, t: cands.find((c) => c.tutorId === m.tutorId)! }));
@@ -123,13 +124,13 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
   const steps: SetupStep[] = isStudent
     ? [
         { label: "Make your music profile", detail: "Tell us your instrument and when you’re free.", done: students.some((s) => s.subjects.length), href: "/dashboard/students", cta: "Finish profile" },
-        { label: "Parent approves", detail: "Your parent opens the email we sent and says yes. That’s it.", done: verified },
+        { label: "Parent approves", detail: "Your parent opens the email we sent and taps one button.", done: verified },
         { label: "Request a lesson", detail: "Pick a tutor you like and ask for a time.", done: requested, href: "/dashboard/tutors", cta: "Find tutors" },
         { label: "Have your first lesson", detail: "Join from Lessons when it’s time. Afterward, we’ll ask you here if your tutor was there.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
       ]
     : [
         { label: "Add your student", detail: "Their grade, instrument and level.", done: students.length > 0, href: "/dashboard/students/new", cta: "Add a student" },
-        { label: "Sign consent", detail: "Lessons can’t be booked until a parent or guardian signs the consent form.", done: consented, href: "/dashboard/students", cta: "Sign consent" },
+        { label: "Approve lessons", detail: "Read the short list and tap once. Lessons can’t be booked until you do.", done: consented, href: "/dashboard/students", cta: "Approve" },
         { label: "Request a lesson", detail: "Open a matched tutor and pick a time — they’re emailed right away.", done: requested, href: "/dashboard/tutors", cta: "Find tutors" },
         { label: "First lesson", detail: "After the lesson, the site asks whether the tutor was there — your answer is how their hours count.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
       ];
@@ -188,10 +189,10 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         <Notice
           tone="warning"
           className="mb-6"
-          title={`Consent needed for ${needsConsent.map((s) => s.first_name).join(" and ")}`}
-          action={<LinkButton href="/dashboard/students" size="sm" variant="secondary">Sign now</LinkButton>}
+          title={`Your approval is needed for ${needsConsent.map((s) => s.first_name).join(" and ")}`}
+          action={<LinkButton href="/dashboard/students" size="sm" variant="secondary">Approve</LinkButton>}
         >
-          Lessons can’t be requested until a parent or guardian signs the consent form.
+          Lessons can’t be requested until a parent or guardian approves. It’s one tap.
         </Notice>
       )}
 

@@ -1,38 +1,46 @@
 import type { Metadata } from "next";
 import { pageSeo } from "@/lib/seo/meta";
 import Link from "next/link";
-import { SignupForm } from "./form";
+import { RoleDoors, SignupForm, type Role } from "./form";
 
 export const metadata: Metadata = pageSeo(
   "/signup",
   "Create an account",
-  "Sign up for free band and orchestra lessons: parents create the account and sign consent, and high school musicians can apply to tutor.", { ownImage: true });
+  "Register for free band and orchestra lessons as a student or a parent, or sign up to teach as a high school musician.", { ownImage: true });
+
+const COPY: Record<Role, { title: React.ReactNode; lead: string }> = {
+  student: { title: <>Register as a <em>student</em></>, lead: "Free lessons for grades 6–8. This takes about a minute." },
+  family: { title: <>Register as a <em>parent</em></>, lead: "Free lessons for your middle schooler. About two minutes, start to finish." },
+  tutor: { title: <>Register as a <em>tutor</em></>, lead: "Teach what you play and earn verified hours. About two minutes, plus one tap from your parent." },
+};
 
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
   const sp = await searchParams;
-  const role = sp.role === "tutor" || sp.role === "family" || sp.role === "student" ? sp.role : null;
+  const role = sp.role === "tutor" || sp.role === "family" || sp.role === "student" ? sp.role : sp.role === "parent" ? "family" : null;
   // From a parent invitation email: pre-fill the parent's email and remember which child asked.
   const invitedEmail = typeof sp.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(sp.email) ? sp.email.slice(0, 200) : undefined;
   const invitedChild = typeof sp.child === "string" && /^[^0-9@/:<>]{1,40}$/.test(sp.child.trim()) ? sp.child.trim() : undefined;
   return (
     <>
-      <h1 className="display text-5xl">
-        {role === "tutor" ? "Join as a tutor" : role === "family" ? "Join as a parent" : role === "student" ? "Get free lessons" : "Join the program"}
-      </h1>
-      <p className="mt-3 text-muted">
-        {role === "student"
-          ? "A parent or guardian signs you up. We’ll email them, or give you a link to send them."
-          : role === "tutor"
-            ? "Free. About five minutes, plus a quick OK from your parent."
-            : "Free for everyone. About three minutes for parents, five for tutors."}
-      </p>
-      <SignupForm initialRole={role} invitedEmail={invitedEmail} invitedChild={invitedChild} />
-      <p className="mt-8 text-center text-sm text-muted">
-        Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
-          Sign in
-        </Link>
-      </p>
+      <h1 className="display text-5xl">{role ? COPY[role].title : <>Who’s <em>registering?</em></>}</h1>
+      <p className="mt-3 text-muted">{role ? COPY[role].lead : "Everything here is free. Pick one to start."}</p>
+      {role ? <SignupForm key={role} role={role} invitedEmail={invitedEmail} invitedChild={invitedChild} /> : <RoleDoors />}
+      <div className="mt-8 space-y-2 text-center text-sm text-muted">
+        {role && (
+          <p>
+            Not a {role === "family" ? "parent" : role}?{" "}
+            <Link href="/signup" className="font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
+              Choose again
+            </Link>
+          </p>
+        )}
+        <p>
+          Already have an account?{" "}
+          <Link href="/login" className="font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
+            Sign in
+          </Link>
+        </p>
+      </div>
     </>
   );
 }

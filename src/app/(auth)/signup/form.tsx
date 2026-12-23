@@ -1,37 +1,68 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { ArrowLeft, Check, Copy, GraduationCap, Link2, Mail, Music2, PencilLine, RotateCw, Share2, Users } from "lucide-react";
-import { requestParentInvite, signUp, verifySignup } from "@/app/actions/auth";
+import { ArrowLeft, Check, Copy, GraduationCap, Link2, Music2, Share2, Users } from "lucide-react";
+import { signUp, verifySignup } from "@/app/actions/auth";
 import { createParentInviteLink } from "@/app/actions/public";
 import { Button } from "@/components/ui/button";
 import { ParentJourney } from "@/components/forms/parent-journey";
 import { CodeStep } from "@/components/auth/code-step";
-import { Checkbox, Field, Input, Textarea } from "@/components/ui/field";
-import { PasswordInput } from "@/components/ui/secret-inputs";
+import { Checkbox, Field, Input } from "@/components/ui/field";
 import { Submit } from "@/components/ui/submit";
 import { Notice } from "@/components/ui/notice";
-import { cn } from "@/lib/cn";
-import { INVITE_NOTE_MAX } from "@/lib/constants";
+import { LegalLink } from "@/components/forms/consent-form";
+import { SITE } from "@/lib/site";
 
 export type Role = "student" | "family" | "tutor";
 
-export function SignupForm({ initialRole, invitedEmail, invitedChild }: { initialRole: Role | null; invitedEmail?: string; invitedChild?: string }) {
-  const [role, setRole] = useState<Role | null>(initialRole);
+const ROLES = [
+  { key: "student", icon: Music2, title: "Register as a student", body: "Grades 6–8. I want free lessons." },
+  { key: "family", icon: Users, title: "Register as a parent", body: "I’m signing up my middle schooler." },
+  { key: "tutor", icon: GraduationCap, title: "Register as a tutor", body: "Grades 9–12. I want to teach." },
+] as const;
+
+/** The first question when someone arrives without choosing: three doors, one tap. */
+export function RoleDoors() {
+  return (
+    <nav aria-label="Choose how to register" className="mt-8 grid gap-3">
+      {ROLES.map(({ key, icon: Icon, title, body }) => (
+        <Link
+          key={key}
+          href={`/signup?role=${key}`}
+          className="group flex items-center gap-4 rounded-2xl border border-line bg-card p-5 shadow-card transition hover:-translate-y-px hover:border-line-2 hover:shadow-lift"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-[13px] bg-ink text-glow">
+            <Icon className="size-5" strokeWidth={1.8} aria-hidden />
+          </span>
+          <span>
+            <span className="block font-semibold text-ink">{title}</span>
+            <span className="mt-0.5 block text-[14px] text-muted">{body}</span>
+          </span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+const FIELDS = ["role", "fullName", "email", "agree", "guardianName", "guardianEmail", "invitedChild"] as const;
+
+export function SignupForm({ role, invitedEmail, invitedChild }: { role: Role; invitedEmail?: string; invitedChild?: string }) {
   const [state, action] = useActionState(signUp, null);
   const [verifyState, verifyAction] = useActionState(verifySignup, null);
   // What was submitted in step 1, carried into step 2 (the account is created only after the code checks out).
   const [details, setDetails] = useState<Record<string, string>>({});
-  const [step, setStep] = useState<"details" | "code">("details");
+  const [step, setStep] = useState<"details" | "code" | "link">("details");
 
   useEffect(() => {
     if (state?.ok) setStep("code");
   }, [state]);
 
+  if (step === "link") return <TextMyParent name={details.fullName ?? ""} onBack={() => setStep("details")} />;
+
   if (step === "code") {
     return (
       <form action={verifyAction} className="mt-8" noValidate>
-        {details.role === "family" && <ParentJourney screen={1} className="mb-8" />}
+        {role === "family" && <ParentJourney screen={1} className="mb-8" />}
         {Object.entries(details).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
@@ -52,290 +83,177 @@ export function SignupForm({ initialRole, invitedEmail, invitedChild }: { initia
   }
 
   const fe = state && !state.ok ? state.fieldErrors ?? {} : {};
+  const student = role === "student";
 
   return (
     <form
       action={(fd: FormData) => {
-        setDetails({
-          role: String(fd.get("role") ?? ""),
-          fullName: String(fd.get("fullName") ?? ""),
-          email: String(fd.get("email") ?? "").trim().toLowerCase(),
-          password: String(fd.get("password") ?? ""),
-          eligible: String(fd.get("eligible") ?? ""),
-          ...(fd.get("invitedChild") ? { invitedChild: String(fd.get("invitedChild")) } : {}),
-        });
+        setDetails(Object.fromEntries(FIELDS.flatMap((k) => (fd.get(k) ? [[k, k.toLowerCase().includes("email") ? String(fd.get(k)).trim().toLowerCase() : String(fd.get(k))]] : []))));
         action(fd);
       }}
-      className="mt-8 space-y-6"
+      className="mt-8 space-y-5"
       noValidate
     >
-      <fieldset>
-        <legend className="mb-3 text-sm font-medium">I’m signing up as…</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(
-            [
-              { key: "family", icon: Users, title: "A parent", body: "Signing up my middle schooler" },
-              { key: "student", icon: Music2, title: "A student", body: "Grades 6–8, ask a parent" },
-              { key: "tutor", icon: GraduationCap, title: "A tutor", body: "Grades 9–12, I want to teach" },
-            ] as const
-          ).map(({ key, icon: Icon, title, body }) => (
-            <label
-              key={key}
-              className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-2xl border bg-card p-4 transition sm:flex-col sm:items-start sm:gap-0",
-                role === key ? "border-ink bg-white ring-4 ring-glow/45" : "border-line hover:border-line-2",
-              )}
-            >
-              <input type="radio" name="role" value={key} checked={role === key} onChange={() => setRole(key)} className="sr-only" />
-              <Icon className={cn("size-5 shrink-0", role === key ? "text-pine-700" : "text-muted")} />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold sm:mt-3">{title}</span>
-                <span className="mt-0.5 block text-[13px] text-muted">{body}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        {fe.role && <p className="mt-2 text-[13px] text-clay-700">Choose one to continue.</p>}
-      </fieldset>
+      <input type="hidden" name="role" value={role} />
+      {role === "family" && <ParentJourney screen={0} />}
+      {role === "family" && invitedChild && (
+        <>
+          <input type="hidden" name="invitedChild" value={invitedChild} />
+          <Notice tone="info" title={`${invitedChild} asked you to sign them up`}>
+            Create your parent account, add {invitedChild}, and approve. It takes about two minutes.
+          </Notice>
+        </>
+      )}
+      <Field
+        label={student ? "Your first name" : role === "family" ? "Your full name (parent or guardian)" : "Your full name"}
+        htmlFor="fullName"
+        hint={role === "tutor" ? "It goes on your hours record. Families only see your first name and last initial." : undefined}
+        error={fe.fullName}
+      >
+        <Input
+          id="fullName"
+          name="fullName"
+          defaultValue={details.fullName}
+          autoComplete={student ? "given-name" : "name"}
+          maxLength={student ? 40 : 120}
+          required
+          aria-invalid={Boolean(fe.fullName)}
+        />
+      </Field>
+      <Field label="Your email" htmlFor="email" error={fe.email} hint="We’ll send a 6-digit code. No password needed.">
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          defaultValue={details.email ?? (role === "family" ? invitedEmail : undefined)}
+          autoComplete="email"
+          required
+          aria-invalid={Boolean(fe.email)}
+        />
+      </Field>
 
-      {role && role !== "student" && (
-        <div className="animate-rise space-y-5">
-          {role === "family" && (
-            <>
-              <ParentJourney screen={0} />
-              <p className="rounded-2xl bg-white/60 px-4 py-3 text-[13.5px] leading-relaxed text-muted ring-1 ring-ink/10">
-                For North Carolina middle schoolers in grades 6–8. Outside NC, or not in 6th grade yet?{" "}
-                <Link href="/waitlist" className="font-semibold text-ink underline underline-offset-4">
-                  Join the waitlist
-                </Link>
-                . Want to look first?{" "}
-                <Link href="/#preview" className="font-semibold text-ink underline underline-offset-4">
-                  See a sample tutor profile
-                </Link>
-                .
-              </p>
-            </>
-          )}
-          {role === "family" && invitedChild && (
-            <Notice tone="info" title={`${invitedChild} asked you to sign them up`}>
-              Create your parent account, then add {invitedChild} and sign the consent form. It takes about three minutes.
-            </Notice>
-          )}
-          {role === "family" && invitedChild && <input type="hidden" name="invitedChild" value={invitedChild} />}
-          <Field
-            label={role === "family" ? "Your name (parent or guardian)" : "Your full name"}
-            htmlFor="fullName"
-            hint={
-              role === "tutor" ? "Use the name your school knows you by — it goes on your hours record." : undefined
-            }
-            error={fe.fullName}
-          >
+      {student && (
+        <fieldset className="space-y-5 rounded-2xl border border-line bg-white/60 p-4 sm:p-5">
+          <legend className="sr-only">Your parent or guardian</legend>
+          <p className="text-[14px] leading-relaxed text-ink-2">
+            <strong className="font-semibold text-ink">Your parent says yes with one tap.</strong> We’ll email them a button. Your lessons unlock as soon as they
+            press it.
+          </p>
+          <Field label="Your parent or guardian’s name" htmlFor="guardianName" error={fe.guardianName}>
             <Input
-              id="fullName"
-              name="fullName"
-              defaultValue={details.fullName}
-              autoComplete="name"
+              id="guardianName"
+              name="guardianName"
+              defaultValue={details.guardianName}
+              autoComplete="off"
               maxLength={120}
+              placeholder="First and last name"
               required
-              aria-invalid={Boolean(fe.fullName)}
+              aria-invalid={Boolean(fe.guardianName)}
             />
-          </Field>
-          <Field
-            label="Email"
-            htmlFor="email"
-            error={fe.email}
-            hint={
-              role === "family" ? "Use the parent’s email — all lesson updates go here." : undefined
-            }
-          >
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              defaultValue={details.email ?? (role === "family" ? invitedEmail : undefined)}
-              autoComplete="email"
-              required
-              aria-invalid={Boolean(fe.email)}
-            />
-          </Field>
-          <Field label="Password" htmlFor="password" error={fe.password} hint="At least 8 characters, with a letter and a number.">
-            <PasswordInput id="password" name="password" defaultValue={details.password} autoComplete="new-password" required aria-invalid={Boolean(fe.password)} />
           </Field>
           <div>
-            <Checkbox
-              name="eligible"
-              defaultChecked={details.eligible === "on"}
-              required
-              aria-invalid={Boolean(fe.eligible)}
-              label={
-                role === "family"
-                  ? "I’m the student’s parent or legal guardian, and I’m 18 or older."
-                  : "I’m a high school student in grades 9–12, and I’ll ask my parent or guardian to approve my volunteering."
-              }
-            />
-            {fe.eligible && <p className="mt-1.5 pl-7 text-[13px] text-clay-700">{fe.eligible}</p>}
+            <Field label="Their email" htmlFor="guardianEmail" error={fe.guardianEmail}>
+              <Input
+                id="guardianEmail"
+                name="guardianEmail"
+                type="email"
+                defaultValue={details.guardianEmail}
+                autoComplete="off"
+                required
+                aria-invalid={Boolean(fe.guardianEmail)}
+              />
+            </Field>
+            <button
+              type="button"
+              onClick={(e) => {
+                const typed = new FormData(e.currentTarget.form!).get("fullName");
+                setDetails((d) => ({ ...d, fullName: String(typed ?? "") }));
+                setStep("link");
+              }}
+              className="mt-1 py-1.5 text-[13.5px] font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink"
+            >
+              Don’t know their email? Get a link to text them
+            </button>
           </div>
-          {state && !state.ok && !Object.keys(fe).length && <Notice tone="danger">{state.error.message}</Notice>}
-          <Submit className="w-full" size="lg" pendingText="Sending code…">
-            Continue
-          </Submit>
-          <p className="text-center text-xs leading-relaxed text-muted">
-            By creating an account you agree to the{" "}
-            <Link href="/legal/terms" className="underline underline-offset-2" target="_blank">
-              Terms
-            </Link>{" "}
-            and{" "}
-            <Link href="/legal/privacy" className="underline underline-offset-2" target="_blank">
-              Privacy Policy
-            </Link>
-            .
-          </p>
-        </div>
+        </fieldset>
       )}
-      {role === "student" && <StudentAskParent />}
+
+      <div>
+        <Checkbox
+          name="agree"
+          defaultChecked={details.agree === "on"}
+          key={details.agree ?? "off"}
+          required
+          aria-invalid={Boolean(fe.agree)}
+          label={
+            <>
+              {student
+                ? `I agree to the `
+                : role === "family"
+                  ? "I’m 18 or older, I’m the student’s parent or legal guardian, and I agree to the "
+                  : "I’m in high school (grades 9–12), and I agree to the "}
+              <LegalLink href="/legal/terms">Terms</LegalLink> and <LegalLink href="/legal/privacy">Privacy Policy</LegalLink>
+              {student ? `, and I authorize ${SITE.name} to ask my parent or guardian to approve my account.` : "."}
+            </>
+          }
+        />
+        {fe.agree && <p className="mt-1.5 pl-7 text-[13px] text-clay-700">{fe.agree}</p>}
+      </div>
+      {state && !state.ok && !Object.keys(fe).length && <Notice tone="danger">{state.error.message}</Notice>}
+      <Submit className="w-full" size="lg" pendingText="Sending code…">
+        Continue
+      </Submit>
+      {role !== "tutor" && (
+        <p className="text-center text-[13px] leading-relaxed text-muted">
+          For North Carolina middle schoolers in grades 6–8. Not there yet?{" "}
+          <Link href="/waitlist" className="font-semibold text-ink underline underline-offset-4">
+            Join the waitlist
+          </Link>
+          .
+        </p>
+      )}
     </form>
   );
 }
 
 /**
- * What a middle schooler sees: no account, no password. Their first name and an optional note, then either we email
- * their parent, or they copy a link and text it (lots of 12-year-olds don't know a parent's email, and would rather
- * text anyway). We keep only the name, the note and the parent's email, and delete them after 14 days.
+ * For a student who doesn't know a parent's email: a link to text instead. The parent opens it, makes the account
+ * and approves. No account is created here; we keep only the first name, and delete it after 14 days.
  */
-function StudentAskParent() {
-  const [state, action] = useActionState(requestParentInvite, null);
-  const [sending, startSend] = useTransition();
-  // Controlled so a rejected note doesn't wipe what the student typed (React resets forms after an action).
-  const [v, setV] = useState({ childFirst: "", parentEmail: "" });
-  const [note, setNote] = useState("");
-  const [view, setView] = useState<"form" | "sent">("form");
-  const [resent, setResent] = useState(false);
-  const [link, setLink] = useState<{ url: string } | { error: string; fe?: Record<string, string> } | null>(null);
+function TextMyParent({ name: initialName, onBack }: { name: string; onBack: () => void }) {
+  const [name, setName] = useState(initialName);
+  const [link, setLink] = useState<{ url: string } | { error: string } | null>(null);
   const [linking, startLink] = useTransition();
-  const fe = state && !state.ok ? state.fieldErrors ?? {} : {};
-  const linkFe = link && "error" in link ? link.fe ?? {} : {};
-
-  useEffect(() => {
-    if (state?.ok) setView("sent");
-  }, [state]);
-
-  const resend = () =>
-    startSend(() => {
-      const fd = new FormData();
-      fd.set("childFirst", v.childFirst);
-      fd.set("parentEmail", v.parentEmail);
-      if (note.trim()) fd.set("note", note);
-      setResent(true);
-      action(fd);
-    });
-  const makeLink = () =>
-    startLink(async () => {
-      const r = await createParentInviteLink({ childFirst: v.childFirst, note });
-      setLink(r?.ok && r.data ? { url: r.data.url } : { error: r && !r.ok ? r.error.message : "Something went wrong.", fe: r && !r.ok ? r.fieldErrors : undefined });
-    });
-
-  if (link && "url" in link) return <InviteLink url={link.url} name={v.childFirst} onBack={() => setLink(null)} />;
-
-  if (view === "sent" && state?.ok && state.data) {
-    const again = state.data.status === "already_sent";
-    return (
-      <div className="animate-rise space-y-4">
-        <div className="rounded-2xl border border-pine-200 bg-pine-50 p-5" role="status">
-          <p className="display text-2xl">{again && resent ? "We just sent one!" : "We emailed your parent!"}</p>
-          <p className="mt-2 text-sm leading-relaxed text-ink-2">
-            {again && resent ? (
-              <>
-                An email went to <strong>{state.data.parentEmail}</strong> a few minutes ago, so we didn’t send another yet. You can send it again in about 10
-                minutes.
-              </>
-            ) : (
-              <>
-                Ask them to check <strong>{state.data.parentEmail}</strong>, and the spam or promotions folder. The email has a link where they can see what
-                the program is{note.trim() ? ", read your note," : ""} and approve you. Then you’ll pick a tutor together.
-              </>
-            )}
-          </p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <Button type="button" variant="secondary" size="sm" pending={sending} onClick={resend}>
-            <RotateCw className="size-4" /> Send it again
-          </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setView("form")}>
-            <PencilLine className="size-4" /> Fix the email
-          </Button>
-          <Button type="button" variant="secondary" size="sm" pending={linking} onClick={makeLink}>
-            <Link2 className="size-4" /> Copy a link
-          </Button>
-        </div>
-        {link && "error" in link && <Notice tone="danger">{link.error}</Notice>}
-        <p className="text-center text-[13px] text-muted">Nothing else to do here. We don’t save anything else about you.</p>
-      </div>
-    );
-  }
-
+  if (link && "url" in link) return <InviteLink url={link.url} name={name} onBack={() => setLink(null)} />;
   return (
-    <div className="animate-rise space-y-5">
-      <Notice tone="info" title="A parent signs you up">
-        Middle schoolers don’t make their own accounts. Tell us your first name, and we’ll email your parent or guardian, or give you a link to text them.
-        We don’t save anything else about you.
+    <form
+      noValidate
+      className="mt-8 animate-rise space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        startLink(async () => {
+          const r = await createParentInviteLink({ childFirst: name, note: "" });
+          setLink(r?.ok && r.data ? { url: r.data.url } : { error: r && !r.ok ? r.fieldErrors?.childFirst ?? r.error.message : "Something went wrong." });
+        });
+      }}
+    >
+      <Notice tone="info" title="Your parent signs you up instead">
+        Text them a link. It explains the lessons, and they can make the account and approve you in about two minutes.
       </Notice>
-      <Field label="Your first name" htmlFor="childFirst" error={fe.childFirst ?? linkFe.childFirst}>
-        <Input
-          id="childFirst"
-          name="childFirst"
-          autoComplete="given-name"
-          maxLength={40}
-          required
-          value={v.childFirst}
-          onChange={(e) => setV({ ...v, childFirst: e.target.value })}
-          aria-invalid={Boolean(fe.childFirst ?? linkFe.childFirst)}
-        />
+      <Field label="Your first name" htmlFor="childFirst" error={link && "error" in link ? link.error : undefined}>
+        <Input id="childFirst" autoComplete="given-name" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field
-        label="A note to your parent"
-        htmlFor="note"
-        optional
-        error={fe.note ?? linkFe.note}
-        hint={`Why you want lessons, in your own words. ${note.length}/${INVITE_NOTE_MAX}`}
-      >
-        <Textarea
-          id="note"
-          name="note"
-          rows={3}
-          maxLength={INVITE_NOTE_MAX}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="I really want to get better at trumpet before the spring concert!"
-          className="min-h-20"
-          aria-invalid={Boolean(fe.note ?? linkFe.note)}
-        />
-      </Field>
-      <Field label="Your parent or guardian’s email" htmlFor="parentEmail" error={fe.parentEmail} hint="Not your own email, theirs. Don’t know it? Copy a link instead.">
-        <Input
-          id="parentEmail"
-          name="parentEmail"
-          type="email"
-          autoComplete="off"
-          value={v.parentEmail}
-          onChange={(e) => setV({ ...v, parentEmail: e.target.value })}
-          aria-invalid={Boolean(fe.parentEmail)}
-        />
-      </Field>
-      {state && !state.ok && !Object.keys(fe).length && <Notice tone="danger">{state.error.message}</Notice>}
-      {link && "error" in link && !Object.keys(linkFe).length && <Notice tone="danger">{link.error}</Notice>}
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <Submit className="w-full" size="lg" pendingText="Sending…" formAction={action}>
-          <Mail className="size-4" /> Email my parent
-        </Submit>
-        <Button type="button" variant="secondary" size="lg" className="w-full" pending={linking} onClick={makeLink}>
-          <Link2 className="size-4" /> Copy a link instead
-        </Button>
-      </div>
-    </div>
+      <Button type="submit" size="lg" className="w-full" pending={linking}>
+        <Link2 className="size-4" /> Get my link
+      </Button>
+      <button type="button" onClick={onBack} className="block w-full text-center text-sm text-muted underline-offset-4 hover:text-ink hover:underline">
+        ← I know their email
+      </button>
+    </form>
   );
 }
 
-/** The link a student texts their parent. Opens the same page as the emailed invitation, for 14 days. */
+/** The link a student texts their parent. Opens the invitation page for 14 days. */
 function InviteLink({ url, name, onBack }: { url: string; name: string; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
@@ -350,7 +268,7 @@ function InviteLink({ url, name, onBack }: { url: string; name: string; onBack: 
     }
   };
   return (
-    <div className="animate-rise space-y-4">
+    <div className="mt-8 animate-rise space-y-4">
       <div className="rounded-2xl border border-pine-200 bg-pine-50 p-5" role="status">
         <p className="display text-2xl">Here’s your link!</p>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">

@@ -432,7 +432,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
     }
 
     case "consent_receipt":
-      return make(`Your consent form for ${str(p.student_name)}`, {
+      return make(`Your approval for ${str(p.student_name)}`, {
         heading: "Consent received — lessons are unlocked",
         paragraphs: [
           hi(p),
@@ -441,7 +441,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         ],
         details: [
           ["Signed by", esc(p.guardian_name)],
-          ["Reachable at", esc(p.guardian_phone)],
+          ...(p.guardian_phone ? [["Reachable at", esc(p.guardian_phone)] as [string, string]] : []),
           ["Signed", esc(p.signed_at)],
           ["Form version", esc(p.version)],
         ],
@@ -467,10 +467,10 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           "Hello,",
           `<strong>${esc(child)}</strong> found ${esc(SITE.name)} and asked us to send you this: free, one-on-one band and orchestra lessons for North Carolina middle schoolers, taught online by high school musicians.`,
           ...(p.note ? [`${esc(child)} wrote you a note:<br><em>“${esc(p.note)}”</em>`] : []),
-          "Middle schoolers can’t sign up on their own. Nothing happens until a parent or guardian approves, and nothing about your child is saved until you do.",
+          "Nothing happens until a parent or guardian approves.",
           p.has_account
             ? `You already have an account, so approving takes a minute: sign in and add ${esc(child)}.`
-            : "Approving takes about three minutes: create your parent account, add your child, and sign the consent form.",
+            : "Approving takes about two minutes: confirm your email, add your child, and tap to approve.",
         ],
         cta: { label: `Review and approve ${child}`, href: pageUrl },
         note: `Always free, online only, never recorded, and you can read every message. See <a href="${esc(link("/safety"))}" style="color:#1F5446">how we keep students safe</a>.`,
@@ -493,7 +493,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           hi(p),
           `<strong>${esc(p.tutor_name)}</strong>${p.grade ? ` (grade ${esc(p.grade)}${p.school ? `, ${esc(p.school)}` : ""})` : ""} signed up to teach free music lessons to middle schoolers with ${esc(SITE.name)} and listed you as their parent or guardian.`,
-          "Because tutors are minors too, they can’t teach until a parent or guardian approves. The page below explains exactly what volunteering involves — one-on-one video lessons, never recorded, with every message monitored — and takes about two minutes.",
+          "Because tutors are minors too, they can’t teach until a parent or guardian approves. The page below explains exactly what volunteering involves — one-on-one video lessons, never recorded, with every message monitored — and you approve with one tap.",
         ],
         cta: { label: "Review and approve", href: url },
         note: `If you don’t approve, ${esc(p.tutor_first)}’s profile stays hidden. The link works for 30 days. If you don’t know who this is, ignore this email.${SITE.contactEmail ? ` Questions: ${esc(SITE.contactEmail)}` : ""}`,
@@ -507,11 +507,13 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           hi(p),
           `${esc(p.guardian_first) || "Your parent"} approved you to volunteer.`,
-          p.needs_review
+          p.needs_setup
+            ? "Before families can see you, finish your setup: tap the times you’re free and add your Google Meet link. It takes about two minutes."
+            : p.needs_review
             ? "Next, our automated account check reviews your profile, then the program team approves it — usually within a couple of days. We’ll email you the moment families can see you."
             : "Next, our automated account check reviews your profile — usually within minutes. We’ll email you the moment families can see you.",
         ],
-        cta: { label: "Open your dashboard", href: link("/dashboard") },
+        cta: { label: p.needs_setup ? "Finish your setup" : "Open your dashboard", href: link("/dashboard") },
       });
 
     case "tutor_guardian_withdrew":
@@ -544,7 +546,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           "Hello,",
           `You asked us to tell you when a <strong>${esc(subject)}</strong> tutor joined. One just started taking students.`,
-          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent creates the account and signs consent (about three minutes), then your best matches appear right away. Tutors fill up, so it’s worth looking soon.",
+          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent approves, then your best matches appear right away. Tutors fill up, so it’s worth looking soon.",
         ],
         cta: { label: "Sign up as a parent", href: link("/signup?role=family") },
         note: "This is the only email we’ll send about it. We delete your address from the waitlist within 30 days.",
@@ -552,7 +554,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         textLines: [
           "Hello,",
           `You asked us to tell you when a ${subject} tutor joined. One just started taking students.`,
-          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent creates the account and signs consent (about three minutes), then your best matches appear right away.",
+          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent approves, then your best matches appear right away.",
           "",
           `Remove me from every waitlist: ${leave}`,
         ],
@@ -717,12 +719,15 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
     case "verification_code": {
       const code = str(p.code).replace(/\D/g, "");
       const reset = p.purpose === "reset";
+      const signin = p.purpose === "signin";
       return make(`${code} is your ${SITE.name} code`, {
-        heading: reset ? "Reset your password" : "Confirm your email",
+        heading: reset ? "Reset your password" : signin ? "Sign in" : "Confirm your email",
         paragraphs: [
           hi(p),
           reset
             ? "Enter this code on the password reset page to choose a new password:"
+            : signin
+            ? `Enter this code to sign in to ${esc(SITE.name)}:`
             : `Enter this code on the sign-up page to finish creating your ${esc(SITE.name)} account:`,
           `<span style="display:inline-block;margin:6px 0;padding:12px 18px;border-radius:12px;background:#F6F3EC;border:1px solid #E2DCCF;font:700 30px/1.2 'Courier New',Courier,monospace;letter-spacing:8px;color:#16201C">${esc(code)}</span>`,
           `The code expires in ${esc(p.minutes ?? 10)} minutes. Don’t share it with anyone — we will never ask you for it.`,
@@ -730,7 +735,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         textLines: [
           hiText(p),
           "",
-          reset ? "Your password reset code is:" : `Your ${SITE.name} sign-up code is:`,
+          reset ? "Your password reset code is:" : `Your ${SITE.name} ${signin ? "sign-in" : "sign-up"} code is:`,
           "",
           `    ${code}`,
           "",
@@ -747,10 +752,22 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           hi(p),
           `Someone (hopefully you) just tried to create a new ${esc(SITE.name)} account with this email address. You already have one, so we didn’t create another.`,
-          "Sign in with your password. If you’ve forgotten it, use “Forgot password?” on the sign-in page to get a reset code.",
+          "To sign in, enter this email on the sign-in page and we’ll send you a code. No password needed.",
         ],
         cta: { label: "Sign in", href: link("/login") },
         footer: `You’re getting this because this email address was entered on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. If that wasn’t you, you can ignore this email — nothing about your account changed.`,
+      });
+
+    case "no_account":
+      return make(`No ${SITE.name} account uses this email`, {
+        heading: "We couldn’t find an account",
+        paragraphs: [
+          hi(p),
+          `Someone (hopefully you) tried to sign in to ${esc(SITE.name)} with this email address, but no account uses it.`,
+          "You may have registered with a different email. If you’re new, you can register in a couple of minutes.",
+        ],
+        cta: { label: "Register", href: link("/signup") },
+        footer: `You’re getting this because this email address was entered on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. If that wasn’t you, you can ignore this email.`,
       });
 
     case "new_sign_in":
@@ -794,9 +811,9 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           paragraphs: [
             hi(p),
             `<strong>${esc(p.student_name)}</strong>${p.student_grade ? ` (grade ${esc(p.student_grade)})` : ""} signed up for ${esc(SITE.name)}, a free program where high school musicians teach middle schoolers one-on-one over Google Meet, and listed you as their parent or guardian.`,
-            "Nothing happens until you say yes. Until then, your child can't message anyone or book a lesson. The page below explains exactly how the program works and lets you approve (or not) in about two minutes.",
+            "Nothing happens until you say yes. Until then, your child can't message anyone or book a lesson. The page below shows what you’re agreeing to, and you approve with one tap.",
           ],
-          cta: { label: "Review and decide", href: url },
+          cta: { label: `Review and approve`, href: url },
           note: `If you don’t approve within 14 days of sign-up, the account and everything in it is deleted automatically. This link works for 30 days and replaces any earlier link. If you don’t know who this is, ignore this email.${SITE.contactEmail ? ` Questions: ${esc(SITE.contactEmail)}` : ""}`,
           footer: `You’re getting this because a student entered your email as their parent or guardian on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. We never share your email.`,
         },
@@ -808,10 +825,10 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         heading: "You're all set!",
         paragraphs: [
           hi(p),
-          `${esc(p.guardian_name) || "Your parent"} approved your account. You can now message tutors and request lessons.`,
+          `${esc(p.guardian_name) || "Your parent"} approved your account. Tell us your instrument and you’ll see your tutor matches.`,
           "Remember: lessons are online only, never recorded, and a parent stays reachable during every lesson.",
         ],
-        cta: { label: "See your tutor matches", href: link("/dashboard/tutors") },
+        cta: { label: "Find my tutor", href: link("/dashboard") },
       });
 
     case "student_account_expired":

@@ -31,6 +31,7 @@ export function StudentInstrumentsEditor({
   onChange,
   studentName,
   quick = false,
+  self = false,
 }: {
   subjects: SubjectOption[];
   items: StudentInstrumentItem[];
@@ -38,6 +39,8 @@ export function StudentInstrumentsEditor({
   studentName: string;
   /** The short sign-up: instrument, level and "do they have one", nothing else. */
   quick?: boolean;
+  /** The student is filling this in themselves: say "you", not "they". */
+  self?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const update = (i: number, patch: Partial<StudentInstrumentItem>) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
@@ -62,7 +65,7 @@ export function StudentInstrumentsEditor({
             </button>
           </div>
 
-          <p className="mt-5 text-sm font-medium">How would you describe {studentName || "your student"}’s level?</p>
+          <p className="mt-5 text-sm font-medium">{self ? "How would you describe your level?" : `How would you describe ${studentName || "your student"}’s level?`}</p>
           <div className="mt-2">
             <ChoiceCards<Level>
               name={`level-${i}`}
@@ -74,7 +77,7 @@ export function StudentInstrumentsEditor({
 
           <div className={cn("mt-5 grid gap-5", !quick && "sm:grid-cols-2")}>
             {!quick && <div>
-              <p className="text-sm font-medium">How long have they played?</p>
+              <p className="text-sm font-medium">How long have {self ? "you" : "they"} played?</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {YEARS.map((y) => (
                   <button
@@ -95,14 +98,14 @@ export function StudentInstrumentsEditor({
               <Checkbox
                 checked={it.hasInstrument}
                 onChange={(e) => update(i, { hasInstrument: e.target.checked })}
-                label="They have this instrument at home to practice on"
+                label={self ? "I have this instrument at home to practice on" : "They have this instrument at home to practice on"}
                 description="Owned, rented, or borrowed from school — lessons need one."
               />
               {!quick && (
                 <Checkbox
                   checked={it.inSchoolProgram}
                   onChange={(e) => update(i, { inSchoolProgram: e.target.checked })}
-                  label="They play it in school band or orchestra"
+                  label={self ? "I play it in school band or orchestra" : "They play it in school band or orchestra"}
                 />
               )}
             </div>
@@ -116,7 +119,7 @@ export function StudentInstrumentsEditor({
           onClick={() => setAdding(true)}
           className="inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink"
         >
-          <Plus className="size-4" aria-hidden /> Plays another instrument too?
+          <Plus className="size-4" aria-hidden /> {self ? "Play another instrument too?" : "Plays another instrument too?"}
         </button>
       )}
 

@@ -29,7 +29,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { path: "/about", title: "About", summary: "Who runs Teach for a Cause, why it exists, and how to reach the program team.", priority: 0.7, changeFrequency: "monthly" },
   { path: "/contact", title: "Contact", summary: "Ask a question or report a concern to the program team, no account needed.", priority: 0.6, changeFrequency: "yearly" },
   { path: "/waitlist", title: "Join the waitlist", summary: "Get one email when a tutor for your instrument joins, or when the program reaches your state or grade.", priority: 0.5, changeFrequency: "yearly" },
-  { path: "/signup", title: "Create an account", summary: "Parents create the account, add their child and sign consent; tutors sign up with a parent's approval.", priority: 0.8, changeFrequency: "yearly" },
+  { path: "/signup", title: "Create an account", summary: "Register as a student, a parent or a tutor. A parent approves every student and tutor before anything unlocks.", priority: 0.8, changeFrequency: "yearly" },
   ...LEGAL_DOCS.map((d) => ({ path: `/legal/${d.slug}`, title: d.title, summary: d.summary, priority: 0.3, changeFrequency: "yearly" as const, lastModified: isoDate(d.effective) })),
 ];
 

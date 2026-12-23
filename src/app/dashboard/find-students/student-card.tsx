@@ -57,7 +57,7 @@ export function StudentCard({ s, canOffer, blockedReason, durations }: { s: Stud
   const recentlyOffered = s.offeredAt && Date.now() - new Date(s.offeredAt).getTime() < 14 * 86400000;
 
   return (
-    <article className={cn("flex flex-col rounded-2xl border border-line bg-card p-5 shadow-card", !s.match && "opacity-75")}>
+    <article className={cn("flex flex-col rounded-2xl border border-line bg-card p-5 shadow-card", !s.match && "bg-paper-2 shadow-none")}>
       <div className="flex items-start gap-4">
         <Avatar name={s.firstName} size={52} />
         <div className="min-w-0 flex-1">

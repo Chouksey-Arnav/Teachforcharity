@@ -61,10 +61,22 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
   const first = viewer.profile.full_name.split(" ")[0] || "there";
   const has = (st: string[]) => all.some((s) => st.includes(s.status));
   const profileDone = Boolean(viewer.profile.avatar_path && t.bio);
+  // Asked here instead of at sign-up. Nobody can see a tutor until both are in (activate_tutor_if_ready checks).
+  const needsTimes = !t.availability.length;
+  const needsMeet = !t.meet_url;
+  const ready = !needsTimes && !needsMeet;
   const profileNudge = profileDone ? {} : { href: "/dashboard/profile", cta: "Add a photo & intro" };
   // Where a new tutor stands, in the order it happens. Each step says who it's waiting on.
   const steps: SetupStep[] = [
-    { label: "Account made", detail: "", done: true },
+    {
+      label: "Finish your setup",
+      detail: needsTimes
+        ? `Tap the times you’re usually free${needsMeet ? ", then add your Google Meet link" : ""}. Families can’t see you until you do.`
+        : "Add the Google Meet link you’ll teach on. Families can’t see you until you do.",
+      done: ready,
+      href: needsTimes ? "/dashboard/profile#free-times" : "/dashboard/profile#meet",
+      cta: needsTimes ? "Add free times" : "Add Meet link",
+    },
     {
       label: "Parent approves",
       detail: `Your parent approves from the email we sent them.${profileDone ? "" : " While you wait, add a photo and a short intro: families pick tutors with both far more often."}`,
@@ -74,7 +86,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
     {
       label: "Account check",
       detail: "Our automated account check reviews your profile, usually within minutes of your parent’s OK. Anything it can’t clear goes to a person on the team.",
-      done: t.status === "active" || check?.status === "verified",
+      done: t.status === "active" || (ready && check?.status === "verified"),
       ...profileNudge,
     },
     {
@@ -100,17 +112,29 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
         <Notice tone="success" className="mb-6 animate-rise" title={t.status === "active" ? "You’re live!" : "You’re all set up!"}>
           {t.status === "active"
             ? "Families can now find you. When someone requests a lesson, you’ll get an email and see it here and in Updates."
-            : t.guardian_approved_at
+            : t.guardian_approved_at && !ready
+              ? "Your parent already approved you. One thing left: finish your setup below, and families will be able to find you."
+              : t.guardian_approved_at
               ? "Your parent already approved you. Our automated account check is reviewing your profile, usually within minutes, and we’ll email you the moment families can see you."
-              : `We just emailed ${t.guardian_email || "your parent or guardian"} a link to approve you. Tutors are minors too, so a parent says yes first. Then our automated account check reviews your profile, usually within minutes, and we’ll email you the moment families can see you.`}
+              : `We just emailed ${t.guardian_email || "your parent or guardian"} a button to approve you.${ready ? "" : " While you wait, finish your setup below."} After that, our automated account check reviews your profile, usually within minutes, and we’ll email you the moment families can see you.`}
         </Notice>
       )}
       <UpdatesPreview items={updates} />
       {t.status === "pending" && !t.guardian_approved_at && (
         <TutorGuardianStatus guardianName={t.guardian_name ?? ""} guardianEmail={t.guardian_email ?? ""} lastSent={t.guardian_last_invited_at} />
       )}
-      {((t.status === "pending" && t.guardian_approved_at) || t.status === "active") && (
+      {((t.status === "pending" && t.guardian_approved_at && ready) || t.status === "active") && (
         <AccountCheckPanel status={(check?.status as CheckStatus | undefined) ?? null} checkedAt={check?.checked_at ?? null} hints={hints} live={t.status === "active"} />
+      )}
+      {ready && !t.teaching_style && (
+        <Notice
+          tone="info"
+          className="mb-6"
+          title="Say how you like to teach"
+          action={<LinkButton href="/dashboard/profile#teaching" size="sm" variant="secondary">Add it</LinkButton>}
+        >
+          A few taps, and students who’ll click with your style see you first.
+        </Notice>
       )}
       {t.status === "active" && hints.length > 0 && (
         <Notice tone="info" className="mb-6" title="Make your profile stronger">

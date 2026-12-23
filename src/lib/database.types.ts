@@ -373,9 +373,10 @@ export type Database = {
           ack_reachable: boolean
           family_id: string
           guardian_name: string
-          guardian_phone: string
+          guardian_phone: string | null
           guardian_relationship: string
           id: string
+          method: string
           revoked_at: string | null
           signature: string
           signed_at: string
@@ -396,9 +397,10 @@ export type Database = {
           ack_reachable: boolean
           family_id: string
           guardian_name: string
-          guardian_phone: string
+          guardian_phone?: string | null
           guardian_relationship: string
           id?: string
+          method?: string
           revoked_at?: string | null
           signature: string
           signed_at?: string
@@ -419,9 +421,10 @@ export type Database = {
           ack_reachable?: boolean
           family_id?: string
           guardian_name?: string
-          guardian_phone?: string
+          guardian_phone?: string | null
           guardian_relationship?: string
           id?: string
+          method?: string
           revoked_at?: string | null
           signature?: string
           signed_at?: string
@@ -1693,7 +1696,7 @@ export type Database = {
           family_id: string
           first_name: string
           goals: string[]
-          grade: number
+          grade: number | null
           id: string
           interests: string[]
           is_active: boolean
@@ -1711,7 +1714,7 @@ export type Database = {
           family_id: string
           first_name: string
           goals?: string[]
-          grade: number
+          grade?: number | null
           id?: string
           interests?: string[]
           is_active?: boolean
@@ -1729,7 +1732,7 @@ export type Database = {
           family_id?: string
           first_name?: string
           goals?: string[]
-          grade?: number
+          grade?: number | null
           id?: string
           interests?: string[]
           is_active?: boolean
@@ -2817,6 +2820,10 @@ export type Database = {
         Args: { p_confirm: string; p_token: string }
         Returns: string
       }
+      guardian_approve: {
+        Args: { p_name: string; p_token: string; p_user_agent?: string }
+        Returns: string
+      }
       guardian_report: {
         Args: {
           p_category: string
@@ -2828,6 +2835,10 @@ export type Database = {
       }
       guardian_request_link: { Args: { p_email: string }; Returns: undefined }
       guardian_revoke: { Args: { p_token: string }; Returns: number }
+      guardian_set_phone: {
+        Args: { p_phone: string; p_token: string }
+        Returns: undefined
+      }
       guardian_sign_consent: {
         Args: {
           p_adult_guardian: boolean
@@ -3354,6 +3365,10 @@ export type Database = {
         Args: { p_on: boolean; p_student: string; p_subject: string }
         Returns: undefined
       }
+      sign_consent_tap: {
+        Args: { p_student: string; p_user_agent?: string }
+        Returns: string
+      }
       sign_consent: {
         Args: {
           p_free_no_payment: boolean
@@ -3389,6 +3404,14 @@ export type Database = {
         Args: { p_email: string; p_name: string }
         Returns: undefined
       }
+      student_start: {
+        Args: {
+          p_first_name: string
+          p_guardian_email: string
+          p_guardian_name: string
+        }
+        Returns: undefined
+      }
       submit_contact_message: {
         Args: {
           p_email: string
@@ -3407,6 +3430,11 @@ export type Database = {
           end_at: string
           start_at: string
         }[]
+      }
+      sync_terms_version: { Args: { p_version: string }; Returns: string }
+      tutor_guardian_approve_tap: {
+        Args: { p_name: string; p_token: string; p_user_agent?: string }
+        Returns: Database["public"]["Enums"]["tutor_status"]
       }
       tutor_guardian_approve: {
         Args: {

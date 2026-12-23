@@ -27,7 +27,7 @@ export default async function StudentsPage() {
     <>
       <PageHeader
         title="Students"
-        description="Each student has their own profile and their own signed consent form."
+        description="Each student has their own profile and their own approval from you."
         actions={
           students.length < 6 ? (
             <LinkButton href="/dashboard/students/new">
@@ -81,7 +81,7 @@ export default async function StudentsPage() {
                       <ShieldAlert className="size-4" /> Consent needed before lessons
                     </span>
                     <LinkButton href={`/dashboard/students/${s.id}#consent`} size="sm">
-                      Sign consent
+                      Approve lessons
                     </LinkButton>
                   </>
                 )}

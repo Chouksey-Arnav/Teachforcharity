@@ -127,7 +127,7 @@ export function PreviewNote({ className }: { className?: string }) {
   return (
     <p className={cn("flex items-start justify-center gap-2 text-center text-[14px] text-muted", className)}>
       <ShieldCheck className="mt-0.5 size-4 shrink-0 text-pine-700" aria-hidden />
-      Real profiles unlock after a parent signs consent, so nobody can browse tutors, or be browsed, without a parent’s OK.
+      Real profiles unlock after a parent approves, so nobody can browse tutors, or be browsed, without a parent’s OK.
     </p>
   );
 }

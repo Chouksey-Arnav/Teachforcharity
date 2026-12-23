@@ -14,7 +14,8 @@ type Supa = Awaited<ReturnType<typeof createClient>>;
 export interface FamilyStudent {
   id: string;
   first_name: string;
-  grade: number;
+  /** Null only while a student's own sign-up waits for a parent (never on the dashboard). */
+  grade: number | null;
   county: string | null;
   school: string | null;
   goals: string[];
@@ -28,7 +29,7 @@ export interface FamilyStudent {
   created_at: string;
   subjects: { subject_id: string; slug: string; name: string; family: string; level: Level; years_playing: number | null; in_school_program: boolean; has_instrument: boolean }[];
   /** The current, signed (not withdrawn) consent. */
-  consent: { signed_at: string; guardian_name: string; version: string; phone: string } | null;
+  consent: { signed_at: string; guardian_name: string; version: string; phone: string | null } | null;
   /** Whether lessons and messaging are unlocked. Mirrors private.has_consent() in the database. */
   consentActive: boolean;
 }
@@ -91,7 +92,7 @@ export async function getFamilyStudents(supabase: Supa, familyId: string, config
   });
 }
 
-export function toStudentProfile(s: FamilyStudent, currentTutorIds: string[] = []): StudentProfile {
+export function toStudentProfile(s: FamilyStudent, currentTutorIds: string[] = [], keptTutorIds: string[] = []): StudentProfile {
   return {
     id: s.id,
     firstName: s.first_name,
@@ -104,6 +105,7 @@ export function toStudentProfile(s: FamilyStudent, currentTutorIds: string[] = [
     interests: s.interests,
     county: s.county,
     currentTutorIds,
+    keptTutorIds,
   };
 }
 
@@ -205,6 +207,14 @@ export async function searchTutors(supabase: Supa, opts: { subjectIds?: string[]
 export async function getCurrentTutorIds(supabase: Supa, studentId: string): Promise<string[]> {
   const { data } = await supabase.from("teacherships").select("tutor_id").eq("student_id", studentId).eq("status", "active");
   return [...new Set((data ?? []).map((r) => r.tutor_id))];
+}
+
+/** Tutors a student went back to: two or more lessons that really happened. The matcher learns from these. */
+export async function getKeptTutorIds(supabase: Supa, studentId: string): Promise<string[]> {
+  const { data } = await supabase.from("sessions").select("tutor_id").eq("student_id", studentId).in("status", ["confirmed", "verified"]);
+  const lessons = new Map<string, number>();
+  for (const r of data ?? []) lessons.set(r.tutor_id, (lessons.get(r.tutor_id) ?? 0) + 1);
+  return [...lessons].filter(([, n]) => n >= 2).map(([id]) => id);
 }
 
 /** Tutors a student has asked for a lesson and is still waiting on (not "Your tutor" yet). */

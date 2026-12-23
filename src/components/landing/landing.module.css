@@ -327,38 +327,6 @@
 @keyframes doorSheen {
   to { background-position: -30% 0; }
 }
-/* The parent's door leads: a warmer fill and a tag, since they're the one who says yes. */
-.doorLead .door {
-  background: rgb(255 255 255 / 0.82);
-  padding-block: 16px;
-}
-.doorLead .doorGo {
-  background: var(--lm-ink);
-  border-color: var(--lm-ink);
-  color: var(--lm-cream);
-}
-.doorTag {
-  display: inline-flex;
-  vertical-align: 2px;
-  margin-left: 8px;
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  background: var(--lm-glow);
-  color: var(--lm-ink);
-  white-space: nowrap;
-}
-@media (max-width: 420px) {
-  .doorTag {
-    display: table;
-    margin: 4px 0 2px;
-    letter-spacing: 0.06em;
-  }
-}
 .doors li + li {
   border-top: 1px solid var(--lm-line);
 }

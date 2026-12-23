@@ -20,6 +20,10 @@
  *  6. Both directions agree. Tutors browsing students see exactly the same
  *     score the student sees for them (rankStudentsForTutor reuses scoreOne).
  *
+ *  7. It learns from what works. Once a student has had two or more lessons with a tutor, tutors who teach
+ *     like that one move up within their tier. Only the order changes, never the score: both sides still
+ *     see the same number (rule 6), and nobody is scored on someone else's lessons.
+ *
  * The function is pure and deterministic: same inputs → same output,
  * regardless of the order candidates are passed in.
  */
@@ -48,6 +52,8 @@ export interface StudentProfile {
   county?: string | null;
   /** Tutors this student already has an active lesson relationship with. */
   currentTutorIds?: string[];
+  /** Tutors this student went back to (two or more lessons held). What they have in common moves similar tutors up. */
+  keptTutorIds?: string[];
 }
 
 export interface TutorSubject {
@@ -277,6 +283,24 @@ function scoreOne(
   };
 }
 
+/** The most points a perfect resemblance can move a tutor up the order. */
+const AFFINITY_POINTS = 10;
+/** Alike enough to say so on the card. */
+const AFFINITY_SAYS = 0.6;
+
+/** How much a tutor teaches like the ones this student keeps going back to (0..1). */
+export function affinity(tutor: TutorCandidate, kept: TutorCandidate[]): number {
+  const one = (k: TutorCandidate) => {
+    const overlap = k.teachingStrengths.filter((g) => tutor.teachingStrengths.includes(g)).length;
+    return (
+      0.35 * (k.teachingStyle && k.teachingStyle === tutor.teachingStyle ? 1 : 0) +
+      0.35 * (k.explainStyle && k.explainStyle === tutor.explainStyle ? 1 : 0) +
+      0.3 * (k.teachingStrengths.length ? overlap / k.teachingStrengths.length : 0)
+    );
+  };
+  return Math.max(0, ...kept.filter((k) => k.tutorId !== tutor.tutorId).map(one));
+}
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
@@ -299,6 +323,8 @@ export function matchTutors(
 
   const seen = new Set<string>();
   const results: MatchResult[] = [];
+  const kept = candidates.filter((c) => student.keptTutorIds?.includes(c.tutorId));
+  const lift = new Map<string, number>();
 
   for (const tutor of candidates) {
     if (seen.has(tutor.tutorId)) continue;
@@ -309,12 +335,17 @@ export function matchTutors(
     const isCurrent = student.currentTutorIds?.includes(tutor.tutorId) ?? false;
     const hasRoom = isCurrent || (tutor.acceptingStudents && tutor.activeStudents < tutor.maxStudents);
     const tier: Tier = !hasRoom ? "full" : subject.teachLevels.includes(target.level) ? "ideal" : "stretch";
-    results.push(scoreOne(student, target, tutor, subject, tier));
+    const match = scoreOne(student, target, tutor, subject, tier);
+    const like = affinity(tutor, kept);
+    lift.set(tutor.tutorId, like * AFFINITY_POINTS);
+    if (like >= AFFINITY_SAYS && !isCurrent) match.reasons.unshift("Teaches like a tutor you’ve gone back to");
+    results.push(match);
   }
 
   return results.sort(
     (a, b) =>
       TIER_ORDER[a.tier] - TIER_ORDER[b.tier] ||
+      b.score + lift.get(b.tutorId)! - (a.score + lift.get(a.tutorId)!) ||
       b.score - a.score ||
       tieBreak(student.id, b.tutorId) - tieBreak(student.id, a.tutorId) ||
       a.tutorId.localeCompare(b.tutorId),

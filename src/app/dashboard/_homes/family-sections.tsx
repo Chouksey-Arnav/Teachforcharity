@@ -142,7 +142,7 @@ export function YourTutors({ tutors, isStudent, multipleStudents }: { tutors: My
                   {t.blocked === "consent"
                     ? isStudent
                       ? "Booking opens again once your parent approves."
-                      : `Sign the consent form for ${t.studentName} to book again.`
+                      : `Approve lessons for ${t.studentName} to book again.`
                     : t.blocked === "full"
                       ? `${MAX_UPCOMING} lessons are booked ahead with ${first}, the most at once. You can book the next one after the next lesson.`
                       : `${first} isn’t taking lessons right now. You can still read your messages.`}

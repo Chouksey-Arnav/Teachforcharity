@@ -11,14 +11,14 @@ import { ChipGroup } from "@/components/forms/chip-group";
 import { SlotGrid } from "@/components/forms/slot-grid";
 import type { SubjectOption } from "@/components/forms/instrument-picker";
 import { StudentInstrumentsEditor, studentInstrumentsError, type StudentInstrumentItem } from "@/components/forms/student-instruments";
-import { ConsentForm, consentError, type ConsentValues } from "@/components/forms/consent-form";
+import { ApprovalStatement, ConsentTerms } from "@/components/forms/consent-form";
 import { EXPLAIN_STYLES, GOALS, INTERESTS, NC_COUNTIES, TEACHING_STYLES } from "@/lib/constants";
 import {
   saveStudentAvailability,
   saveStudentBasics,
   saveStudentInstruments,
   saveStudentPreferences,
-  signConsent,
+  approveStudent,
 } from "@/app/actions/onboarding";
 import { cn } from "@/lib/cn";
 
@@ -58,12 +58,11 @@ export function StudentEditor({
 }: {
   subjects: SubjectOption[];
   initial: EditableStudent;
-  guardian: { name: string; phone: string };
+  guardian: { name: string };
   self?: boolean;
 }) {
   const router = useRouter();
   const [s, setS] = useState(initial);
-  const [consent, setConsent] = useState<ConsentValues>({ guardianName: guardian.name, relationship: "", phone: guardian.phone, signature: "", acks: [false, false, false, false, false, false] });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
@@ -76,8 +75,6 @@ export function StudentEditor({
       if (!s.grade) return setError("Choose a grade.");
       const instErr = studentInstrumentsError(s.instruments);
       if (instErr) return setError(instErr);
-      const consentErr = !self && !s.consented ? consentError(consent) : null;
-      if (consentErr) return setError(consentErr);
 
       const basics = await saveStudentBasics({ id: s.id, firstName: s.firstName, grade: s.grade, county: s.county as never, school: s.school });
       if (!basics?.ok) return setError(basics ? basics.error.message : "Error");
@@ -102,15 +99,7 @@ export function StudentEditor({
         if (r && !r.ok) return setError(r.error.message);
       }
       if (!self && !s.consented) {
-        const r = await signConsent({
-          studentId: id,
-          guardianName: consent.guardianName,
-          relationship: consent.relationship,
-          phone: consent.phone,
-          signature: consent.signature,
-          acks: { onlineOnly: true, noRecording: true, reachable: true, incidentProcess: true, freeNoPayment: true, messagingMonitoring: true },
-          userAgent: navigator.userAgent,
-        });
+        const r = await approveStudent({ studentId: id });
         if (r && !r.ok) return setError(r.error.message);
         setS((x) => ({ ...x, consented: true }));
       }
@@ -197,7 +186,11 @@ export function StudentEditor({
       {!self && !s.consented && (
         <div id="consent">
           <Section title="Parent/guardian consent" description={`Required before ${name}’s first lesson.`}>
-            <ConsentForm studentName={name} value={consent} onChange={setConsent} />
+            <ConsentTerms studentName={name} />
+            <p className="mb-2 mt-5 text-[15px] text-ink-2">
+              Approving as <strong className="font-semibold text-ink">{guardian.name}</strong>, with “Save and approve” below.
+            </p>
+            <ApprovalStatement studentName={name} />
           </Section>
         </div>
       )}
@@ -210,7 +203,7 @@ export function StudentEditor({
           </span>
         )}
         <Button size="lg" pending={pending} onClick={save}>
-          {initial.id ? "Save changes" : "Add student"}
+          {!self && !s.consented ? "Save and approve" : "Save changes"}
         </Button>
       </div>
     </div>

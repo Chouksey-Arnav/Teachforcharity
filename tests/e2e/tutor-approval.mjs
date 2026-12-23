@@ -1,5 +1,5 @@
 // A tutor signs up, their parent approves from the email, and the automated account check puts them live (no admin).
-// A second tutor "approves themselves" through a +tag alias of their own inbox: the check holds them, the admin sees
+// A second tutor naming a +tag alias of their own inbox is refused; an older account that got one in is held by the check, the admin sees
 // it under Account checks, makes them live by hand, and the daily check doesn't undo it. Parents can withdraw.
 // Needs CRON_SECRET in the environment (the same value the app uses) to run the daily check.
 import { BASE, adminLogin, browser, clearInbox, forgetAdminSecret, login, shot, sql, step } from "./common.mjs";
@@ -53,14 +53,18 @@ try {
   step("parent approves → the automated account check puts the tutor live; no admin involved");
 
   // ---- A tutor who approves themselves is held for a person ----
-  const selfie = { name: "Sam Ok", email: "e2e-tutor2+mom@tfac-e2e.test" };
+  const selfie = { name: "Sam Ok", email: "samsparent@tfac-e2e.test" };
   await tutorOnboard(b, "e2e-tutor2@tfac-e2e.test", {
     instrumentQuery: "clar", instrumentName: "Clarinet", levels: ["Beginner"], school: "Apex High School",
-    meet: "https://meet.google.com/abc-defg-hij", guardian: selfie, name: "Sam Okafor",
+    meet: "https://meet.google.com/abc-defg-hij", guardian: selfie, name: "Sam Okafor", ownAlias: "e2e-tutor2+mom@tfac-e2e.test",
   });
+  // What an account made before that rule could look like.
+  await sql(`alter table tutor_profiles disable trigger tutor_guardian_changed;
+    update tutor_profiles set guardian_email = 'e2e-tutor2+mom@tfac-e2e.test' where user_id = (select id from profiles where email = 'e2e-tutor2@tfac-e2e.test');
+    alter table tutor_profiles enable trigger tutor_guardian_changed`);
   const { ctx: pc2 } = await tutorParentApproves(b, selfie, "Sam");
   await waitFor(() => statusOf("e2e-tutor2@tfac-e2e.test"), "pending/blocked");
-  step("a tutor whose 'parent' email is their own inbox (+tag alias) is held by the check");
+  step("a 'parent' email that is the tutor's own inbox (+tag alias) is refused, and an older account with one is held by the check");
 
   const { ctx: a, page: admin } = await adminLogin(b);
   await admin.goto(`${BASE}/admin/checks?view=blocked`);

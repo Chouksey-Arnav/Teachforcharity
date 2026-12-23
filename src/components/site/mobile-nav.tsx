@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { signOut } from "@/app/actions/auth";
+import { REGISTER } from "./register-bar";
 import type { NavLink } from "./nav-links";
 import type { SiteAccount } from "./account";
 
@@ -80,9 +81,11 @@ export function MobileNav({ account, nav }: { account: SiteAccount | null; nav: 
               </>
             ) : (
               <>
-                <Link href="/signup" className="lm-btn lm-btn-ink">
-                  Get started — it’s free
-                </Link>
+                {REGISTER.map(({ href, who }) => (
+                  <Link key={href} href={href} className="lm-btn lm-btn-ink">
+                    Register as a {who}
+                  </Link>
+                ))}
                 <Link href="/login" className="lm-btn lm-btn-glass">
                   Sign in
                 </Link>

@@ -127,7 +127,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
             <Panel key={s.id} title={`${p.kind === "student" ? "Student profile" : "Student"} · ${s.first_name}${s.is_active ? "" : " (inactive)"}`}>
               <KV
                 items={[
-                  ["Grade", `${s.grade}th${s.county ? ` · ${s.county} County` : ""}${s.school ? ` · ${s.school}` : ""}`],
+                  ["Grade", `${s.grade ? `${s.grade}th` : "Not given yet"}${s.county ? ` · ${s.county} County` : ""}${s.school ? ` · ${s.school}` : ""}`],
                   ["Instruments", s.subjects.map((x) => `${x.name} (${LEVEL_INFO[x.level]?.label ?? x.level}, ${x.years} yrs)`).join(", ")],
                   ["Goals", s.goals.map(goalLabel).join(", ")],
                   ["Likes", s.interests?.map(interestLabel).join(", ")],

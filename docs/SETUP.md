@@ -60,7 +60,7 @@ templates or SMTP for this — the app never asks Supabase to send email.
 
 How it's protected (all in `supabase/migrations/…0700_email_codes.sql`):
 - only a keyed hash of each code is stored; codes expire after 10 minutes;
-- 5 wrong tries kills the code; max 1 code/minute and 5/hour per email, 20/hour per IP;
+- 5 wrong tries kills the code; max 1 code/minute and 5/hour per email, 100/hour per IP (a whole school shares one);
 - the password is set by whoever enters the code, so nobody can pre-register someone else's email;
 - a password reset signs the account out on every other device.
 

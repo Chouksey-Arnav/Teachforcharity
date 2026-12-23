@@ -78,7 +78,7 @@ export default async function ProgramPage({ searchParams }: PageProps<"/admin/pr
         {qr && <div className="size-28 shrink-0 rounded-lg bg-white p-1" role="img" aria-label="QR code that opens the family sign-up page" dangerouslySetInnerHTML={{ __html: qr }} />}
         <div className="min-w-0 flex-1">
           <p className="mb-2 max-w-2xl text-[13px] leading-relaxed text-ink-2">
-            Send this to parents. It opens the three-minute sign-up: grade, instrument, waiver, then their tutor matches. A parent has to do it, because students are under 18.
+            Send this to parents. It opens the two-minute sign-up: grade, instrument, approve, then their tutor matches. A parent has to do it, because students are under 18.
           </p>
           <CopyLink url={url} label="Family sign-up link" />
         </div>

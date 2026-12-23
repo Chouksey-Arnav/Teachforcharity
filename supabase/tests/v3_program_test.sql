@@ -140,10 +140,10 @@ begin
   log := log || 'new-device alerts ok; ';
 
   -- ===== 3. Parent-first sign-up =====
-  -- A "student" sign-up (old page or raw Auth API) becomes a parent account.
+  -- A student sign-up is a locked student account (v13 covers it).
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values
     (kid, 'v3-kid@example.test', 'authenticated', 'authenticated', '{"role":"student","full_name":"Leo"}');
-  if (select account_kind from public.profiles where id = kid) <> 'parent' then raise exception 'FAIL new student account created'; end if;
+  if (select account_kind from public.profiles where id = kid) <> 'student' then raise exception 'FAIL student sign-up kind'; end if;
 
   perform pg_temp.act_as(fam);
   if pg_temp.hint_of('select public.request_parent_invite(''Leo'', ''mom@example.test'', null)') <> 'DENIED' then

@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await db.rpc("health_check");
     if (!error) {
       database = "ok";
-      schema = (data as { practice?: boolean } | null)?.practice ? "current" : "behind";
+      schema = (data as { easy_signup?: boolean } | null)?.easy_signup ? "current" : "behind";
     } else if (error.code === "PGRST202") {
       database = "ok";
       schema = "behind";

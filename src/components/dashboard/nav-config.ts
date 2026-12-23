@@ -68,7 +68,7 @@ export function navFor(role: Role, counts: { action: number; unread: number; upd
           label: "You",
           items: [
             { href: "/dashboard/students", label: "My music profile", icon: "profile", hint: "Instruments, level and free times" },
-            { href: "/dashboard/profile", label: "Account", icon: "settings", hint: "Name, photo and password" },
+            { href: "/dashboard/profile", label: "Account", icon: "settings", hint: "Name, photo and settings" },
             REPORT,
           ],
         },
@@ -91,8 +91,8 @@ export function navFor(role: Role, counts: { action: number; unread: number; upd
         {
           label: "Family",
           items: [
-            { href: "/dashboard/students", label: "Students & consent", icon: "students", hint: "Add students and sign consent" },
-            { href: "/dashboard/profile", label: "Account", icon: "profile", hint: "Name, photo and password" },
+            { href: "/dashboard/students", label: "Students & consent", icon: "students", hint: "Add students and approve lessons" },
+            { href: "/dashboard/profile", label: "Account", icon: "profile", hint: "Name, photo and settings" },
             REPORT,
           ],
         },
@@ -130,7 +130,7 @@ export function navFor(role: Role, counts: { action: number; unread: number; upd
           label: "Review",
           items: [HOME, { href: "/dashboard/review", label: "Verify hours", short: "Verify", icon: "review", tab: true, hint: "This week’s confirmed lessons" }],
         },
-        { label: "You", items: [{ href: "/dashboard/profile", label: "Account", icon: "profile", tab: true, hint: "Name and password" }] },
+        { label: "You", items: [{ href: "/dashboard/profile", label: "Account", icon: "profile", tab: true, hint: "Name and email settings" }] },
       ],
     };
   return { groups: [{ label: "Admin", items: [{ href: "/admin", label: "Admin console", icon: "overview", tab: true }] }] };

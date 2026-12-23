@@ -1,35 +1,68 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
-import { signIn } from "@/app/actions/auth";
+import { useActionState, useEffect, useState } from "react";
+import { requestSignInCode, signIn, signInWithCode } from "@/app/actions/auth";
+import { CodeStep } from "@/components/auth/code-step";
 import { Field, Input } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/secret-inputs";
 import { Submit } from "@/components/ui/submit";
 import { FormMessage } from "@/components/ui/notice";
 
+const linkClass = "text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink";
+
+/** Email, then the code we send. Anyone who set a password can use it instead. */
 export function LoginForm({ next }: { next: string }) {
-  const [state, action] = useActionState(signIn, null);
+  const [mode, setMode] = useState<"email" | "code" | "password">("email");
+  const [email, setEmail] = useState("");
+  const [sendState, send] = useActionState(requestSignInCode, null);
+  const [codeState, verify] = useActionState(signInWithCode, null);
+  const [pwState, withPassword] = useActionState(signIn, null);
+
+  useEffect(() => {
+    if (sendState?.ok) setMode("code");
+  }, [sendState]);
+
+  if (mode === "code")
+    return (
+      <form action={verify} className="mt-8" noValidate>
+        <input type="hidden" name="next" value={next} />
+        <input type="hidden" name="email" value={email.trim().toLowerCase()} />
+        <CodeStep email={email.trim()} purpose="signin" error={codeState && !codeState.ok ? codeState.error.message : null} onBack={() => setMode("email")}>
+          <Submit className="w-full" size="lg" pendingText="Signing in…">
+            Sign in
+          </Submit>
+        </CodeStep>
+      </form>
+    );
+
+  const password = mode === "password";
   return (
-    <form action={action} className="mt-8 space-y-5">
+    <form action={password ? withPassword : send} className="mt-8 space-y-5">
       <input type="hidden" name="next" value={next} />
       <Field label="Email" htmlFor="email">
-        <Input id="email" name="email" type="email" autoComplete="email" defaultValue={state?.data?.email} required />
+        <Input id="email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </Field>
-      <Field
-        label="Password"
-        htmlFor="password"
-      >
-        <PasswordInput id="password" name="password" autoComplete="current-password" required />
-      </Field>
-      <div className="-mt-2 text-right">
-        <Link href="/forgot-password" className="text-sm text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
-          Forgot password?
-        </Link>
-      </div>
-      <FormMessage state={state} />
-      <Submit className="w-full" size="lg" pendingText="Signing in…">
-        Sign in
+      {password && (
+        <div className="animate-fade">
+          <Field label="Password" htmlFor="password">
+            <PasswordInput id="password" name="password" autoComplete="current-password" required />
+          </Field>
+          <div className="mt-3 text-right">
+            <Link href="/forgot-password" className={linkClass}>
+              Forgot password?
+            </Link>
+          </div>
+        </div>
+      )}
+      <FormMessage state={password ? pwState : sendState && !sendState.ok ? sendState : null} />
+      <Submit className="w-full" size="lg" pendingText={password ? "Signing in…" : "Sending code…"}>
+        {password ? "Sign in" : "Email me a code"}
       </Submit>
+      <p className="text-center">
+        <button type="button" onClick={() => setMode(password ? "email" : "password")} className={`${linkClass} py-1.5`}>
+          {password ? "Email me a code instead" : "Use my password instead"}
+        </button>
+      </p>
     </form>
   );
 }
