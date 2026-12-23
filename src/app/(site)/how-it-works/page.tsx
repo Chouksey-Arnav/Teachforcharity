@@ -134,9 +134,9 @@ export default function HowItWorksPage() {
           <div className="rv mx-auto mt-10 flex max-w-[600px] flex-col items-center">
             <RoleBar className="mt-0 w-full" />
             <p className="lm-micro mt-5 text-center">
-              No tutor for your instrument yet? We show clearly labelled related instruments, and{" "}
+              We only match students and tutors on the same instrument. No tutor for yours yet?{" "}
               <Link href="/waitlist" className="underline underline-offset-4">
-                the waitlist
+                The waitlist
               </Link>{" "}
               emails you when one joins.
             </p>

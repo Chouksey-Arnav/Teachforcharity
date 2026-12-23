@@ -142,9 +142,10 @@ try {
     await noSideScroll("find tutors");
     await page.locator("article").filter({ hasText: "Jordan L." }).getByRole("link", { name: "Jordan L.", exact: true }).click();
     await page.waitForURL("**/dashboard/tutors/**");
+    await page.locator("#book").getByText("Book a lesson with Jordan").waitFor();
     await noSideScroll("tutor profile");
-    // Scrolled into the profile, a Book bar stays in reach and jumps to the form.
-    await page.mouse.wheel(0, 900);
+    // The form comes right after who the tutor is. Scrolled past it, into the details, a Book bar stays in reach and jumps back.
+    await page.mouse.wheel(0, 5000);
     const bar = page.getByRole("link", { name: "Book", exact: true });
     await bar.waitFor({ state: "visible" });
     await bar.click();

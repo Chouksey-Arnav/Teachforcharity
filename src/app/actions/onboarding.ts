@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { toActionError, type ActionState } from "@/lib/errors";
 import { ALL_SLOTS, GOALS, INTERESTS, LEVELS, NC_COUNTIES } from "@/lib/constants";
 import { normalizeMeetUrl } from "@/lib/meet";
+import { messageViolation } from "@/lib/moderation";
 import { kickEmails } from "@/lib/email/kick";
 import { kickAccountCheck } from "@/lib/verification/runner";
 
@@ -27,6 +28,16 @@ const county = z.union([z.enum(NC_COUNTIES), z.literal("")]).optional();
 const goalKeys = GOALS.map((g) => g.key) as [string, ...string[]];
 const interestKeys = INTERESTS.map((i) => i.key) as [string, ...string[]];
 const interests = z.array(z.enum(interestKeys)).max(6, "Pick up to 6.").optional();
+
+/** A family's words about their student. Tutors read it, so it follows the same rules as a message. */
+const note = z
+  .string()
+  .trim()
+  .max(500)
+  .superRefine((s, ctx) => {
+    const v = s ? messageViolation(s) : null;
+    if (v) ctx.addIssue({ code: "custom", message: `Please leave ${v} out of the description.` });
+  });
 
 async function session() {
   const supabase = await createClient();
@@ -93,7 +104,6 @@ export async function saveStudentSelf(input: z.input<typeof studentSelf>): Promi
   const { data: me } = await supabase.from("profiles").select("account_kind, email").eq("id", uid).single();
   if (me?.account_kind !== "student") return { ok: false, error: { message: "This step is for student accounts." } };
   if (p.data.guardianEmail === me.email) return { ok: false, error: { message: "Use your parent or guardian's own email — not yours." } };
-  const { messageViolation } = await import("@/lib/moderation");
   if (messageViolation(p.data.firstName) || messageViolation(p.data.guardianName)) return { ok: false, error: { message: "Please use real names." } };
 
   const a = await supabase.from("profiles").update({ full_name: p.data.firstName }).eq("id", uid);
@@ -159,13 +169,14 @@ const studentBasics = z.object({
   grade: z.coerce.number().int().min(6, "Middle school only (grades 6–8).").max(8, "Middle school only (grades 6–8)."),
   county,
   school: z.string().trim().max(120).optional(),
+  about: note.optional(),
 });
 
 export async function saveStudentBasics(input: z.input<typeof studentBasics>): Promise<ActionState<{ id: string }>> {
   const p = studentBasics.safeParse(input);
   if (!p.success) return invalid(p.error);
   const { supabase, uid } = await session();
-  const row = { first_name: p.data.firstName, grade: p.data.grade, county: p.data.county || null, school: p.data.school || null };
+  const row = { first_name: p.data.firstName, grade: p.data.grade, county: p.data.county || null, school: p.data.school || null, ...(p.data.about !== undefined ? { notes: p.data.about || null } : {}) };
   if (p.data.id) {
     const { error } = await supabase.from("students").update(row).eq("id", p.data.id).eq("family_id", uid);
     if (error) return { ok: false, error: toActionError(error) };
@@ -189,7 +200,7 @@ const studentInstruments = z.object({
         name: z.string().trim().min(2).max(40),
         family: z.string().optional(),
         level,
-        yearsPlaying: z.coerce.number().int().min(0).max(10),
+        yearsPlaying: z.number().int().min(0).max(10).nullable(),
         hasInstrument: z.literal(true, { message: "Lessons need an instrument to practice on at home." }),
         inSchoolProgram: z.boolean(),
       }),
@@ -231,10 +242,11 @@ export async function saveStudentInstruments(input: z.input<typeof studentInstru
 const studentPrefs = z.object({
   studentId: z.string().uuid(),
   goals: z.array(z.enum(goalKeys)).max(3, "Pick up to 3 goals."),
-  learningStyle: style,
-  explainStyle: explain,
+  // Optional: the matcher treats a missing answer as neutral.
+  learningStyle: style.nullable(),
+  explainStyle: explain.nullable(),
   preferredMinutes: z.coerce.number().refine((n) => [30, 45, 60].includes(n)),
-  notes: z.string().trim().max(500).optional(),
+  notes: note.optional(),
   interests,
 });
 
@@ -260,7 +272,7 @@ export async function saveStudentPreferences(input: z.input<typeof studentPrefs>
 }
 
 export async function saveStudentAvailability(input: { studentId: string; slots: string[] }): Promise<ActionState> {
-  const p = z.object({ studentId: z.string().uuid(), slots: slots.min(1, "Pick at least one time block.") }).safeParse(input);
+  const p = z.object({ studentId: z.string().uuid(), slots }).safeParse(input);
   if (!p.success) return invalid(p.error);
   const { supabase, uid } = await session();
   const { error } = await supabase.from("students").update({ availability: p.data.slots }).eq("id", p.data.studentId).eq("family_id", uid);
@@ -352,8 +364,7 @@ export async function saveTutorAbout(input: z.input<typeof tutorAbout>): Promise
   if (!p.success) return invalid(p.error);
   const { supabase, uid } = await session();
   if (p.data.bio) {
-    const { messageViolation } = await import("@/lib/moderation");
-    const v = messageViolation(p.data.bio);
+      const v = messageViolation(p.data.bio);
     if (v) return { ok: false, error: { message: `Your bio can't include ${v}.` } };
   }
   const a = await supabase.from("profiles").update({ full_name: p.data.fullName }).eq("id", uid);

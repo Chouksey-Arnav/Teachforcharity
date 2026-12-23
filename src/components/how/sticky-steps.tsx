@@ -193,12 +193,12 @@ function LessonScreen() {
 const STEPS: { title: string; body: string; screen: ReactNode }[] = [
   {
     title: "Sign up, and a parent says yes",
-    body: "A parent creates the account, adds their child and answers a short questionnaire: instrument, level, goals and free times. Nothing unlocks until they sign consent.",
+    body: "A parent creates the account, adds their child and picks an instrument and level. Goals and free times can come later. Nothing unlocks until they sign consent.",
     screen: <SignupScreen />,
   },
   {
     title: "Get matched",
-    body: "Instrument first, then level, schedule, goals, learning style and the music you love. You see a ranked list with the reasons behind every match.",
+    body: "Same instrument, always. Then level, schedule, goals, learning style and the music you love. You see a ranked list with the reasons behind every match.",
     screen: <MatchingScreen />,
   },
   {

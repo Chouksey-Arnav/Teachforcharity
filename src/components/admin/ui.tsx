@@ -30,7 +30,7 @@ export function Stat({ label, value, hint, href, tone = "neutral" }: { label: st
         href && "hover:-translate-y-px hover:shadow-lift",
       )}
     >
-      <p className="truncate text-[12px] font-medium text-muted">{label}</p>
+      <p className="text-[12px] leading-snug font-medium text-muted">{label}</p>
       <p className={cn("mt-1 text-[21px] font-semibold leading-none tracking-[-0.02em] tabular-nums", tone === "danger" ? "text-clay-800" : tone === "warn" ? "text-brass-800" : "text-ink")}>{value}</p>
       {hint && <p className="mt-1 truncate text-[11.5px] text-muted">{hint}</p>}
     </div>

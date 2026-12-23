@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, ArrowRight, CheckCircle2, ChevronDown, CircleAlert, Mail, MessageSquare, Send, Upload, UserPlus } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, CircleAlert, Mail, MessageSquare, QrCode, Send, Upload, UserPlus } from "lucide-react";
 import { adminDb } from "@/lib/admin/session";
 import { AdminPage, Panel, PersonLink, QuickActions, SeverityBadge, Stat, actionLabel, ago } from "@/components/admin/ui";
 import { WeekBars } from "@/components/admin/week-bars";
@@ -66,7 +66,7 @@ export default async function AdminOverview() {
           { href: "/admin/outreach#import", label: "Import sign-ups", icon: <Upload />, hint: "Paste or upload Google Form responses" },
           { href: "/admin/communications", label: "Message families", icon: <MessageSquare />, hint: "Program messages to students and parents" },
           { href: "/admin/emails", label: "Email delivery", icon: <Mail />, hint: "Sending address, queue, failures and a test email" },
-          { href: "/admin/activity", label: "Latest activity", icon: <Activity />, hint: "Everything that happened, newest first" },
+          { href: "/admin/program#signup", label: "Sign-up link & QR", icon: <QrCode />, hint: "Share the three-minute family sign-up" },
         ]}
       />
 

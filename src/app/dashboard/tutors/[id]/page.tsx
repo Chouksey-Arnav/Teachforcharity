@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { OPEN_SLOT_DAYS, consentState, getBookingRoom, getCurrentTutorIds, getFamilyStudents, getMySessions, getMyTeacherships, getMyThreads, getRequestedTutorIds, getTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
 import { TIER_LABEL, WEIGHTS, matchTutors } from "@/lib/matching";
 import { EXPLAIN_STYLES, LEVEL_INFO, TEACHING_STYLES, ensembleLabel, goalLabel, interestLabel } from "@/lib/constants";
-import { bestSlot, defaultMinutes, friendlyDay, openSlots } from "@/lib/slots";
+import { MAX_UPCOMING, bestSlot, defaultMinutes, friendlyDay, openSlots } from "@/lib/slots";
 import { formatTime } from "@/lib/time";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +34,8 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
   const students = family.filter((s) => s.subjects.length);
   const student = students.find((s) => s.id === sp.student) ?? students[0];
   const from = new Date();
-  const to = new Date(from.getTime() + (OPEN_SLOT_DAYS + 1) * 86400000);
+  // Past the two weeks shown, so a weekly request can check its later weeks too (the database allows up to 31 days).
+  const to = new Date(from.getTime() + (OPEN_SLOT_DAYS + 7 * (MAX_UPCOMING - 1) + 1) * 86400000);
   const [current, requested, teacherships, { data: tutorBusy }, mine, threads, room] = await Promise.all([
     student ? getCurrentTutorIds(supabase, student.id) : Promise.resolve([]),
     student ? getRequestedTutorIds(supabase, student.id) : Promise.resolve([]),
@@ -46,7 +47,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
     getBookingRoom(supabase),
   ]);
   const target = student?.subjects.find((x) => x.subject_id === sp.subject) ?? student?.subjects[0];
-  const match = student && target ? matchTutors(toStudentProfile(student, current), target.subject_id, [tutor], { includeRelated: "always" })[0] : undefined;
+  const match = student && target ? matchTutors(toStudentProfile(student, current), target.subject_id, [tutor])[0] : undefined;
   const hours = (tutor.verifiedMinutes / 60).toFixed(1).replace(/\.0$/, "");
   const busy = (tutorBusy ?? []).map((b) => ({ start: b.start_at, end: b.end_at }));
   const first = tutor.displayName.split(" ")[0];
@@ -75,10 +76,11 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
   const breakdown = match
     ? ([
         ["Level fit", match.breakdown.level, WEIGHTS.level],
-        ["Shared schedule", match.breakdown.availability, WEIGHTS.availability],
-        ["Goals", match.breakdown.goals, WEIGHTS.goals],
+        // Only what the student answered: skipped questions don't count for or against anyone.
+        ...(student?.availability.length ? ([["Shared schedule", match.breakdown.availability, WEIGHTS.availability]] as const) : []),
+        ...(student?.goals.length ? ([["Goals", match.breakdown.goals, WEIGHTS.goals]] as const) : []),
         ...(studentInterests.length ? ([["Music you both like", match.breakdown.interests, WEIGHTS.interests]] as const) : []),
-        ["Learning style", match.breakdown.style, WEIGHTS.style],
+        ...(student?.learning_style && student.explain_style ? ([["Learning style", match.breakdown.style, WEIGHTS.style]] as const) : []),
         ["Open spots", match.breakdown.capacity, WEIGHTS.capacity],
       ] as const)
     : [];
@@ -111,7 +113,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
                   )}
                 </p>
               </div>
-              {match && (
+              {match && !match.basic && (
                 <div className="hidden flex-col items-center gap-1 sm:flex">
                   <MatchScore score={match.score} tier={match.tier} size={60} />
                   <span className="text-[11px] text-muted">match</span>
@@ -163,6 +165,47 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
             </div>
           </header>
 
+        <aside id="book" className="min-w-0 scroll-mt-20 lg:sticky lg:top-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+          {students.length === 0 ? (
+            <Card className="p-6">
+              <p className="text-sm text-muted">{isStudent ? "Add your instrument to your music profile to book lessons." : "Add a student with an instrument to request lessons."}</p>
+            </Card>
+          ) : (
+            <RequestLessonForm
+              tutor={{
+                id: tutor.tutorId,
+                name: tutor.displayName,
+                sessionMinutes: tutor.sessionMinutes,
+                subjects: tutor.subjects.map((s) => ({ id: s.subjectId, slug: s.slug, name: s.name })),
+                availability: tutor.availability,
+                busy,
+              }}
+              students={students.map((s) => ({
+                id: s.id,
+                name: s.first_name,
+                consent: consentState(s),
+                preferredMinutes: s.preferred_minutes,
+                availability: s.availability,
+                busy: studentBusy(mine, s.id),
+                room: roomWith(room, tutor.tutorId, s.id),
+                subjects: s.subjects.map((x) => ({ id: x.subject_id, slug: x.slug, name: x.name })),
+              }))}
+              initialStudentId={student?.id}
+              initialSubjectId={target?.subject_id}
+              initialStart={typeof sp.slot === "string" ? sp.slot : undefined}
+              canRequest={canRequest || isYours}
+              booking={booking}
+              isStudent={isStudent}
+              threadHref={threadHref}
+            />
+          )}
+          <p className="mt-4 flex gap-2 px-1 text-xs leading-relaxed text-muted">
+            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            Lessons happen on the tutor’s Google Meet — the Join button appears on your Lessons page 15 minutes before the start. Never recorded; a
+            parent or guardian stays home or nearby during the lesson.
+          </p>
+        </aside>
+
         <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
           {tutor.bio && (
             <section aria-labelledby="about" className="px-1">
@@ -175,7 +218,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
 
           {match && student && (
             <Card>
-              <CardHeader title={`Why ${first} fits ${isStudent ? "you" : student.first_name}`} description="How the match score is calculated" />
+              <CardHeader title={`Why ${first} fits ${isStudent ? "you" : student.first_name}`} description={match.basic ? "Same instrument, and room for a new student" : "How the match score is calculated"} />
               <div className="grid gap-6 p-5 sm:grid-cols-2 sm:p-6">
                 <ul className="space-y-2 text-sm text-ink-2">
                   {match.reasons.map((r) => (
@@ -183,13 +226,13 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-pine-600" aria-hidden /> {r}
                     </li>
                   ))}
-                  {match.cautions.map((r) => (
+                  {match.cautions.filter((r) => !r.startsWith("Add your availability")).map((r) => (
                     <li key={r} className="flex gap-2 text-muted">
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brass-500" aria-hidden /> {r}
                     </li>
                   ))}
                 </ul>
-                <ul className="space-y-2.5" aria-label="Match score breakdown">
+                {!match.basic && (<ul className="space-y-2.5" aria-label="Match score breakdown">
                   {breakdown.map(([label, v, max]) => (
                     <li key={label}>
                       <div className="flex justify-between text-xs text-muted">
@@ -203,7 +246,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
                       </div>
                     </li>
                   ))}
-                </ul>
+                </ul>)}
               </div>
             </Card>
           )}
@@ -297,47 +340,6 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
             </Card>
           </div>
         </div>
-
-        <aside id="book" className="min-w-0 scroll-mt-20 lg:sticky lg:top-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
-          {students.length === 0 ? (
-            <Card className="p-6">
-              <p className="text-sm text-muted">{isStudent ? "Add your instrument to your music profile to book lessons." : "Add a student with an instrument to request lessons."}</p>
-            </Card>
-          ) : (
-            <RequestLessonForm
-              tutor={{
-                id: tutor.tutorId,
-                name: tutor.displayName,
-                sessionMinutes: tutor.sessionMinutes,
-                subjects: tutor.subjects.map((s) => ({ id: s.subjectId, slug: s.slug, name: s.name })),
-                availability: tutor.availability,
-                busy,
-              }}
-              students={students.map((s) => ({
-                id: s.id,
-                name: s.first_name,
-                consent: consentState(s),
-                preferredMinutes: s.preferred_minutes,
-                availability: s.availability,
-                busy: studentBusy(mine, s.id),
-                room: roomWith(room, tutor.tutorId, s.id),
-                subjects: s.subjects.map((x) => ({ id: x.subject_id, slug: x.slug, name: x.name })),
-              }))}
-              initialStudentId={student?.id}
-              initialSubjectId={target?.subject_id}
-              initialStart={typeof sp.slot === "string" ? sp.slot : undefined}
-              canRequest={canRequest || isYours}
-              booking={booking}
-              isStudent={isStudent}
-              threadHref={threadHref}
-            />
-          )}
-          <p className="mt-4 flex gap-2 px-1 text-xs leading-relaxed text-muted">
-            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            Lessons happen on the tutor’s Google Meet — the Join button appears on your Lessons page 15 minutes before the start. Never recorded; a
-            parent or guardian stays home or nearby during the lesson.
-          </p>
-        </aside>
       </div>
       {canRequest && students.length > 0 && <StickyBookBar label={`Book with ${first}`} sub={nextLabel ? `${nextWord}: ${nextLabel}` : "Suggest a time that works"} />}
     </>

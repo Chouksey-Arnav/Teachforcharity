@@ -2,7 +2,7 @@
 // Run after journey.mjs. Fails on serious or critical WCAG 2.1 A/AA issues.
 //   npm i --no-save playwright @axe-core/playwright
 import { AxeBuilder } from "@axe-core/playwright";
-import { BASE, browser, login, sql, step } from "./common.mjs";
+import { BASE, adminLogin, browser, login, sql, step } from "./common.mjs";
 
 const b = await browser();
 const problems = [];
@@ -35,6 +35,16 @@ try {
     await ctx.close();
   }
   step("family and tutor pages scanned");
+  // The short sign-up (stopped at each screen) and the admin's one-page view.
+  await sql(`update profiles set onboarded_at = null where email = 'e2e-family@tfac-e2e.test'`);
+  const { ctx: nctx, page: newbie } = await login(b, "e2e-family@tfac-e2e.test");
+  await newbie.waitForURL("**/onboarding");
+  await scan(newbie, "/onboarding");
+  await nctx.close();
+  const { ctx: actx, page: admin } = await adminLogin(b);
+  for (const path of ["/admin", "/admin/program"]) await scan(admin, path);
+  await actx.close();
+  step("sign-up and admin overview scanned");
   if (problems.length) {
     console.log(problems.join("\n"));
     throw new Error(`${problems.length} serious accessibility issue(s)`);

@@ -1,5 +1,6 @@
 "use client";
-import { X } from "lucide-react";
+import { useState } from "react";
+import { Plus, X } from "lucide-react";
 import { LEVEL_INFO, LEVELS, type Level } from "@/lib/constants";
 import { InstrumentPicker, type SubjectOption } from "./instrument-picker";
 import { ChoiceCards } from "./choice-cards";
@@ -11,7 +12,8 @@ export interface StudentInstrumentItem {
   name: string;
   family: string;
   level: Level | null;
-  yearsPlaying: number;
+  /** Null = not asked yet (the short sign-up skips it). */
+  yearsPlaying: number | null;
   hasInstrument: boolean;
   inSchoolProgram: boolean;
 }
@@ -28,12 +30,16 @@ export function StudentInstrumentsEditor({
   items,
   onChange,
   studentName,
+  quick = false,
 }: {
   subjects: SubjectOption[];
   items: StudentInstrumentItem[];
   onChange: (items: StudentInstrumentItem[]) => void;
   studentName: string;
+  /** The short sign-up: instrument, level and "do they have one", nothing else. */
+  quick?: boolean;
 }) {
+  const [adding, setAdding] = useState(false);
   const update = (i: number, patch: Partial<StudentInstrumentItem>) => onChange(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
 
   return (
@@ -42,7 +48,7 @@ export function StudentInstrumentsEditor({
         <div key={`${it.subjectId ?? it.name}-${i}`} className="animate-rise rounded-2xl border border-line bg-card p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="eyebrow">Instrument {i + 1}</p>
+              {(!quick || items.length > 1) && <p className="eyebrow">Instrument {i + 1}</p>}
               <h3 className="display mt-1 text-3xl">{it.name}</h3>
               {!it.subjectId && <p className="mt-1 text-xs text-muted">New instrument — we’ll add it to the list.</p>}
             </div>
@@ -66,8 +72,8 @@ export function StudentInstrumentsEditor({
             />
           </div>
 
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <div>
+          <div className={cn("mt-5 grid gap-5", !quick && "sm:grid-cols-2")}>
+            {!quick && <div>
               <p className="text-sm font-medium">How long have they played?</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {YEARS.map((y) => (
@@ -84,33 +90,46 @@ export function StudentInstrumentsEditor({
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="space-y-3 sm:pt-6">
+            </div>}
+            <div className={cn("space-y-3", !quick && "sm:pt-6")}>
               <Checkbox
                 checked={it.hasInstrument}
                 onChange={(e) => update(i, { hasInstrument: e.target.checked })}
                 label="They have this instrument at home to practice on"
                 description="Owned, rented, or borrowed from school — lessons need one."
               />
-              <Checkbox
-                checked={it.inSchoolProgram}
-                onChange={(e) => update(i, { inSchoolProgram: e.target.checked })}
-                label="They play it in school band or orchestra"
-              />
+              {!quick && (
+                <Checkbox
+                  checked={it.inSchoolProgram}
+                  onChange={(e) => update(i, { inSchoolProgram: e.target.checked })}
+                  label="They play it in school band or orchestra"
+                />
+              )}
             </div>
           </div>
         </div>
       ))}
 
-      {items.length < 3 && (
+      {quick && items.length > 0 && items.length < 3 && !adding && (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink"
+        >
+          <Plus className="size-4" aria-hidden /> Plays another instrument too?
+        </button>
+      )}
+
+      {items.length < 3 && (!quick || !items.length || adding) && (
         <div>
           {items.length > 0 && <p className="mb-2 text-sm font-medium text-ink-2">Add another instrument (optional)</p>}
           <InstrumentPicker
             subjects={subjects}
             exclude={items.map((i) => i.subjectId).filter(Boolean) as string[]}
-            onPick={(p) =>
-              onChange([...items, { ...p, level: null, yearsPlaying: 0, hasInstrument: false, inSchoolProgram: true }])
-            }
+            onPick={(p) => {
+              setAdding(false);
+              onChange([...items, { ...p, level: null, yearsPlaying: null, hasInstrument: false, inSchoolProgram: false }]);
+            }}
           />
         </div>
       )}

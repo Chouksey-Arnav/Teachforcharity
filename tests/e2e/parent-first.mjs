@@ -64,31 +64,24 @@ try {
   step("parent signs up from the invitation (email pre-filled)");
 
   // ---- Onboarding ----
-  await page.getByLabel("Your mobile number").fill("919-555-0100");
-  await page.getByRole("checkbox", { name: /parent or legal guardian/ }).check();
-  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
-  await page.getByRole("button", { name: /Continue/ }).click();
   expect((await page.getByLabel("Student’s first name").inputValue()) === "Leo", "child’s name not pre-filled from the invitation");
   await page.getByRole("button", { name: "7th" }).click();
-  await page.getByLabel("County").selectOption("Wake");
+  await page.getByLabel(/One sentence about/).fill("Shy at first, loves movie music.");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByPlaceholder(/Search or type an instrument/).fill("clarinet");
   await page.getByRole("button", { name: "Clarinet", exact: true }).click();
   await page.getByText("Developing", { exact: true }).click();
-  await page.getByRole("button", { name: "1 year", exact: true }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByText(/Lessons need an instrument at home/).waitFor();
   await page.getByRole("checkbox", { name: /have this instrument at home/ }).check();
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Strong fundamentals" }).click();
-  await page.getByText("A clear plan every lesson").click();
-  await page.getByText("Show me — I learn by watching").click();
-  await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: /Thursday evening/ }).click();
-  await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Check all" }).click();
-  await page.getByLabel("Relationship to student").fill("Mother");
+  await page.getByLabel("Relationship to student").selectOption("Mother");
+  await page.getByLabel(/reachable at during lessons/).fill("919-555-0100");
+  await page.getByRole("button", { name: /Sign & find tutors/ }).click();
+  await page.getByText(/Type your full name in the signature box/).waitFor(); // says what's missing
   await page.getByLabel("Signature").fill("Dana Parent");
+  await page.getByRole("checkbox", { name: /parent or legal guardian/ }).check();
   await page.getByRole("button", { name: /Sign & find tutors/ }).click();
   await page.waitForURL("**/dashboard/**", { timeout: 20000 });
   step("parent finishes onboarding");

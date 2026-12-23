@@ -94,7 +94,7 @@ export default async function HomePage() {
             <h2 className="lm-h2 rv rv-d1">
               Tell us what you play. <em>Meet</em> who can teach it.
             </h2>
-            <p className="lm-sub rv rv-d2">No auditions, no fees, no guesswork — a short questionnaire, a parent’s yes, and a tutor who plays your instrument.</p>
+            <p className="lm-sub rv rv-d2">No auditions, no fees, no guesswork — a few quick questions, a parent’s yes, and a tutor who plays your instrument.</p>
           </div>
           <HowSteps />
           <div className="rv mt-10 text-center">
@@ -239,7 +239,7 @@ export default async function HomePage() {
               The next great player is <em>one lesson</em> away.
             </h2>
             <p className="lm-sub mx-auto mt-5 max-w-xl">
-              A parent’s sign-up takes about five minutes. Students get matched with a tutor; tutors get a real way to give back with the thing they’re best at.
+              A parent’s sign-up takes about three minutes. Students get matched with a tutor; tutors get a real way to give back with the thing they’re best at.
             </p>
             <div className={s.ctaBtns}>
               <Link href="/signup?role=family" className="lm-btn lm-btn-ink">

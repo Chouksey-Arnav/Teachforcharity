@@ -98,21 +98,19 @@ export function StudentWizard({ initialStep, subjects, initial, termsAccepted }:
         );
       }
       case 2:
-        if (!s.learningStyle || !s.explainStyle) return setError("Answer both questions about how you like to learn.");
         return run(
           () =>
             saveStudentPreferences({
               studentId: s.id!,
               goals: s.goals,
               interests: s.interests as never,
-              learningStyle: s.learningStyle as "structured",
-              explainStyle: s.explainStyle as "show",
+              learningStyle: s.learningStyle as "structured" | null,
+              explainStyle: s.explainStyle as "show" | null,
               preferredMinutes: s.preferredMinutes,
             }),
           () => go(3),
         );
       case 3:
-        if (!s.availability.length) return setError("Pick at least one time. You can change it later.");
         return run(
           async () => {
             const a = await saveStudentAvailability({ studentId: s.id!, slots: s.availability });

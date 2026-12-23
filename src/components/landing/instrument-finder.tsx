@@ -92,7 +92,7 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
                   <i className={s[`fam-${fam}`]} />
                   {name}
                   {supply && (
-                    <span className={cn(s.instCount, st === "open" && s.instCountOpen)}>{st === "open" && i ? tutors(i.open) : st === "related" ? "Related tutor" : "Waitlist"}</span>
+                    <span className={cn(s.instCount, st === "open" && s.instCountOpen)}>{st === "open" && i ? tutors(i.open) : "Waitlist"}</span>
                   )}
                 </button>
               );
@@ -173,7 +173,7 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
             </div>
           )}
 
-          {(status === "related" || status === "waitlist") && slug && (
+          {status === "waitlist" && slug && (
             <div className="mt-5 animate-fade text-left">
               <p className="flex items-start gap-3 text-[16px] leading-snug text-ink">
                 <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-peach text-ink">
@@ -183,9 +183,6 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
                   {supply ? (
                     <>
                       No {pickedName?.toLowerCase()} tutor yet.
-                      {status === "related" && picked && (
-                        <> {tutors(picked.related)} who {picked.related === 1 ? "plays" : "play"} a closely related instrument can help in the meantime.</>
-                      )}
                     </>
                   ) : (
                     <>Want to know when a {pickedName?.toLowerCase()} tutor is free?</>
@@ -194,15 +191,6 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
                 </span>
               </p>
               <WaitlistForm instruments={options} instrument={slug} onInstrumentChange={setSlug} reason="instrument" idPrefix="finder" className="mt-5" />
-              {status === "related" && (
-                <p className="mt-4 text-[13.5px] text-muted">
-                  Or{" "}
-                  <Link href="/signup?role=family" className="font-semibold text-ink underline underline-offset-4">
-                    sign up now
-                  </Link>{" "}
-                  to see related-instrument tutors, clearly labelled.
-                </p>
-              )}
             </div>
           )}
         </div>

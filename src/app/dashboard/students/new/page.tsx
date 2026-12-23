@@ -16,7 +16,7 @@ export default async function NewStudentPage() {
   return (
     <>
       <BackLink href="/dashboard/students" label="Students" />
-      <PageHeader title="Add a student" description="Same short questionnaire as before, all on one page." />
+      <PageHeader title="Add a student" description="First name, grade, instrument and the waiver. The rest is optional." />
       <StudentEditor
         subjects={subjects ?? []}
         guardian={{ name: viewer.profile.full_name, phone: viewer.profile.phone ?? "" }}

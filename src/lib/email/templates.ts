@@ -470,7 +470,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           "Middle schoolers can’t sign up on their own. Nothing happens until a parent or guardian approves, and nothing about your child is saved until you do.",
           p.has_account
             ? `You already have an account, so approving takes a minute: sign in and add ${esc(child)}.`
-            : "Approving takes about five minutes: create your parent account, add your child, and sign the consent form.",
+            : "Approving takes about three minutes: create your parent account, add your child, and sign the consent form.",
         ],
         cta: { label: `Review and approve ${child}`, href: pageUrl },
         note: `Always free, online only, never recorded, and you can read every message. See <a href="${esc(link("/safety"))}" style="color:#1F5446">how we keep students safe</a>.`,
@@ -543,20 +543,16 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         heading: `A ${subject.toLowerCase()} tutor is here`,
         paragraphs: [
           "Hello,",
-          p.exact === false
-            ? `You asked us to tell you when someone could teach <strong>${esc(subject)}</strong>. A volunteer tutor who plays a closely related instrument just started taking students.`
-            : `You asked us to tell you when a <strong>${esc(subject)}</strong> tutor joined. One just started taking students.`,
-          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent creates the account and signs consent (about five minutes), then your best matches appear right away. Tutors fill up, so it’s worth looking soon.",
+          `You asked us to tell you when a <strong>${esc(subject)}</strong> tutor joined. One just started taking students.`,
+          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent creates the account and signs consent (about three minutes), then your best matches appear right away. Tutors fill up, so it’s worth looking soon.",
         ],
         cta: { label: "Sign up as a parent", href: link("/signup?role=family") },
         note: "This is the only email we’ll send about it. We delete your address from the waitlist within 30 days.",
         footer: `You’re getting this because this address joined the ${esc(subject)} waitlist on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. <a href="${esc(leave)}" style="color:#1F5446">Remove me from every waitlist</a>.`,
         textLines: [
           "Hello,",
-          p.exact === false
-            ? `You asked us to tell you when someone could teach ${subject}. A volunteer tutor who plays a closely related instrument just started taking students.`
-            : `You asked us to tell you when a ${subject} tutor joined. One just started taking students.`,
-          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent creates the account and signs consent (about five minutes), then your best matches appear right away.",
+          `You asked us to tell you when a ${subject} tutor joined. One just started taking students.`,
+          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent creates the account and signs consent (about three minutes), then your best matches appear right away.",
           "",
           `Remove me from every waitlist: ${leave}`,
         ],

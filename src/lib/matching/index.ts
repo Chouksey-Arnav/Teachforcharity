@@ -2,8 +2,8 @@
  * Teach for a Cause — tutor matching.
  *
  * Principles (from the program spec):
- *  1. Instrument first. A tutor must actually play the instrument (or, as a
- *     clearly-labelled fallback, a closely related one).
+ *  1. Same instrument, or no match. A tutor who doesn't teach the student's
+ *     exact instrument is never shown, however good the rest of the fit is.
  *  2. Route by compatibility, not seniority. The most advanced tutor is NOT
  *     automatically the best match — a beginner is best served by a tutor who
  *     wants to teach beginners. Playing level beyond the student's is never
@@ -14,8 +14,8 @@
  *  4. Spread the load. Tutors with more open capacity rank higher among
  *     otherwise-equal options, so the same few tutors don't absorb every
  *     request. Remaining ties are broken by a stable per-student hash.
- *  5. Missing answers are neutral. A signal the student didn't answer (e.g.
- *     interests) is left out and its weight is spread over the others, so an
+ *  5. Missing answers are neutral. A signal the student didn't answer (free
+ *     times, goals, learning style, interests: all optional) is left out and its weight is spread over the others, so an
  *     incomplete profile is never punished or rewarded.
  *  6. Both directions agree. Tutors browsing students see exactly the same
  *     score the student sees for them (rankStudentsForTutor reuses scoreOne).
@@ -25,7 +25,7 @@
  */
 import { LEVELS, type Level, slotLabel, goalLabel, interestLabel } from "../constants";
 
-export type Tier = "ideal" | "stretch" | "related" | "full";
+export type Tier = "ideal" | "stretch" | "full";
 
 export interface StudentSubject {
   subjectId: string;
@@ -93,6 +93,8 @@ export interface MatchResult {
   tutorId: string;
   tier: Tier;
   score: number; // 0–100, rounded
+  /** Only instrument and level are known (the short sign-up), so a number out of 100 would promise more than it knows: show the tier alone. */
+  basic: boolean;
   canRequest: boolean;
   subject: TutorSubject; // the instrument this match is based on
   sharedSlots: string[];
@@ -105,25 +107,8 @@ export interface MatchResult {
 
 export const WEIGHTS = { level: 30, availability: 25, goals: 15, interests: 10, style: 10, capacity: 10 } as const;
 const TOTAL_WEIGHT = Object.values(WEIGHTS).reduce((a, b) => a + b, 0);
-export const TIER_ORDER: Record<Tier, number> = { ideal: 0, stretch: 1, related: 2, full: 3 };
-const TIER_MULTIPLIER: Record<Tier, number> = { ideal: 1, stretch: 0.8, related: 0.75, full: 1 };
-
-/** Instruments close enough that a player of one can genuinely help a player of the other. */
-export const RELATED_GROUPS: string[][] = [
-  ["flute", "piccolo"],
-  ["oboe", "english-horn"],
-  ["clarinet", "bass-clarinet", "alto-saxophone", "tenor-saxophone", "baritone-saxophone", "soprano-saxophone"],
-  ["trombone", "bass-trombone", "euphonium", "tuba"],
-  ["percussion", "mallets", "timpani", "drum-set"],
-  ["violin", "viola"],
-  ["cello", "double-bass"],
-  ["guitar", "bass-guitar"],
-];
-
-export function areRelated(slugA: string, slugB: string): boolean {
-  if (slugA === slugB) return false;
-  return RELATED_GROUPS.some((g) => g.includes(slugA) && g.includes(slugB));
-}
+export const TIER_ORDER: Record<Tier, number> = { ideal: 0, stretch: 1, full: 2 };
+const TIER_MULTIPLIER: Record<Tier, number> = { ideal: 1, stretch: 0.8, full: 1 };
 
 const levelIndex = (l: Level) => LEVELS.indexOf(l);
 
@@ -180,12 +165,8 @@ function scoreOne(
   const level =
     tier === "stretch" || (tier === "full" && fit === 0)
       ? WEIGHTS.level * 0.35
-      : tier === "related"
-        ? WEIGHTS.level * Math.max(fit, 0.35)
-        : WEIGHTS.level * fit;
-  if (tier === "related") {
-    reasons.push(`Plays ${subject.name}, closely related to ${target.name}`);
-  } else if (fit > 0) {
+      : WEIGHTS.level * fit;
+  if (fit > 0) {
     reasons.push(
       subject.teachLevels.length === 1
         ? `Focuses on ${target.level} ${target.name.toLowerCase()} students`
@@ -200,7 +181,7 @@ function scoreOne(
   const sharedSlots = student.availability.filter((s) => tutorSlots.has(s));
   let availability: number;
   if (student.availability.length === 0) {
-    availability = WEIGHTS.availability * 0.5;
+    availability = 0; // left out of the score below
     cautions.push("Add your availability to see time overlap");
   } else if (sharedSlots.length === 0) {
     availability = 0;
@@ -215,14 +196,15 @@ function scoreOne(
   const sharedGoals = student.goals.filter((g) => strengths.has(g));
   const goals =
     student.goals.length === 0
-      ? WEIGHTS.goals * 0.5
+      ? 0 // left out of the score below
       : (WEIGHTS.goals * sharedGoals.length) / student.goals.length;
   if (sharedGoals.length > 0) reasons.push(`Helps with ${sharedGoals.map((g) => goalLabel(g).toLowerCase()).join(" & ")}`);
 
   // Style
   const teach = styleFit(student.learningStyle, tutor.teachingStyle);
   const explain = styleFit(student.explainStyle, tutor.explainStyle);
-  const style = (WEIGHTS.style / 2) * teach + (WEIGHTS.style / 2) * explain;
+  const styleWeight = (student.learningStyle ? WEIGHTS.style / 2 : 0) + (student.explainStyle ? WEIGHTS.style / 2 : 0);
+  const style = (student.learningStyle ? (WEIGHTS.style / 2) * teach : 0) + (student.explainStyle ? (WEIGHTS.style / 2) * explain : 0);
   if (teach === 1 && explain === 1) reasons.push("Teaching style matches how you like to learn");
 
   // Interests (music the student enjoys). Left out entirely when the student gave none.
@@ -257,7 +239,12 @@ function scoreOne(
   if (late >= 2) adjustments -= Math.min(6, 2 * (late - 1));
 
   // Signals the student didn't answer are dropped and the rest are scaled to 100.
-  const applicable = TOTAL_WEIGHT - (interestsApply ? 0 : WEIGHTS.interests);
+  const applicable =
+    TOTAL_WEIGHT -
+    (interestsApply ? 0 : WEIGHTS.interests) -
+    (student.availability.length ? 0 : WEIGHTS.availability) -
+    (student.goals.length ? 0 : WEIGHTS.goals) -
+    (WEIGHTS.style - styleWeight);
   const base = ((level + availability + goals + interests + style + capacity) * TOTAL_WEIGHT) / applicable;
   const raw = (base + adjustments) * TIER_MULTIPLIER[tier];
   const score = Math.round(Math.max(0, Math.min(100, raw)));
@@ -270,6 +257,7 @@ function scoreOne(
     tutorId: tutor.tutorId,
     tier,
     score,
+    basic: !student.availability.length && !student.goals.length && !student.learningStyle && !interestsApply,
     canRequest: tier !== "full",
     subject,
     sharedSlots,
@@ -297,51 +285,32 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  * Tiers (in order):
  *  - ideal:   plays the exact instrument, teaches the student's level, has room.
  *  - stretch: plays the exact instrument and has room, but hasn't listed this level.
- *  - related: plays a closely related instrument at the student's level, has room.
- *             Only included when no ideal match exists, so families see it as a fallback.
  *  - full:    plays the exact instrument but has no room right now (shown, not requestable).
  *
- * Tutors with no connection to the instrument are never returned.
+ * Tutors who don't teach the instrument are never returned.
  */
 export function matchTutors(
   student: StudentProfile,
   targetSubjectId: string,
   candidates: TutorCandidate[],
-  options: { includeRelated?: "auto" | "always" | "never" } = {},
 ): MatchResult[] {
   const target = student.subjects.find((s) => s.subjectId === targetSubjectId);
   if (!target) return [];
-  const includeRelated = options.includeRelated ?? "auto";
 
   const seen = new Set<string>();
-  const exact: MatchResult[] = [];
-  const related: MatchResult[] = [];
+  const results: MatchResult[] = [];
 
   for (const tutor of candidates) {
     if (seen.has(tutor.tutorId)) continue;
     seen.add(tutor.tutorId);
 
+    const subject = tutor.subjects.find((s) => s.subjectId === targetSubjectId);
+    if (!subject) continue;
     const isCurrent = student.currentTutorIds?.includes(tutor.tutorId) ?? false;
     const hasRoom = isCurrent || (tutor.acceptingStudents && tutor.activeStudents < tutor.maxStudents);
-    const exactSubject = tutor.subjects.find((s) => s.subjectId === targetSubjectId);
-
-    if (exactSubject) {
-      const teachesLevel = exactSubject.teachLevels.includes(target.level);
-      const tier: Tier = !hasRoom ? "full" : teachesLevel ? "ideal" : "stretch";
-      exact.push(scoreOne(student, target, tutor, exactSubject, tier));
-      continue;
-    }
-
-    if (includeRelated === "never" || !hasRoom) continue;
-    const relatedSubjects = tutor.subjects
-      .filter((s) => areRelated(s.slug, target.slug) && s.teachLevels.includes(target.level))
-      .map((s) => scoreOne(student, target, tutor, s, "related"))
-      .sort((a, b) => b.score - a.score || a.subject.slug.localeCompare(b.subject.slug));
-    if (relatedSubjects.length > 0) related.push(relatedSubjects[0]);
+    const tier: Tier = !hasRoom ? "full" : subject.teachLevels.includes(target.level) ? "ideal" : "stretch";
+    results.push(scoreOne(student, target, tutor, subject, tier));
   }
-
-  const hasIdeal = exact.some((m) => m.tier === "ideal");
-  const results = includeRelated === "always" || (includeRelated === "auto" && !hasIdeal) ? [...exact, ...related] : exact;
 
   return results.sort(
     (a, b) =>
@@ -363,7 +332,6 @@ export function bestMatchesByInstrument(student: StudentProfile, candidates: Tut
 export const TIER_LABEL: Record<Tier, string> = {
   ideal: "Great match",
   stretch: "Possible match",
-  related: "Related instrument",
   full: "Currently full",
 };
 
@@ -375,8 +343,8 @@ export interface StudentMatch {
 
 /**
  * The tutor's view: which students fit this tutor best. For every student we
- * score each instrument the tutor can help with (exactly or as a related
- * instrument) with the SAME scorer families see, keep the best, and rank.
+ * score each instrument the tutor teaches with the SAME scorer families see,
+ * keep the best, and rank.
  * Capacity is scored as the student would see it, but a tutor's own full
  * schedule never hides students from them — the database refuses the offer.
  * Students the tutor can't help with at all are omitted.
@@ -390,7 +358,7 @@ export function rankStudentsForTutor(tutor: TutorCandidate, students: StudentPro
     seen.add(s.id);
     let best: StudentMatch | null = null;
     for (const subj of s.subjects) {
-      const [m] = matchTutors(s, subj.subjectId, [open], { includeRelated: "always" });
+      const [m] = matchTutors(s, subj.subjectId, [open]);
       if (!m) continue;
       if (!best || TIER_ORDER[m.tier] < TIER_ORDER[best.match.tier] || (m.tier === best.match.tier && m.score > best.match.score)) {
         best = { studentId: s.id, match: m, subject: subj };

@@ -11,7 +11,7 @@ import { ChipGroup } from "@/components/forms/chip-group";
 import { SlotGrid } from "@/components/forms/slot-grid";
 import type { SubjectOption } from "@/components/forms/instrument-picker";
 import { StudentInstrumentsEditor, studentInstrumentsError, type StudentInstrumentItem } from "@/components/forms/student-instruments";
-import { ConsentForm, type ConsentValues } from "@/components/forms/consent-form";
+import { ConsentForm, consentError, type ConsentValues } from "@/components/forms/consent-form";
 import { EXPLAIN_STYLES, GOALS, INTERESTS, NC_COUNTIES, TEACHING_STYLES } from "@/lib/constants";
 import {
   saveStudentAvailability,
@@ -39,9 +39,9 @@ export interface EditableStudent {
   consented: boolean;
 }
 
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+function Section({ id, title, description, children }: { id?: string; title: string; description?: string; children: React.ReactNode }) {
   return (
-    <Card className="p-5 sm:p-7">
+    <Card id={id} className="scroll-mt-20 p-5 sm:p-7">
       <h2 className="display text-3xl">{title}</h2>
       {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       <div className="mt-6">{children}</div>
@@ -76,9 +76,8 @@ export function StudentEditor({
       if (!s.grade) return setError("Choose a grade.");
       const instErr = studentInstrumentsError(s.instruments);
       if (instErr) return setError(instErr);
-      if (!s.learningStyle || !s.explainStyle) return setError("Answer both learning-style questions.");
-      if (!s.availability.length) return setError("Pick at least one time block.");
-      if (!self && !s.consented && consent.acks.some((a) => !a)) return setError("Please check every consent box and sign.");
+      const consentErr = !self && !s.consented ? consentError(consent) : null;
+      if (consentErr) return setError(consentErr);
 
       const basics = await saveStudentBasics({ id: s.id, firstName: s.firstName, grade: s.grade, county: s.county as never, school: s.school });
       if (!basics?.ok) return setError(basics ? basics.error.message : "Error");
@@ -91,8 +90,8 @@ export function StudentEditor({
             studentId: id,
             goals: s.goals,
             interests: s.interests as never,
-            learningStyle: s.learningStyle as "structured",
-            explainStyle: s.explainStyle as "show",
+            learningStyle: s.learningStyle as "structured" | null,
+            explainStyle: s.explainStyle as "show" | null,
             preferredMinutes: s.preferredMinutes,
             ...(self ? {} : { notes: s.notes }),
           }),
@@ -155,12 +154,15 @@ export function StudentEditor({
         </div>
       </Section>
 
-      <Section title="Instruments" description="Up to three. Tutors must play the instrument (or a closely related one) to be matched.">
+      <Section title="Instruments" description="Up to three. You’ll only be matched with tutors who teach the same instrument.">
         <StudentInstrumentsEditor subjects={subjects} items={s.instruments} onChange={(instruments) => setS({ ...s, instruments })} studentName={s.firstName} />
       </Section>
 
-      <Section title="Goals & learning style">
+      <Section id="better-matches" title="Better matches (optional)" description="Everything from here to the calendar is optional. Each answer helps us rank tutors for you.">
         <div className="space-y-7">
+          <p className="-mb-5 text-sm font-medium">
+            {self ? "What do you want to work on?" : `What does ${name} want to work on?`} <span className="font-normal text-muted">(up to 3)</span>
+          </p>
           <ChipGroup max={3} value={s.goals} onChange={(goals) => setS({ ...s, goals })} options={GOALS.map((g) => ({ value: g.key, label: g.label, hint: g.hint }))} />
           <div>
             <p className="mb-2 text-sm font-medium">
@@ -168,8 +170,11 @@ export function StudentEditor({
             </p>
             <ChipGroup max={6} value={s.interests} onChange={(interests) => setS({ ...s, interests })} options={INTERESTS.map((i) => ({ value: i.key, label: i.label }))} />
           </div>
+          <p className="-mb-5 text-sm font-medium">What kind of lessons work best?</p>
           <ChoiceCards name="ls" value={s.learningStyle} onChange={(v) => setS({ ...s, learningStyle: v })} columns={3} size="sm" choices={TEACHING_STYLES.map((t) => ({ value: t.key, label: t.label }))} />
+          <p className="-mb-5 text-sm font-medium">What’s the best way to explain something new?</p>
           <ChoiceCards name="es" value={s.explainStyle} onChange={(v) => setS({ ...s, explainStyle: v })} columns={1} size="sm" choices={EXPLAIN_STYLES.map((t) => ({ value: t.key, label: t.label }))} />
+          <p className="-mb-5 text-sm font-medium">Preferred lesson length</p>
           <div className="flex gap-2">
             {[30, 45, 60].map((m) => (
               <button key={m} type="button" onClick={() => setS({ ...s, preferredMinutes: m })} className={cn("h-10 rounded-xl border px-5 text-sm", s.preferredMinutes === m ? "border-ink bg-ink text-cream" : "border-line bg-card")}>
@@ -178,14 +183,14 @@ export function StudentEditor({
             ))}
           </div>
           {!self && (
-            <Field label="Notes for tutors" htmlFor="nt" optional>
+            <Field label={`About ${name}`} htmlFor="nt" optional hint="A sentence or two. Only tutors you’re in touch with can read it. No contact info, please.">
               <Textarea id="nt" value={s.notes} onChange={(e) => setS({ ...s, notes: e.target.value })} maxLength={500} rows={3} />
             </Field>
           )}
         </div>
       </Section>
 
-      <Section title="Usual availability" description="Eastern time. Tap or drag to toggle.">
+      <Section id="free-times" title="When are you usually free? (optional)" description="This isn’t a booking. It lets us point out tutors who are free when you are. Eastern time; tap or drag.">
         <SlotGrid value={s.availability} onChange={(availability) => setS({ ...s, availability })} />
       </Section>
 

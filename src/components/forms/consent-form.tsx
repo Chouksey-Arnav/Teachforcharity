@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Checkbox, Field, Input } from "@/components/ui/field";
+import type { ReactNode } from "react";
+import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 
 export interface ConsentValues {
   guardianName: string;
@@ -28,7 +29,30 @@ export const CONSENT_ITEMS = (name: string) => [
   },
 ];
 
-export function ConsentForm({ studentName, value, onChange }: { studentName: string; value: ConsentValues; onChange: (v: ConsentValues) => void }) {
+const RELATIONSHIPS = ["Mother", "Father", "Stepparent", "Grandparent", "Legal guardian"];
+
+/** The first thing still missing from the form, said plainly, or null. */
+export function consentError(v: ConsentValues): string | null {
+  if (v.acks.some((a) => !a)) return "Please check every box in the waiver. “Check all” does it in one tap.";
+  if (v.guardianName.trim().length < 2) return "Enter your full name.";
+  if (!v.relationship) return "Choose your relationship to the student.";
+  if (v.phone.replace(/\D/g, "").replace(/^1/, "").length !== 10) return "Enter a 10-digit phone number we can list as reachable during lessons.";
+  if (!v.signature.trim()) return "Type your full name in the signature box to sign.";
+  if (v.signature.trim().toLowerCase() !== v.guardianName.trim().toLowerCase()) return `Your signature needs to match your name exactly: ${v.guardianName.trim()}.`;
+  return null;
+}
+
+export function ConsentForm({
+  studentName,
+  value,
+  onChange,
+  footer,
+}: {
+  studentName: string;
+  value: ConsentValues;
+  onChange: (v: ConsentValues) => void;
+  footer?: ReactNode;
+}) {
   const items = CONSENT_ITEMS(studentName);
   const allChecked = value.acks.every(Boolean);
   return (
@@ -62,13 +86,21 @@ export function ConsentForm({ studentName, value, onChange }: { studentName: str
           <Input id="gname" value={value.guardianName} onChange={(e) => onChange({ ...value, guardianName: e.target.value })} autoComplete="name" />
         </Field>
         <Field label="Relationship to student" htmlFor="rel">
-          <Input id="rel" value={value.relationship} onChange={(e) => onChange({ ...value, relationship: e.target.value })} placeholder="Mother, father, legal guardian…" />
+          <Select id="rel" value={value.relationship} onChange={(e) => onChange({ ...value, relationship: e.target.value })}>
+            <option value="">Choose one…</option>
+            {RELATIONSHIPS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </Select>
         </Field>
-        <Field label="Phone you’ll be reachable at during lessons" htmlFor="gphone" className="sm:col-span-2">
-          <Input id="gphone" type="tel" inputMode="tel" value={value.phone} onChange={(e) => onChange({ ...value, phone: e.target.value })} autoComplete="tel" />
+        <Field label="Phone you’ll be reachable at during lessons" htmlFor="gphone" hint="Tutors never see this number." className="sm:col-span-2">
+          <Input id="gphone" type="tel" inputMode="tel" value={value.phone} onChange={(e) => onChange({ ...value, phone: e.target.value })} autoComplete="tel" placeholder="(919) 555-0123" />
         </Field>
       </div>
-      <div className="rounded-2xl border border-dashed border-line-2 bg-paper-2/50 p-5">
+      <div className="space-y-4 rounded-2xl border border-dashed border-line-2 bg-paper-2/50 p-5">
+        {footer}
         <Field label="Signature" htmlFor="sig" hint={`Type your full name exactly as above (“${value.guardianName || "your name"}”). This is your electronic signature.`}>
           <Input
             id="sig"
@@ -78,7 +110,7 @@ export function ConsentForm({ studentName, value, onChange }: { studentName: str
             autoComplete="off"
           />
         </Field>
-        <p className="mt-3 text-xs text-muted">
+        <p className="text-xs text-muted">
           Read the full{" "}
           <Link href="/legal/consent" target="_blank" className="underline underline-offset-2">
             consent terms

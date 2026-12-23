@@ -34,7 +34,7 @@ type StudentForTutor = {
   parent_first: string;
   consent_on_file: boolean;
   lessons_together: number;
-  subjects: { subject_id: string; name: string; level: Level; years_playing: number; in_school_program: boolean }[];
+  subjects: { subject_id: string; name: string; level: Level; years_playing: number | null; in_school_program: boolean }[];
 };
 
 export default async function TutorStudentPage({ params }: PageProps<"/dashboard/my-students/[id]">) {
@@ -88,7 +88,7 @@ export default async function TutorStudentPage({ params }: PageProps<"/dashboard
                 <span className="font-medium">{x.name}</span>
                 <span className="flex gap-1.5">
                   <Badge tone="pine">{LEVEL_INFO[x.level].label}</Badge>
-                  <Badge>{x.years_playing === 0 ? "< 1 yr" : `${x.years_playing}${x.years_playing >= 3 ? "+" : ""} yr`}</Badge>
+                  {x.years_playing !== null && <Badge>{x.years_playing === 0 ? "< 1 yr" : `${x.years_playing}${x.years_playing >= 3 ? "+" : ""} yr`}</Badge>}
                   {x.in_school_program && <Badge>School band/orch.</Badge>}
                 </span>
               </li>

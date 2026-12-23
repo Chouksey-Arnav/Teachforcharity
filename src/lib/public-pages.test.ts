@@ -50,10 +50,9 @@ describe("cause gating", () => {
 });
 
 describe("instrument supply", () => {
-  it("prefers an exact tutor, then a related one, then the waitlist", () => {
-    expect(supplyStatus({ open: 2, related: 1 })).toBe("open");
-    expect(supplyStatus({ open: 0, related: 1 })).toBe("related");
-    expect(supplyStatus({ open: 0, related: 0 })).toBe("waitlist");
+  it("is open when a tutor teaches that exact instrument, otherwise the waitlist", () => {
+    expect(supplyStatus({ open: 2 })).toBe("open");
+    expect(supplyStatus({ open: 0 })).toBe("waitlist");
   });
   it("lists every state except North Carolina, plus outside the US", () => {
     expect(US_STATES.some((s) => s.code === "NC")).toBe(false);
@@ -63,11 +62,11 @@ describe("instrument supply", () => {
 });
 
 describe("parent journey", () => {
-  it("shows four steps from the sign-up page to consent, always moving forward", () => {
+  it("shows four steps from the sign-up page to the waiver, always moving forward", () => {
     expect(parentPhase(0)).toMatchObject({ current: 0 });
-    expect(parentPhase(3).current).toBe(1); // "Step 2 of 4 · Your student"
-    expect(parentPhase(7)).toMatchObject({ current: 3, progress: 1 });
-    for (let i = 1; i < 8; i++) expect(parentPhase(i).progress).toBeGreaterThan(parentPhase(i - 1).progress);
+    expect(parentPhase(2).current).toBe(1); // "Step 2 of 4 · Your student"
+    expect(parentPhase(4)).toMatchObject({ current: 3, progress: 1 });
+    for (let i = 1; i < 5; i++) expect(parentPhase(i).progress).toBeGreaterThan(parentPhase(i - 1).progress);
   });
 });
 

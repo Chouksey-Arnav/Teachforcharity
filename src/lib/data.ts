@@ -4,7 +4,7 @@ import type { Database } from "./database.types";
 import type { PracticeItem } from "./practice";
 import type { Level } from "./constants";
 import type { PublicConfig } from "./viewer";
-import { RELATED_GROUPS, type StudentProfile, type TutorCandidate, type TutorSubject } from "./matching";
+import { type StudentProfile, type TutorCandidate, type TutorSubject } from "./matching";
 import { MAX_UPCOMING, defaultMinutes, openSlots, type BusyInterval, type OpenSlot } from "./slots";
 import { describeUpdate, safeUpdateHref, type UpdateItem, type UpdateRow, type Viewer as UpdateViewer } from "./updates";
 import { formatRelative } from "./time";
@@ -26,7 +26,7 @@ export interface FamilyStudent {
   interests: string[];
   is_active: boolean;
   created_at: string;
-  subjects: { subject_id: string; slug: string; name: string; family: string; level: Level; years_playing: number; in_school_program: boolean; has_instrument: boolean }[];
+  subjects: { subject_id: string; slug: string; name: string; family: string; level: Level; years_playing: number | null; in_school_program: boolean; has_instrument: boolean }[];
   /** The current, signed (not withdrawn) consent. */
   consent: { signed_at: string; guardian_name: string; version: string; phone: string } | null;
   /** Whether lessons and messaging are unlocked. Mirrors private.has_consent() in the database. */
@@ -178,16 +178,9 @@ export function toDirectoryTutor(r: ListTutorRow): DirectoryTutor {
   };
 }
 
-/** Every subject id that is the target or closely related to it. */
-export function relatedSubjectIds(targetSlug: string, subjects: { id: string; slug: string }[]): string[] {
-  const group = RELATED_GROUPS.find((g) => g.includes(targetSlug)) ?? [targetSlug];
-  return subjects.filter((s) => group.includes(s.slug) || s.slug === targetSlug).map((s) => s.id);
-}
-
-/** Candidate tutors for matching: everyone who teaches the instrument or a related one. */
-export async function getCandidates(supabase: Supa, subjectIds: string[]): Promise<DirectoryTutor[]> {
-  if (!subjectIds.length) return [];
-  const { data } = await supabase.rpc("list_tutors", { p_subject_ids: subjectIds, p_limit: 500 });
+/** Candidate tutors for matching: everyone who teaches this exact instrument. */
+export async function getCandidates(supabase: Supa, subjectId: string): Promise<DirectoryTutor[]> {
+  const { data } = await supabase.rpc("list_tutors", { p_subject_ids: [subjectId], p_limit: 500 });
   return ((data ?? []) as ListTutorRow[]).map(toDirectoryTutor);
 }
 

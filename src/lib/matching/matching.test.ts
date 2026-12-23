@@ -4,7 +4,6 @@ import {
   matchTutors,
   rankStudentsForTutor,
   levelFit,
-  areRelated,
   tieBreak,
   WEIGHTS,
   type StudentProfile,
@@ -89,7 +88,7 @@ describe("levelFit", () => {
 });
 
 describe("matchTutors — basics", () => {
-  it("returns nothing when no tutor plays the instrument or a related one", () => {
+  it("returns nothing when no tutor plays the instrument", () => {
     const res = matchTutors(student({}, "beginner", "s-ukulele"), "s-ukulele", [tutor({ tutorId: "t1" })]);
     expect(res).toEqual([]);
   });
@@ -158,20 +157,19 @@ describe("matchTutors — basics", () => {
     expect(res[0].reasons[0]).toMatch(/Already working with Leo/);
   });
 
-  it("offers related instruments only when there is no ideal match (auto)", () => {
+  it("never matches a different instrument, even a similar one with a perfect fit otherwise", () => {
     const sax = tutor({ tutorId: "sax", subjects: [tutorSubject("s-alto", "advanced", ["beginner"])] });
-    const onlyRelated = matchTutors(student(), "s-clarinet", [sax]);
-    expect(onlyRelated.map((r) => [r.tutorId, r.tier])).toEqual([["sax", "related"]]);
-    expect(onlyRelated[0].reasons[0]).toMatch(/closely related/);
-
-    const withIdeal = matchTutors(student(), "s-clarinet", [sax, tutor({ tutorId: "clar" })]);
-    expect(withIdeal.map((r) => r.tutorId)).toEqual(["clar"]);
+    expect(matchTutors(student(), "s-clarinet", [sax])).toEqual([]);
+    expect(matchTutors(student(), "s-clarinet", [sax, tutor({ tutorId: "clar" })]).map((r) => r.tutorId)).toEqual(["clar"]);
+    expect(matchTutors(student({}, "beginner", "s-viola"), "s-viola", [tutor({ tutorId: "v", subjects: [tutorSubject("s-violin", "advanced", ["beginner"])] })])).toEqual([]);
   });
 
-  it("does not offer related instruments across families", () => {
-    expect(areRelated("clarinet", "trumpet")).toBe(false);
-    expect(areRelated("trombone", "euphonium")).toBe(true);
-    expect(areRelated("violin", "violin")).toBe(false);
+  it("matches a student who only answered the quick questions, without blaming the tutor for it", () => {
+    const quick = student({ goals: [], learningStyle: null, explainStyle: null, availability: [], interests: [] });
+    const [r] = matchTutors(quick, "s-clarinet", [tutor({ tutorId: "t1" })]);
+    expect(r.tier).toBe("ideal");
+    expect(r.canRequest).toBe(true);
+    expect(r.score).toBeGreaterThanOrEqual(50);
   });
 
   it("rewards shared availability and explains it", () => {
@@ -307,13 +305,13 @@ const studentArb: fc.Arbitrary<StudentProfile> = fc
   }));
 
 const RUNS = { numRuns: 3000 };
-const TIER_ORDER: Tier[] = ["ideal", "stretch", "related", "full"];
+const TIER_ORDER: Tier[] = ["ideal", "stretch", "full"];
 
 describe("matchTutors — properties (3,000 random scenarios each)", () => {
   it("scores are integers in [0, 100] and breakdowns stay within their weights", () => {
     fc.assert(
       fc.property(studentArb, poolArb, (s, pool) => {
-        for (const m of matchTutors(s, s.subjects[0].subjectId, pool, { includeRelated: "always" })) {
+        for (const m of matchTutors(s, s.subjects[0].subjectId, pool)) {
           expect(Number.isInteger(m.score)).toBe(true);
           expect(m.score).toBeGreaterThanOrEqual(0);
           expect(m.score).toBeLessThanOrEqual(100);
@@ -331,7 +329,7 @@ describe("matchTutors — properties (3,000 random scenarios each)", () => {
   it("results are sorted by tier, then score (desc)", () => {
     fc.assert(
       fc.property(studentArb, poolArb, (s, pool) => {
-        const res = matchTutors(s, s.subjects[0].subjectId, pool, { includeRelated: "always" });
+        const res = matchTutors(s, s.subjects[0].subjectId, pool);
         for (let i = 1; i < res.length; i++) {
           const a = TIER_ORDER.indexOf(res[i - 1].tier);
           const b = TIER_ORDER.indexOf(res[i].tier);
@@ -347,7 +345,7 @@ describe("matchTutors — properties (3,000 random scenarios each)", () => {
     fc.assert(
       fc.property(studentArb, poolArb, (s, pool) => {
         const target = s.subjects[0];
-        for (const m of matchTutors(s, target.subjectId, pool, { includeRelated: "always" })) {
+        for (const m of matchTutors(s, target.subjectId, pool)) {
           const t = pool.find((x) => x.tutorId === m.tutorId)!;
           const hasRoom = t.acceptingStudents && t.activeStudents < t.maxStudents;
           if (m.tier === "ideal") {
@@ -359,11 +357,6 @@ describe("matchTutors — properties (3,000 random scenarios each)", () => {
           if (m.tier === "stretch") {
             expect(m.subject.subjectId).toBe(target.subjectId);
             expect(m.subject.teachLevels).not.toContain(target.level);
-            expect(hasRoom).toBe(true);
-          }
-          if (m.tier === "related") {
-            expect(areRelated(m.subject.slug, target.slug)).toBe(true);
-            expect(m.subject.teachLevels).toContain(target.level);
             expect(hasRoom).toBe(true);
           }
           if (m.tier === "full") {
@@ -386,8 +379,7 @@ describe("matchTutors — properties (3,000 random scenarios each)", () => {
         expect(new Set(ids).size).toBe(ids.length);
         for (const t of pool) {
           if (t.subjects.some((x) => x.subjectId === target.subjectId)) expect(ids).toContain(t.tutorId);
-          if (!t.subjects.some((x) => x.subjectId === target.subjectId || areRelated(x.slug, target.slug)))
-            expect(ids).not.toContain(t.tutorId);
+          else expect(ids).not.toContain(t.tutorId);
         }
       }),
       RUNS,
@@ -411,9 +403,9 @@ describe("matchTutors — properties (3,000 random scenarios each)", () => {
   it("is deterministic and independent of candidate order", () => {
     fc.assert(
       fc.property(studentArb, poolArb, fc.integer(), (s, pool, seed) => {
-        const a = matchTutors(s, s.subjects[0].subjectId, pool, { includeRelated: "always" });
+        const a = matchTutors(s, s.subjects[0].subjectId, pool);
         const shuffled = [...pool].sort((x, y) => tieBreak(String(seed), x.tutorId) - tieBreak(String(seed), y.tutorId));
-        const b = matchTutors(s, s.subjects[0].subjectId, shuffled, { includeRelated: "always" });
+        const b = matchTutors(s, s.subjects[0].subjectId, shuffled);
         expect(b.map((m) => [m.tutorId, m.tier, m.score])).toEqual(a.map((m) => [m.tutorId, m.tier, m.score]));
       }),
       RUNS,
@@ -503,6 +495,14 @@ describe("matchTutors — v2 signals", () => {
     expect(res[0].reasons.join(" ")).toMatch(/movie & game music/);
   });
 
+  it("the short sign-up (instrument and level only) isn't marked down for questions nobody asked", () => {
+    const quick = student({ availability: [], goals: [], interests: [], learningStyle: null, explainStyle: null, county: null });
+    const [m] = matchTutors(quick, "s-clarinet", [tutor({ tutorId: "a", activeStudents: 0 })]);
+    expect(m.tier).toBe("ideal");
+    expect(m.basic).toBe(true); // no number is shown until there is something to score
+    expect(matchTutors(student(), "s-clarinet", [tutor({ tutorId: "a" })])[0].basic).toBe(false);
+    expect([m.breakdown.availability, m.breakdown.goals, m.breakdown.style]).toEqual([0, 0, 0]);
+  });
   it("a student with no interests is scored the same whatever the tutor's interests are (neutral)", () => {
     const a = matchTutors(student(), "s-clarinet", [tutor({ tutorId: "a", interests: [] })])[0].score;
     const b = matchTutors(student(), "s-clarinet", [tutor({ tutorId: "b", interests: ["pop", "rock"] })])[0].score;
@@ -542,8 +542,8 @@ describe("rankStudentsForTutor", () => {
       student({ id: "trumpet" }, "beginner", "s-trumpet"),
       student({ id: "sax" }, "beginner", "s-alto"),
     ]);
-    expect(res.map((r) => r.studentId)).toEqual(["beg", "adv", "sax"]);
-    expect(res.map((r) => r.match.tier)).toEqual(["ideal", "stretch", "related"]);
+    expect(res.map((r) => r.studentId)).toEqual(["beg", "adv"]);
+    expect(res.map((r) => r.match.tier)).toEqual(["ideal", "stretch"]);
   });
 
   it("picks the student's best instrument for this tutor", () => {
@@ -563,7 +563,7 @@ describe("rankStudentsForTutor", () => {
       fc.property(studentArb, tutorArb("t0"), (s, tt) => {
         const open = { ...tt, acceptingStudents: true, activeStudents: Math.min(tt.activeStudents, Math.max(0, tt.maxStudents - 1)) };
         const fromTutor = rankStudentsForTutor(tt, [s]);
-        const fromStudent = matchTutors(s, s.subjects[0].subjectId, [open], { includeRelated: "always" });
+        const fromStudent = matchTutors(s, s.subjects[0].subjectId, [open]);
         expect(fromTutor.length).toBe(fromStudent.length);
         if (fromTutor.length) expect(fromTutor[0].match.score).toBe(fromStudent[0].score);
       }),
