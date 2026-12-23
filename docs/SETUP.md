@@ -14,7 +14,7 @@ The Supabase database (**Teach For Charity**, project ref `nkpdiglnyqgblqcqvbdp`
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://nkpdiglnyqgblqcqvbdp.supabase.co` | no |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_ccii317AbhJ8WyokT9V5Cg_S8_khA3N` | no (public by design) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → **secret / service_role** key | **YES** |
-| `NEXT_PUBLIC_SITE_URL` | your Vercel URL, e.g. `https://teachforcharity.vercel.app` (no trailing slash) | no |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.teachforacause.com` (with `www`, no trailing slash) | no |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | the address families should contact | no |
 | `EMAIL_PROVIDER` | `smtp` for testing (Nodemailer) or `brevo` (default when unset) | no |
 | `SMTP_HOST` | *smtp only* — e.g. `smtp.gmail.com` | no |

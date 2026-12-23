@@ -22,15 +22,16 @@ const partner = (over: Partial<NonNullable<PublicConfig["partner"]>> = {}) =>
   }) as unknown as PublicConfig;
 
 describe("siteUrl", () => {
-  it("never uses the old address that only redirects", () => {
-    expect(siteUrl({ NEXT_PUBLIC_SITE_URL: "https://teachforcharity.vercel.app/", NODE_ENV: "production" })).toBe("https://teachforacause.vercel.app");
-    expect(siteUrl({ NEXT_PUBLIC_SITE_URL: "https://TeachForCharity.vercel.app", NODE_ENV: "production" })).toBe("https://teachforacause.vercel.app");
+  it("never uses an address that only redirects", () => {
+    for (const old of ["https://teachforacause.vercel.app", "https://teachforacause.com/"]) expect(siteUrl({ NEXT_PUBLIC_SITE_URL: old, NODE_ENV: "production" })).toBe("https://www.teachforacause.com");
+    expect(siteUrl({ NEXT_PUBLIC_SITE_URL: "https://teachforcharity.vercel.app/", NODE_ENV: "production" })).toBe("https://www.teachforacause.com");
+    expect(siteUrl({ NEXT_PUBLIC_SITE_URL: "https://TeachForCharity.vercel.app", NODE_ENV: "production" })).toBe("https://www.teachforacause.com");
   });
   it("honors a real configured domain and strips the trailing slash", () => {
     expect(siteUrl({ NEXT_PUBLIC_SITE_URL: "https://teachforacause.org/", NODE_ENV: "production" })).toBe("https://teachforacause.org");
   });
   it("ignores Vercel's project domain and falls back sensibly", () => {
-    expect(siteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "teachforcharity.vercel.app", NODE_ENV: "production" })).toBe("https://teachforacause.vercel.app");
+    expect(siteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "teachforcharity.vercel.app", NODE_ENV: "production" })).toBe("https://www.teachforacause.com");
     expect(siteUrl({ NODE_ENV: "development" })).toBe("http://localhost:3000");
   });
 });

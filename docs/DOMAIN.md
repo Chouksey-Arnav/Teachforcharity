@@ -13,7 +13,7 @@ Do this once you’ve bought a domain. Nothing in the code needs to change; only
 ## 2. Update settings that contain the URL
 - Vercel env var `NEXT_PUBLIC_SITE_URL` → `https://yourdomain.org`, then redeploy.
 - Supabase → Authentication → URL configuration → **Site URL** → new domain; add `https://yourdomain.org/**` to Redirect URLs (keep the old one until you’re sure).
-- Supabase SQL Editor → re-run the `cron.schedule('tfac-email-drain', …)` statement from `SETUP.md` with the new URL.
+- Supabase Vault → secret `tfac_site_url` → the **primary** address, the one that doesn't redirect (now `https://www.teachforacause.com`). Through a redirect the scheduled calls lose their authorization header, get a 401, and reminders and safety scans stop without any visible error. Check with `select status_code, count(*) from net._http_response group by 1`: it should be 200s.
 
 ## 3. Switch email (codes and everything else) to Brevo on your domain
 The code is already Brevo-ready: sign-up and reset codes, lesson emails and digests all go through one switch, `EMAIL_PROVIDER`. **Don't switch before you have the domain.** A Brevo sender on a free address (Gmail etc.) gets rejected or spam-foldered by Gmail and Yahoo. About 30 minutes:

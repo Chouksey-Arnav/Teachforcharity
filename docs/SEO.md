@@ -8,7 +8,7 @@ What it can't do is in **"Only you can do these"** below, and those steps matter
 
 | Thing | Where |
 |---|---|
-| Canonical origin (never a preview URL) | `src/lib/site.ts` — `NEXT_PUBLIC_SITE_URL`, else Vercel's production domain, else `https://teachforacause.vercel.app` |
+| Canonical origin (never a preview URL) | `src/lib/site.ts` — `NEXT_PUBLIC_SITE_URL`, else Vercel's production domain, else `https://www.teachforacause.com` |
 | Title, description, canonical, Open Graph and Twitter tags on every public page | `src/app/layout.tsx`, `src/lib/seo/meta.ts` |
 | Share image (1200×630) for search/social/chat previews | `src/app/opengraph-image.tsx`, `twitter-image.tsx` |
 | `robots.txt` — public pages open to Google, Bing and AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended, Applebot-Extended, CCBot…); private areas closed | `src/app/robots.ts` |
@@ -25,10 +25,10 @@ Adding a signed-in or token page? Put its prefix in `PRIVATE_PATHS` and `PRIVATE
 
 These need your accounts, so the code can't do them for you.
 
-1. **Google Search Console** → add property → URL prefix `https://teachforacause.vercel.app` → copy the code from the *HTML tag* method → set Vercel env `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` (code only) → redeploy → Verify → **Sitemaps** → submit `sitemap.xml`. Then use *URL Inspection → Request indexing* for the home page.
+1. **Google Search Console** → add property → URL prefix `https://www.teachforacause.com` → copy the code from the *HTML tag* method → set Vercel env `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` (code only) → redeploy → Verify → **Sitemaps** → submit `sitemap.xml`. Then use *URL Inspection → Request indexing* for the home page.
 2. **Bing Webmaster Tools** → add site (or import from Search Console) → *HTML meta tag* → set `NEXT_PUBLIC_BING_SITE_VERIFICATION` → redeploy → Verify → submit the sitemap. Bing's index also feeds ChatGPT search, Copilot and DuckDuckGo, so this one is worth the five minutes.
 3. **Submit to IndexNow after each deploy** that changes content: `node scripts/indexnow.mjs` (checks that the key file is live first).
-4. **Get a real domain** ([DOMAIN.md](DOMAIN.md)). A `*.vercel.app` address is a shared domain with no authority of its own, and it is the single biggest ranking handicap this site has. Setting `NEXT_PUBLIC_SITE_URL` is the only code change needed; also make the old `teachforcharity.vercel.app` → canonical redirect **permanent (308)** in Vercel → Domains, not 307.
+4. **Real domain: done.** The site is on `https://www.teachforacause.com` ([DOMAIN.md](DOMAIN.md)). Next, make the `teachforacause.vercel.app` redirect **permanent** (308, not 307) in Vercel → Settings → Domains, so search engines move everything to the new address.
 5. **Backlinks and mentions** are what move rankings for competitive searches: the partner nonprofit's site, local school music departments, NC band directors' associations, local news, and a Google Business/Nonprofit profile if the program qualifies. Ask each to link to the home page with a plain description.
 
 ## Honest expectations
