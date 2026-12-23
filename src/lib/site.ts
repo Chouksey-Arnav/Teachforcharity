@@ -1,17 +1,17 @@
 /** The live production address; used only when no URL is configured on a production build. */
-const PRODUCTION_FALLBACK = "https://teachforacause.vercel.app";
+const PRODUCTION_FALLBACK = "https://www.teachforacause.com";
 
 /**
  * Old addresses that only redirect to the live one. A canonical tag, og:url or og:image on one of these sends
  * every crawler and link preview through a 307, and many previewers drop an image behind a redirect.
  */
-const REDIRECTING_HOSTS = ["teachforcharity.vercel.app"];
+const REDIRECTING_HOSTS = ["teachforacause.com", "teachforacause.vercel.app", "teachforcharity.vercel.app"];
 
 /**
  * The canonical public origin. Canonical tags, the sitemap, Open Graph and structured data all derive from it,
  * so it must never be a preview deployment's URL: NEXT_PUBLIC_SITE_URL wins, then the live address in
- * production, then localhost for development. Vercel's own project domain is not used: for this project it
- * is the old address that redirects.
+ * production, then localhost for development. Vercel's own project domain is not used: it can be an
+ * address that only redirects.
  */
 export function siteUrl(env: Record<string, string | undefined> = process.env): string {
   const configured = env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");

@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 const KEY = readdirSync("public").find((f) => /^[a-f0-9]{32}\.txt$/.test(f))?.replace(".txt", "");
 if (!KEY) throw new Error("No IndexNow key file (public/<32 hex>.txt) found.");
 
-const site = (process.argv[2] ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://teachforacause.vercel.app").replace(/\/+$/, "");
+const site = (process.argv[2] ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.teachforacause.com").replace(/\/+$/, "");
 const host = new URL(site).host;
 
 const sitemap = await (await fetch(`${site}/sitemap.xml`)).text();

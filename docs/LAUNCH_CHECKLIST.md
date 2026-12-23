@@ -30,7 +30,7 @@ The software enforces the safety rules. These items are outside what software ca
 - [ ] Verify your Brevo sender domain (DOMAIN.md §3) so emails don’t land in spam.
 - [ ] Do one real end-to-end lesson with people you know before opening sign-ups.
 - [ ] **Check Admin → Waitlist weekly.** It counts who’s waiting on each instrument (and on other states and grades). That’s the recruiting list: the home page shows “Waitlist” for every instrument with no tutor taking students.
-- [ ] **`NEXT_PUBLIC_SITE_URL` must be `https://teachforacause.vercel.app`** (or your own domain), not the old `teachforcharity.vercel.app` address that only redirects. The code ignores that old address, but fix the variable so email links don’t bounce through a redirect either.
+- [ ] **`NEXT_PUBLIC_SITE_URL` must be `https://www.teachforacause.com`**, with `www`. The other addresses only redirect. The code ignores the redirecting addresses, but fix the variable so email links don’t bounce through a redirect either.
 
 ## Known, accepted limitations
 - Tutor skill levels are self-reported (per the program spec). Profiles say so.
