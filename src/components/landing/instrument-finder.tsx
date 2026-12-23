@@ -119,7 +119,7 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
         <div aria-live="polite">
           {!slug && !supply && (
             <p className="mt-4 text-left text-[14px] leading-relaxed text-muted">
-              Pick yours to see your options, or join its waitlist. Real tutor profiles appear after a parent signs consent.{" "}
+              Pick yours to see your options, or join its waitlist. Real tutor profiles appear after a parent approves.{" "}
               <Link href="#preview" className="font-medium text-ink underline underline-offset-4">
                 See a sample profile
               </Link>
@@ -143,7 +143,7 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
                 <p className="mt-2 text-[14.5px] text-muted">New tutors are joining now. Pick your instrument to join its waitlist.</p>
               )}
               <p className="mt-4 text-[13px] leading-relaxed text-muted">
-                Counts only. Real tutor profiles appear after a parent signs consent.{" "}
+                Counts only. Real tutor profiles appear after a parent approves.{" "}
                 <Link href="#preview" className="font-medium text-ink underline underline-offset-4">
                   See a sample profile
                 </Link>
@@ -159,15 +159,15 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
                 </span>
                 <span>
                   <b className="font-semibold">{tutors(picked.open)}</b> who {picked.open === 1 ? "teaches" : "teach"} {picked.name.toLowerCase()} {picked.open === 1 ? "is" : "are"} taking new students.
-                  <span className="mt-1 block text-[14px] text-muted">A parent signs up and signs consent, then your best matches appear right away.</span>
+                  <span className="mt-1 block text-[14px] text-muted">Once a parent approves, your best matches appear right away.</span>
                 </span>
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Link href="/signup?role=family" className="lm-btn lm-btn-ink lm-btn-sm">
-                  Sign up as a parent <ArrowRight className="size-4" />
+                  Register as a parent <ArrowRight className="size-4" />
                 </Link>
                 <Link href="/signup?role=student" className="text-[14.5px] font-semibold text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink">
-                  I’m the student
+                  Register as a student
                 </Link>
               </div>
             </div>

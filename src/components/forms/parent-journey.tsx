@@ -1,10 +1,10 @@
 import { Stepper } from "./stepper";
 
 /**
- * A parent's whole sign-up as four steps, from the sign-up page to the signed waiver, so they can always see the end.
- * Screens: 0 account details, 1 email code, then the family wizard's three (2 student, 3 instrument, 4 waiver).
+ * A parent's whole sign-up as four steps, from the sign-up page to approving, so they can always see the end.
+ * Screens: 0 account details, 1 email code, then the family wizard's three (2 student, 3 instrument, 4 approve).
  */
-export const PARENT_PHASES = ["Your account", "Your student", "Instrument", "Waiver"];
+export const PARENT_PHASES = ["Your account", "Your student", "Instrument", "Approve"];
 const SCREENS = 5;
 const PHASE_OF_SCREEN = [0, 0, 1, 2, 3];
 

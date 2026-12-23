@@ -19,9 +19,7 @@ begin
     (par, 'v2-parent@example.test', 'authenticated', 'authenticated', '{"role":"family","full_name":"Pat Parent"}'),
     (tut, 'v2-tutor@example.test', 'authenticated', 'authenticated', '{"role":"tutor","full_name":"Maya Rodriguez"}'),
     (tut2, 'v2-tutor2@example.test', 'authenticated', 'authenticated', '{"role":"tutor","full_name":"Sam Lee"}');
-  -- New sign-ups can't create student accounts any more (v3 tests that); this suite covers existing ones.
-  if (select account_kind from public.profiles where id = stu) <> 'parent' then raise exception 'FAIL student sign-up not turned into a parent account'; end if;
-  update public.profiles set account_kind = 'student' where id = stu;
+  if (select account_kind from public.profiles where id = stu) <> 'student' then raise exception 'FAIL student kind'; end if;
   if (select account_kind from public.profiles where id = par) <> 'parent' then raise exception 'FAIL parent kind'; end if;
   if (select account_kind from public.profiles where id = tut) is not null then raise exception 'FAIL tutor kind'; end if;
   if not exists (select 1 from public.audit_log where action = 'account.created' and target_id = stu::text) then
@@ -66,12 +64,11 @@ begin
   exception when others then get stacked diagnostics hint = pg_exception_hint; ok := hint = 'FORBIDDEN'; end;
   if not ok then raise exception 'FAIL student attested as guardian'; end if;
   perform public.accept_terms('terms');
-  insert into public.students (family_id, first_name, grade, availability, interests) values (stu, 'Leo', 6, '{thu_evening}', '{film_music}')
-    returning id into s_stu;
-  begin insert into public.students (family_id, first_name, grade) values (stu, 'Second', 7); ok := false;
+  -- Only a first name until a parent approves (v13 tests the refusals); the rest is saved after consent, below.
+  insert into public.students (family_id, first_name) values (stu, 'Leo') returning id into s_stu;
+  begin insert into public.students (family_id, first_name) values (stu, 'Second'); ok := false;
   exception when others then get stacked diagnostics hint = pg_exception_hint; ok := hint = 'LIMIT'; end;
   if not ok then raise exception 'FAIL student account added a second student'; end if;
-  insert into public.student_subjects (student_id, subject_id, level, years_playing, has_instrument) values (s_stu, clar, 'beginner', 0, true);
   begin perform public.complete_onboarding(); ok := false;
   exception when others then get stacked diagnostics hint = pg_exception_hint; ok := hint = 'INCOMPLETE'; end;
   if not ok then raise exception 'FAIL student onboarded without guardian'; end if;
@@ -82,7 +79,9 @@ begin
   begin perform public.student_set_guardian('Pat Parent', 'guardian@example.test'); ok := false;
   exception when others then get stacked diagnostics hint = pg_exception_hint; ok := hint = 'COOLDOWN'; end;
   if not ok then raise exception 'FAIL guardian invite cooldown'; end if;
-  j := public.complete_onboarding();
+  begin perform public.complete_onboarding(); ok := false;
+  exception when others then get stacked diagnostics hint = pg_exception_hint; ok := hint = 'INCOMPLETE'; end;
+  if not ok then raise exception 'FAIL student onboarded before consent'; end if;
   -- the student can see their guardian row, but never the token hash
   if (select email from public.guardians where account_id = stu) <> 'guardian@example.test' then raise exception 'FAIL guardian row'; end if;
   begin perform (select token_hash from public.guardians limit 1); ok := false;
@@ -139,6 +138,13 @@ begin
   execute 'reset role';
   if not exists (select 1 from public.email_outbox where template = 'guardian_approved' and to_email = 'v2-student@example.test') then
     raise exception 'FAIL student not told parent approved'; end if;
+  -- approved: now the student adds the rest and finishes
+  perform set_config('request.jwt.claims', json_build_object('sub', stu, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.students set grade = 6, availability = '{thu_evening}', interests = '{film_music}' where id = s_stu;
+  insert into public.student_subjects (student_id, subject_id, level, years_playing, has_instrument) values (s_stu, clar, 'beginner', 0, true);
+  perform public.complete_onboarding();
+  execute 'reset role';
   -- changing the guardian after approval is refused
   perform set_config('request.jwt.claims', json_build_object('sub', stu, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';

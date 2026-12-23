@@ -1,15 +1,15 @@
 // Reusable user journeys for the browser tests.
-import { BASE, login, shot, waitForEmail } from "./common.mjs";
+import { BASE, PW, codeIn, login, shot, sql, waitForEmail } from "./common.mjs";
 
 /** Walks a tutor account (already created by setup.sql) through onboarding. */
-export async function tutorOnboard(b, email, { instrumentQuery, instrumentName, levels, school, meet, guardian, name, shots = false }) {
+export async function tutorOnboard(b, email, { instrumentQuery, instrumentName, levels, school, meet, guardian, name, shots = false, ownAlias }) {
   const { ctx, page } = await login(b, email);
   await page.waitForURL("**/onboarding");
   await page.getByRole("button", { name: "11th" }).click();
   await page.getByLabel("High school").fill(school);
-  await page.getByLabel("County").selectOption("Wake");
-  await page.getByLabel("A short intro for families").fill(`I play ${instrumentName} in our top ensemble and love helping younger players.`);
-  await page.getByRole("checkbox", { name: /I agree to the/ }).check();
+  // Asked only when sign-up couldn't record it (setup.sql accounts skip the sign-up page).
+  const terms = page.getByRole("checkbox", { name: /I agree to the/ });
+  if (await terms.count()) await terms.check();
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByPlaceholder(/Search or type an instrument/).fill(instrumentQuery);
   await page.getByRole("button", { name: instrumentName, exact: true }).click();
@@ -18,24 +18,15 @@ export async function tutorOnboard(b, email, { instrumentQuery, instrumentName, 
   await page.getByText("Strong", { exact: true }).click();
   for (const l of levels) await page.getByRole("button", { name: l, exact: true }).click();
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Strong fundamentals" }).click();
-  await page.getByRole("button", { name: "Audition prep" }).click();
-  await page.getByText("I like a clear plan and routine each lesson").click();
-  await page.getByText("Mostly by demonstrating on my instrument").click();
-  await page.getByRole("button", { name: "3", exact: true }).click();
-  await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: /Thursday evening/ }).click();
-  await page.getByRole("button", { name: "+ Weekday evenings" }).click();
-  await page.getByRole("button", { name: /Saturday morning/ }).click();
-  await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByLabel("Meet link").fill(meet);
-  await page.getByRole("button", { name: /Continue/ }).click();
-  const boxes = page.locator('input[type="checkbox"]');
-  for (let i = 0; i < 4; i++) await boxes.nth(i).check();
-  await page.getByLabel("Parent/guardian name").fill(guardian.name);
-  await page.getByLabel("Parent/guardian email").fill(guardian.email);
-  await page.getByLabel("Your signature").fill(name.toLowerCase());
-  await page.getByRole("button", { name: /Sign & ask my parent/ }).click();
+  await page.getByLabel("Parent or guardian’s name").fill(guardian.name);
+  if (ownAlias) {
+    await page.getByLabel("Their email").fill(ownAlias);
+    await page.getByRole("button", { name: /Agree & ask my parent/ }).click();
+    await page.getByText(/must be different from your own/).waitFor();
+  }
+  await page.getByLabel("Their email").fill(guardian.email);
+  if (shots) await shot(page, "tutor-agreement");
+  await page.getByRole("button", { name: /Agree & ask my parent/ }).click();
   try {
     await page.getByText("You’re all set up!").waitFor({ timeout: 20000 });
   } catch (e) {
@@ -43,6 +34,29 @@ export async function tutorOnboard(b, email, { instrumentQuery, instrumentName, 
     throw e;
   }
   if (shots) await shot(page, "tutor-done", false);
+
+  // Finish setup from the dashboard: the checklist leads to free times, then the Meet link.
+  await page.goto(`${BASE}/dashboard`);
+  await page.getByRole("link", { name: "Add free times" }).click();
+  await page.waitForURL("**/dashboard/profile**");
+  const card = (id) => page.locator(id);
+  await card("#free-times").getByRole("button", { name: /Thursday evening/ }).click();
+  await card("#free-times").getByRole("button", { name: "+ Weekday evenings" }).click();
+  await card("#free-times").getByRole("button", { name: /Saturday morning/ }).click();
+  await card("#free-times").getByRole("button", { name: /Save/ }).click();
+  await card("#free-times").getByText("Saved").waitFor();
+  await card("#teaching").getByRole("button", { name: "Strong fundamentals" }).click();
+  await card("#teaching").getByRole("button", { name: "Audition prep" }).click();
+  await card("#teaching").getByText("I like a clear plan and routine each lesson").click();
+  await card("#teaching").getByText("Mostly by demonstrating on my instrument").click();
+  await card("#teaching").getByRole("button", { name: "3", exact: true }).click();
+  await card("#teaching").getByRole("button", { name: /Save/ }).click();
+  await card("#teaching").getByText("Saved").waitFor();
+  await page.goto(`${BASE}/dashboard`);
+  await page.getByRole("link", { name: "Add Meet link" }).click();
+  await page.getByLabel("Meet link").fill(meet);
+  await card("#meet").getByRole("button", { name: /Save/ }).click();
+  await card("#meet").getByText("Saved").waitFor();
   await ctx.close();
 }
 
@@ -55,12 +69,55 @@ export async function tutorParentApproves(b, guardian, tutorFirst) {
   const page = await ctx.newPage();
   await page.goto(href);
   await page.getByRole("heading", { name: `${tutorFirst} wants to volunteer` }).waitFor();
-  await page.getByLabel(`Relationship to ${tutorFirst}`).fill("Mother");
-  for (const box of await page.getByRole("checkbox").all()) await box.check();
-  await page.getByLabel("Signature").fill(guardian.name);
-  await page.getByRole("button", { name: `Approve ${tutorFirst}` }).click();
+  await page.getByRole("button", { name: `I’m ${tutorFirst}’s parent, and I approve` }).click();
   await page.getByRole("heading", { name: `${tutorFirst} is approved to volunteer` }).waitFor();
   return { ctx, page, href };
+}
+
+/** A student who doesn't know their parent's email gets a link to text them. Returns the link. */
+export async function studentTextsParent(b, first) {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const kid = await ctx.newPage();
+  await kid.goto(`${BASE}/signup?role=student`);
+  await kid.getByLabel("Your first name").fill(first);
+  await kid.getByRole("button", { name: /Get a link to text them/ }).click();
+  await kid.getByRole("button", { name: "Get my link" }).click();
+  const url = await kid.getByLabel("Your invitation link").inputValue();
+  await ctx.close();
+  return url;
+}
+
+/** A parent makes an account from the invitation page: name, email, one box, a code. */
+export async function parentSignsUp(page, href, { first, name, email }) {
+  await page.goto(href);
+  await page.getByRole("link", { name: `Approve ${first}` }).first().click();
+  await page.waitForURL("**/signup?**");
+  await page.getByText(`${first} asked you to sign them up`).waitFor();
+  await page.getByLabel(/Your full name/).fill(name);
+  await page.getByLabel("Your email").fill(email);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Verification code").fill(codeIn(await waitForEmail(email, /is your .* code/)));
+  await page.waitForURL("**/onboarding", { timeout: 20000 });
+  // The rest of the suite signs in with the shared test password.
+  await sql(`update auth.users set encrypted_password = extensions.crypt('${PW}', extensions.gen_salt('bf')) where email = '${email}'`);
+}
+
+/** The parent's three screens: the student, the instrument, one tap. */
+export async function parentOnboards(page, { phone } = {}) {
+  await page.getByRole("button", { name: "7th" }).click();
+  await page.getByLabel(/One sentence about/).fill("Shy at first, loves movie music.");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByPlaceholder(/Search or type an instrument/).fill("clarinet");
+  await page.getByRole("button", { name: "Clarinet", exact: true }).click();
+  await page.getByText("Developing", { exact: true }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByText(/Lessons need an instrument at home/).waitFor();
+  await page.getByRole("checkbox", { name: /have this instrument at home/ }).check();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  if (phone) await page.getByLabel(/Best number to reach you/).fill(phone);
+  await page.getByRole("button", { name: "I approve" }).click();
+  await page.waitForURL("**/dashboard/**", { timeout: 20000 });
 }
 
 export const BASE_URL = BASE;

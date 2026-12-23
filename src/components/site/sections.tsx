@@ -90,8 +90,8 @@ export function WhoItsFor() {
 
 export const STEPS = [
   {
-    title: "Sign up in about three minutes",
-    body: "A parent adds their child’s grade, instrument and level. Goals, favorite music and free times can come later. A parent approves before any lesson or message.",
+    title: "Register in a couple of minutes",
+    body: "A student or a parent registers, and a parent approves with one tap before any lesson or message. Then grade, instrument and level. Everything else can come later.",
   },
   {
     title: "Get matched",
@@ -130,7 +130,7 @@ export const SAFETY_POINTS: { icon: typeof Wifi; title: string; body: string }[]
   { icon: Wifi, title: "Online only", body: "Every lesson happens on Google Meet. There are no in-person meetings — not now, not ever." },
   { icon: VideoOff, title: "Never recorded", body: "We don't record lessons and never store video of minors. The site has no recording feature at all." },
   { icon: PhoneCall, title: "A parent is always nearby", body: "A parent or guardian must be home or nearby and reachable for the whole lesson. They don't have to sit in." },
-  { icon: ShieldCheck, title: "A parent says yes first", body: "Parents create students' accounts from an email address we verify, and sign consent before anything unlocks. Students can't make accounts on their own." },
+  { icon: ShieldCheck, title: "A parent says yes first", body: "A student can register, but everything stays locked until a parent approves from their own email. With no approval in 14 days, the account is deleted." },
   {
     icon: MessageSquareLock,
     title: "Messages stay on the platform",

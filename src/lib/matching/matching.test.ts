@@ -11,7 +11,8 @@ import {
   type TutorSubject,
   type Tier,
 } from "./index";
-import { ALL_SLOTS, GOALS, LEVELS, type Level } from "../constants";
+import { ALL_SLOTS, FREE_TIME_CHOICES, GOALS, LEVELS, slotsForChoices, type Level } from "../constants";
+import { missingQuestions } from "./questions";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -581,5 +582,52 @@ describe("rankStudentsForTutor", () => {
       }),
       { numRuns: 500 },
     );
+  });
+});
+
+describe("learning from tutors a student goes back to", () => {
+  const kept = tutor({ tutorId: "kept", teachingStyle: "flexible", explainStyle: "tell", teachingStrengths: ["fundamentals", "sight-reading"] });
+  const alike = tutor({ tutorId: "alike", teachingStyle: "flexible", explainStyle: "tell", teachingStrengths: ["fundamentals", "sight-reading"] });
+  const other = tutor({ tutorId: "other", teachingStyle: "structured", explainStyle: "show" });
+  const s = student({ learningStyle: null, explainStyle: null });
+
+  it("moves similar tutors up, says why, and never changes a score", () => {
+    // Whichever way the tie breaks, the tutor like the kept one comes first.
+    const before = matchTutors(s, "s-clarinet", [kept, alike, other]);
+    const after = matchTutors({ ...s, keptTutorIds: ["kept"] }, "s-clarinet", [other, kept, alike]);
+    const at = (r: typeof after, id: string) => r.findIndex((m) => m.tutorId === id);
+    expect(at(after, "alike")).toBeLessThan(at(after, "other"));
+    expect(after.find((m) => m.tutorId === "alike")!.reasons[0]).toMatch(/gone back to/);
+    expect(after.find((m) => m.tutorId === "other")!.reasons.join()).not.toMatch(/gone back to/);
+    for (const m of after) expect(m.score).toBe(before.find((b) => b.tutorId === m.tutorId)!.score);
+  });
+
+  it("never lifts a tutor out of their tier", () => {
+    const full = { ...alike, tutorId: "alike-full", acceptingStudents: false };
+    const r = matchTutors({ ...s, keptTutorIds: ["kept"] }, "s-clarinet", [kept, full, other]);
+    expect(r.at(-1)!.tutorId).toBe("alike-full");
+  });
+
+  it("a big difference in fit still wins", () => {
+    const poor = { ...alike, availability: [] };
+    const picky = student({ learningStyle: null, explainStyle: null, keptTutorIds: ["kept"] });
+    const r = matchTutors(picky, "s-clarinet", [kept, poor, other]);
+    expect(r.findIndex((m) => m.tutorId === "other")).toBeLessThan(r.findIndex((m) => m.tutorId === poor.tutorId));
+  });
+});
+
+describe("one question at a time", () => {
+  it("asks only what's missing, most useful first", () => {
+    expect(missingQuestions({ availability: [], goals: [], learning_style: null, explain_style: null, interests: [] })[0]).toBe("availability");
+    expect(missingQuestions({ availability: ["thu_evening"], goals: ["fundamentals"], learning_style: "flexible", explain_style: null, interests: ["jazz"] })).toEqual(["explain_style"]);
+  });
+  it("turns quick answers into real calendar slots", () => {
+    for (const c of FREE_TIME_CHOICES) {
+      const slots = slotsForChoices([c.key]);
+      expect(slots.length).toBeGreaterThan(0);
+      for (const x of slots) expect(ALL_SLOTS).toContain(x);
+    }
+    const all = slotsForChoices(FREE_TIME_CHOICES.map((c) => c.key));
+    expect(new Set(all).size).toBe(all.length);
   });
 });

@@ -46,9 +46,9 @@ export default function VolunteerPage() {
       >
         <div className="mt-9 flex flex-col items-center gap-4">
           <Link href="/signup?role=tutor" className="lm-btn lm-btn-ink">
-            Sign up to tutor <ArrowRight className="size-4" />
+            Register as a tutor <ArrowRight className="size-4" />
           </Link>
-          <p className="lm-micro">About five minutes · Works on your phone</p>
+          <p className="lm-micro">About two minutes · Works on your phone</p>
         </div>
         <div className="lm-frost mx-auto mt-10 w-full max-w-[600px] rounded-[22px] p-6 text-left sm:p-7">
           <h2 className="lm-micro text-pine-700">What you need</h2>

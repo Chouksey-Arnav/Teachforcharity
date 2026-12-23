@@ -1,11 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { toActionError, type ActionState } from "@/lib/errors";
 import { ALL_SLOTS, GOALS, INTERESTS, LEVELS, NC_COUNTIES } from "@/lib/constants";
 import { normalizeMeetUrl } from "@/lib/meet";
 import { messageViolation } from "@/lib/moderation";
+import { MATCH_QUESTIONS, type MatchQuestionKey } from "@/lib/matching/questions";
 import { kickEmails } from "@/lib/email/kick";
 import { kickAccountCheck } from "@/lib/verification/runner";
 
@@ -60,80 +62,68 @@ async function resolveSubjectId(supabase: Supa, item: { subjectId?: string | nul
 // ---------------------------------------------------------------------------
 // Family
 // ---------------------------------------------------------------------------
-const familyAbout = z.object({
-  fullName: z.string().trim().min(2, "Please enter your full name.").max(120),
-  phone,
-  isGuardian: z.literal(true, { message: "Please confirm you're the parent or legal guardian." }),
-  acceptTerms: z.literal(true, { message: "Please agree to the Terms and Privacy Policy." }),
+/** Blank is fine; anything typed has to be a real number. */
+const optionalPhone = z.string().trim().transform((s, ctx) => {
+  if (!s) return null;
+  const p = phone.safeParse(s);
+  if (p.success) return p.data;
+  ctx.addIssue({ code: "custom", message: `${p.error.issues[0].message.replace(/\.$/, "")}, or leave it blank.` });
+  return z.NEVER;
 });
 
-export async function saveFamilyAbout(input: z.input<typeof familyAbout>): Promise<ActionState> {
-  const p = familyAbout.safeParse(input);
+const approve = z.object({ studentId: z.string().uuid(), fullName: z.string().trim().min(2, "Enter your full name.").max(120).optional(), phone: optionalPhone.optional(), finishOnboarding: z.boolean().optional() });
+
+/**
+ * A parent with an account presses "I approve" for a child they added. The button is the signature: the page shows
+ * every term, the 18+ statement and the Terms above it, and the parent's own name comes from their account.
+ */
+export async function approveStudent(input: z.input<typeof approve>): Promise<ActionState> {
+  const p = approve.safeParse(input);
   if (!p.success) return invalid(p.error);
   const { supabase, uid } = await session();
-  const { error } = await supabase.from("profiles").update({ full_name: p.data.fullName, phone: p.data.phone }).eq("id", uid);
-  if (error) return { ok: false, error: toActionError(error) };
-  const a = await supabase.rpc("attest_guardian");
-  if (a.error) return { ok: false, error: toActionError(a.error) };
-  const t = await supabase.rpc("accept_terms", { p_kind: "terms" });
-  if (t.error) return { ok: false, error: toActionError(t.error) };
+  const mine = { ...(p.data.fullName ? { full_name: p.data.fullName } : {}), ...(p.data.phone ? { phone: p.data.phone } : {}) };
+  if (Object.keys(mine).length) {
+    const { error } = await supabase.from("profiles").update(mine).eq("id", uid);
+    if (error) return { ok: false, error: toActionError(error) };
+  }
+  for (const step of [
+    () => supabase.rpc("attest_guardian"),
+    () => supabase.rpc("accept_terms", { p_kind: "terms" }),
+    async () => supabase.rpc("sign_consent_tap", { p_student: p.data.studentId, p_user_agent: (await headers()).get("user-agent")?.slice(0, 400) }),
+    ...(p.data.finishOnboarding ? [() => supabase.rpc("complete_onboarding")] : []),
+  ]) {
+    const { error } = await step();
+    if (error) return { ok: false, error: toActionError(error) };
+  }
+  kickEmails();
+  revalidatePath("/dashboard", "layout");
   return { ok: true };
 }
 
 // ---------------------------------------------------------------------------
 // Student account (a middle schooler signing up themselves)
 // ---------------------------------------------------------------------------
-const studentSelf = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(1, "Please enter your first name.")
-    .max(40)
-    .refine((s) => !/\s\S+\s\S+/.test(s), "First name only, please."),
-  grade: z.coerce.number().int().min(6, "This program is for grades 6–8.").max(8, "This program is for grades 6–8."),
-  county,
-  guardianName: z.string().trim().min(2, "Enter your parent or guardian's name.").max(120),
-  guardianEmail: z.string().trim().toLowerCase().email("Enter your parent or guardian's email address."),
-  acceptTerms: z.literal(true, { message: "Please agree to the Terms and Privacy Policy." }),
+const studentStart = z.object({
+  firstName: z.string().trim().min(1, "Enter your first name.").max(40),
+  guardianName: z.string().trim().min(2, "Enter your parent or guardian’s name.").max(120),
+  guardianEmail: z.string().trim().toLowerCase().email("Enter your parent or guardian’s email address."),
+  acceptTerms: z.literal(true, { message: "Please check the box to continue." }),
 });
 
-export async function saveStudentSelf(input: z.input<typeof studentSelf>): Promise<ActionState<{ id: string; invited: boolean }>> {
-  const p = studentSelf.safeParse(input);
+/** Sign-up normally does this in one go. This is the way back in for a student whose sign-up was cut off. */
+export async function startStudent(input: z.input<typeof studentStart>): Promise<ActionState> {
+  const p = studentStart.safeParse(input);
   if (!p.success) return invalid(p.error);
-  const { supabase, uid } = await session();
-  const { data: me } = await supabase.from("profiles").select("account_kind, email").eq("id", uid).single();
-  if (me?.account_kind !== "student") return { ok: false, error: { message: "This step is for student accounts." } };
-  if (p.data.guardianEmail === me.email) return { ok: false, error: { message: "Use your parent or guardian's own email — not yours." } };
-  if (messageViolation(p.data.firstName) || messageViolation(p.data.guardianName)) return { ok: false, error: { message: "Please use real names." } };
-
-  const a = await supabase.from("profiles").update({ full_name: p.data.firstName }).eq("id", uid);
-  if (a.error) return { ok: false, error: toActionError(a.error) };
-  const t = await supabase.rpc("accept_terms", { p_kind: "terms" });
-  if (t.error) return { ok: false, error: toActionError(t.error) };
-
-  const row = { first_name: p.data.firstName, grade: p.data.grade, county: p.data.county || null };
-  const { data: existing } = await supabase.from("students").select("id").eq("family_id", uid).maybeSingle();
-  let id = existing?.id;
-  if (id) {
-    const { error } = await supabase.from("students").update(row).eq("id", id);
-    if (error) return { ok: false, error: toActionError(error) };
-  } else {
-    const { data, error } = await supabase.from("students").insert({ ...row, family_id: uid }).select("id").single();
-    if (error) return { ok: false, error: toActionError(error) };
-    id = data.id;
-  }
-
-  // Only (re)send the parent email when it's new or changed.
-  const { data: g } = await supabase.from("guardians").select("name, email").eq("account_id", uid).maybeSingle();
-  let invited = false;
-  if (!g || g.email !== p.data.guardianEmail || g.name !== p.data.guardianName) {
-    const r = await supabase.rpc("student_set_guardian", { p_name: p.data.guardianName, p_email: p.data.guardianEmail });
-    if (r.error) return { ok: false, error: toActionError(r.error) };
-    invited = true;
-    kickEmails();
-  }
-  revalidatePath("/dashboard", "layout");
-  return { ok: true, data: { id: id!, invited } };
+  const { supabase } = await session();
+  const { error } = await supabase.rpc("student_start", {
+    p_first_name: p.data.firstName,
+    p_guardian_name: p.data.guardianName,
+    p_guardian_email: p.data.guardianEmail,
+  });
+  if (error) return { ok: false, error: toActionError(error) };
+  kickEmails();
+  revalidatePath("/onboarding");
+  return { ok: true };
 }
 
 /** "Resend" / "change parent email" from the student dashboard. */
@@ -147,11 +137,17 @@ export async function resendGuardianInvite(input: { name: string; email: string 
   if (error) return { ok: false, error: toActionError(error) };
   kickEmails();
   revalidatePath("/dashboard", "layout");
+  revalidatePath("/onboarding");
   return { ok: true, message: `Sent! Ask ${p.data.name.split(" ")[0]} to check their email (and spam folder).` };
 }
 
-export async function finishStudentOnboarding(): Promise<ActionState> {
-  const { supabase } = await session();
+/** After a parent approves: the student's grade, then done (their instrument is saved with saveStudentInstruments). */
+export async function finishStudentOnboarding(input: { grade: number }): Promise<ActionState> {
+  const grade = z.number().int().min(6, "This program is for grades 6–8.").max(8, "This program is for grades 6–8.").safeParse(input.grade);
+  if (!grade.success) return invalid(grade.error);
+  const { supabase, uid } = await session();
+  const { error } = await supabase.from("students").update({ grade: grade.data }).eq("family_id", uid);
+  if (error) return { ok: false, error: toActionError(error) };
   const done = await supabase.rpc("complete_onboarding");
   if (done.error) return { ok: false, error: toActionError(done.error) };
   revalidatePath("/dashboard", "layout");
@@ -271,63 +267,37 @@ export async function saveStudentPreferences(input: z.input<typeof studentPrefs>
   return { ok: true };
 }
 
+const answers = {
+  availability: slots.min(1),
+  goals: z.array(z.enum(goalKeys)).min(1).max(3, "Pick up to 3 goals."),
+  interests: z.array(z.enum(interestKeys)).min(1).max(6, "Pick up to 6."),
+  learning_style: z.tuple([style]),
+  explain_style: z.tuple([explain]),
+} satisfies Record<MatchQuestionKey, z.ZodType<string[]>>;
+
+/** One matching question answered on the dashboard. Saves only that answer. */
+export async function answerMatchQuestion(input: { studentId: string; question: MatchQuestionKey; values: string[] }): Promise<ActionState> {
+  if (!z.string().uuid().safeParse(input.studentId).success || !MATCH_QUESTIONS.includes(input.question)) return { ok: false, error: { message: "Student not found." } };
+  const p = answers[input.question].safeParse(input.values);
+  if (!p.success) return invalid(p.error);
+  const single = input.question === "learning_style" || input.question === "explain_style";
+  const { supabase, uid } = await session();
+  const { error } = await supabase
+    .from("students")
+    .update({ [input.question]: single ? p.data[0] : p.data } as Partial<Record<MatchQuestionKey, never>>)
+    .eq("id", input.studentId)
+    .eq("family_id", uid);
+  if (error) return { ok: false, error: toActionError(error) };
+  revalidatePath("/dashboard", "layout");
+  return { ok: true };
+}
+
 export async function saveStudentAvailability(input: { studentId: string; slots: string[] }): Promise<ActionState> {
   const p = z.object({ studentId: z.string().uuid(), slots }).safeParse(input);
   if (!p.success) return invalid(p.error);
   const { supabase, uid } = await session();
   const { error } = await supabase.from("students").update({ availability: p.data.slots }).eq("id", p.data.studentId).eq("family_id", uid);
   if (error) return { ok: false, error: toActionError(error) };
-  revalidatePath("/dashboard", "layout");
-  return { ok: true };
-}
-
-const consent = z.object({
-  studentId: z.string().uuid(),
-  guardianName: z.string().trim().min(2, "Enter your full name.").max(120),
-  relationship: z.string().trim().min(2, "Enter your relationship to the student.").max(40),
-  phone,
-  signature: z.string().trim().min(2, "Type your full name to sign.").max(120),
-  acks: z.object({
-    onlineOnly: z.literal(true),
-    noRecording: z.literal(true),
-    reachable: z.literal(true),
-    incidentProcess: z.literal(true),
-    freeNoPayment: z.literal(true),
-    messagingMonitoring: z.literal(true),
-  }, { message: "Please check every box to give consent." }),
-  userAgent: z.string().max(400).optional(),
-  finishOnboarding: z.boolean().optional(),
-});
-
-export async function signConsent(input: z.input<typeof consent>): Promise<ActionState> {
-  const p = consent.safeParse(input);
-  if (!p.success) {
-    const onAcks = p.error.issues.some((i) => i.path[0] === "acks");
-    return { ok: false, error: { message: onAcks ? "Please check every box to give consent." : p.error.issues[0].message } };
-  }
-  if (p.data.signature.toLowerCase() !== p.data.guardianName.toLowerCase())
-    return { ok: false, error: { message: "Your signature must match your full name exactly." } };
-  const { supabase } = await session();
-  const { error } = await supabase.rpc("sign_consent", {
-    p_student: p.data.studentId,
-    p_guardian_name: p.data.guardianName,
-    p_relationship: p.data.relationship,
-    p_phone: p.data.phone,
-    p_signature: p.data.signature,
-    p_online_only: true,
-    p_no_recording: true,
-    p_reachable: true,
-    p_incident_process: true,
-    p_free_no_payment: true,
-    p_messaging_monitoring: true,
-    p_user_agent: p.data.userAgent ?? undefined,
-  });
-  if (error) return { ok: false, error: toActionError(error) };
-  if (p.data.finishOnboarding) {
-    const done = await supabase.rpc("complete_onboarding");
-    if (done.error) return { ok: false, error: toActionError(done.error) };
-  }
-  kickEmails();
   revalidatePath("/dashboard", "layout");
   return { ok: true };
 }
@@ -469,6 +439,8 @@ export async function saveTutorAvailability(input: { slots: string[] }): Promise
   const { supabase, uid } = await session();
   const { error } = await supabase.from("tutor_profiles").update({ availability: p.data.slots }).eq("user_id", uid);
   if (error) return { ok: false, error: toActionError(error) };
+  // Free times may have been the last thing missing: the check can now put the tutor live.
+  kickAccountCheck(uid);
   revalidatePath("/dashboard", "layout");
   return { ok: true };
 }
@@ -489,7 +461,6 @@ const agreement = z.object({
   guardianName: z.string().trim().min(2, "Enter your parent or guardian's name.").max(120),
   guardianEmail: z.string().trim().toLowerCase().email("Enter your parent or guardian's email."),
   guardianPhone: z.union([phone, z.literal("")]).optional(),
-  acks: z.array(z.literal(true)).length(4, "Please check every box."),
 });
 
 export async function signTutorAgreement(input: z.input<typeof agreement>): Promise<ActionState<{ status: string }>> {

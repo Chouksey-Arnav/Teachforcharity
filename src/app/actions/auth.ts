@@ -1,21 +1,24 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createHash } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
-import { toActionError, type ActionState } from "@/lib/errors";
+import type { ActionState } from "@/lib/errors";
 import { kickEmails } from "@/lib/email/kick";
+import { syncTermsVersion } from "@/lib/legal-version";
 import { safeNext } from "@/lib/redirect";
+import { messageViolation } from "@/lib/moderation";
+import { sameMailbox } from "@/lib/auth/mailbox";
 import {
   CODE_LENGTH,
   CODE_MESSAGES,
   SETUP_ERROR,
   checkEmailCode,
   clearEmailCode,
-  clientIp,
   findAuthUser,
   normalizeCode,
   sendAccountExistsNotice,
+  sendNoAccountNotice,
+  type CodePurpose,
   sendEmailCode,
   serviceOrNull,
 } from "@/lib/auth/email-code";
@@ -24,22 +27,69 @@ import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { logAppEvent } from "@/lib/audit";
 import { cookies } from "next/headers";
 import { PUSH_COOKIE } from "@/lib/push/cookie";
-import { INVITE_NOTE_MAX, inviteNoteProblem } from "@/lib/safety/invite-note";
 
-const signUpSchema = z.object({
-  // Students can't create accounts (a parent signs them up); see requestParentInvite.
-  role: z.enum(["family", "tutor"], { message: "Choose one to continue." }),
-  fullName: z.string().trim().min(2, "Please enter a full name.").max(120),
-  email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
-  password: z
-    .string()
-    .min(8, "Use at least 8 characters.")
-    .max(72, "Use 72 characters or fewer.")
-    .refine((p) => /[a-zA-Z]/.test(p) && /[0-9]/.test(p), "Use at least one letter and one number."),
-  eligible: z.literal("on", { message: "Please confirm this to continue." }),
-  // First name of the child who invited this parent (from the invitation link), used to pre-fill onboarding.
-  invitedChild: z.string().trim().max(40).optional(),
-});
+const passwordRule = z
+  .string()
+  .min(8, "Use at least 8 characters.")
+  .max(72, "Use 72 characters or fewer.")
+  .refine((p) => /[a-zA-Z]/.test(p) && /[0-9]/.test(p), "Use at least one letter and one number.");
+const firstNameOnly = z
+  .string()
+  .trim()
+  .min(1, "Enter your first name.")
+  .max(40, "Just your first name, please.")
+  .refine((v) => !/[0-9@/:<>]/.test(v), "Just your first name, please.");
+const emailAddress = z.string().trim().toLowerCase().email("Please enter a valid email address.");
+// One box on the form: who you are, and the Terms and Privacy Policy.
+const agree = z.literal("on", { message: "Please check this box to continue." });
+
+/** Nobody chooses a password to sign up: the emailed code proves who they are (they can add one later). */
+const signUpSchema = z.discriminatedUnion("role", [
+  z.object({
+    role: z.literal("family"),
+    fullName: z.string().trim().min(2, "Please enter your full name.").max(120),
+    email: emailAddress,
+    agree,
+    // First name of the child who invited this parent (from the invitation link), used to pre-fill onboarding.
+    invitedChild: z.string().trim().max(40).optional(),
+  }),
+  z.object({
+    role: z.literal("tutor"),
+    fullName: z
+      .string()
+      .trim()
+      .min(3, "Please enter your first and last name.")
+      .max(120)
+      .refine((s) => s.includes(" "), "Please enter your first and last name."),
+    email: emailAddress,
+    agree,
+  }),
+  // A middle schooler. This is everything we may hold before a parent approves (COPPA), so ask nothing else here.
+  z.object({
+    role: z.literal("student"),
+    fullName: firstNameOnly,
+    email: emailAddress,
+    guardianName: z
+      .string()
+      .trim()
+      .min(2, "Enter your parent or guardian’s name.")
+      .max(120)
+      .refine((v) => !/[0-9@/:<>]/.test(v), "Just their name, please."),
+    guardianEmail: z.string().trim().toLowerCase().email("Enter your parent or guardian’s email address."),
+    agree,
+  }),
+]);
+
+type SignUp = z.infer<typeof signUpSchema>;
+
+/** Problems zod can't see one field at a time. */
+function crossFieldProblem(d: SignUp): Record<string, string> | null {
+  if (d.role !== "student") return null;
+  if (sameMailbox(d.email, d.guardianEmail)) return { guardianEmail: "That’s your own inbox. Use your parent or guardian’s email." };
+  if (messageViolation(d.fullName)) return { fullName: "Please use your real first name." };
+  if (messageViolation(d.guardianName)) return { guardianName: "Please use your parent’s real name." };
+  return null;
+}
 
 function fieldErrorsOf(issues: { path: PropertyKey[]; message: string }[]) {
   const fieldErrors: Record<string, string> = {};
@@ -59,10 +109,9 @@ export async function signUp(_: ActionState<{ email: string }>, form: FormData):
   if (!parsed.success) {
     return { ok: false, error: { message: "Please fix the highlighted fields." }, fieldErrors: fieldErrorsOf(parsed.error.issues) };
   }
-  const { email, fullName, password } = parsed.data;
-  if (await isLeakedPassword(password)) {
-    return { ok: false, error: { message: "Please fix the highlighted fields." }, fieldErrors: { password: LEAKED_PASSWORD_MESSAGE } };
-  }
+  const { email, fullName } = parsed.data;
+  const problem = crossFieldProblem(parsed.data);
+  if (problem) return { ok: false, error: { message: "Please fix the highlighted fields." }, fieldErrors: problem };
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
   if (existing?.confirmed) {
@@ -77,15 +126,17 @@ export async function signUp(_: ActionState<{ email: string }>, form: FormData):
 
 /**
  * Step 2 of sign-up: check the code, then create the account (already
- * confirmed) and sign in. The password and role come from THIS request, so
- * only the person holding the inbox decides them.
+ * confirmed), sign in and record the agreement. The role comes from THIS request,
+ * so only the person holding the inbox decides it.
  */
 export async function verifySignup(_: ActionState, form: FormData): Promise<ActionState> {
   const parsed = signUpSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { ok: false, error: { message: "Something in your details changed. Go back and check them." } };
   const code = normalizeCode(form.get("code"));
   if (!code) return { ok: false, error: { message: `Enter the ${CODE_LENGTH}-digit code from the email.` } };
-  const { role, fullName, email, password, invitedChild } = parsed.data;
+  const d = parsed.data;
+  const { role, fullName, email } = d;
+  if (crossFieldProblem(d)) return { ok: false, error: { message: "Something in your details changed. Go back and check them." } };
 
   const check = await checkEmailCode(email, "signup", code);
   if (check === "error") return { ok: false, error: SETUP_ERROR };
@@ -107,96 +158,75 @@ export async function verifySignup(_: ActionState, form: FormData): Promise<Acti
 
   const { error: createErr } = await admin.auth.admin.createUser({
     email,
-    password,
     email_confirm: true,
-    user_metadata: { role, full_name: fullName, ...(role === "family" && invitedChild ? { invited_child: invitedChild } : {}) },
+    user_metadata: { role, full_name: fullName, ...(d.role === "family" && d.invitedChild ? { invited_child: d.invitedChild } : {}) },
   });
   if (createErr) {
     console.error("[auth] createUser failed:", createErr.message);
-    const msg = /already|exists|registered/i.test(createErr.message)
-      ? EXISTS
-      : /password/i.test(createErr.message)
-        ? createErr.message
-        : "We couldn’t create your account. Please try again.";
+    const msg = /already|exists|registered/i.test(createErr.message) ? EXISTS : "We couldn’t create your account. Please try again.";
     return { ok: false, error: { message: msg } };
   }
   await clearEmailCode(email, "signup");
 
-  const supabase = await createClient();
-  const { data: signedIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
-  if (signInErr) {
-    console.error("[auth] sign-in after sign-up failed:", signInErr.message);
-    redirect("/login?created=1");
+  const supabase = await startSession(email);
+  if (!supabase) redirect("/login?created=1");
+  // The box they checked covers the Terms (and, for a parent, being 18+ and the guardian).
+  // If either call fails, onboarding asks again: it won't finish without them.
+  await syncTermsVersion();
+  if (d.role === "student") {
+    const { error } = await supabase.rpc("student_start", {
+      p_first_name: d.fullName,
+      p_guardian_name: d.guardianName,
+      p_guardian_email: d.guardianEmail,
+    });
+    if (error) console.error("[auth] student_start failed:", error.code, error.message);
+    kickEmails();
+  } else {
+    const { error } = await supabase.rpc("accept_terms", { p_kind: "terms" });
+    if (error) console.error("[auth] accept_terms failed:", error.message);
+    if (d.role === "family") {
+      const { error: attestErr } = await supabase.rpc("attest_guardian");
+      if (attestErr) console.error("[auth] attest_guardian failed:", attestErr.message);
+    }
   }
-  await recordSignInDevice(signedIn.user.id);
   redirect("/onboarding");
 }
 
-const parentInviteSchema = z.object({
-  childFirst: z
-    .string()
-    .trim()
-    .min(1, "Enter your first name.")
-    .max(40, "Just your first name, please.")
-    .refine((v) => !/[0-9@/:]/.test(v), "Just your first name, please."),
-  parentEmail: z.string().trim().toLowerCase().email("Enter your parent or guardian’s email address."),
-  // Optional. Screened here (message filter + safety analyzer) and again by the database.
-  note: z
-    .string()
-    .trim()
-    .max(INVITE_NOTE_MAX, `Keep your note to ${INVITE_NOTE_MAX} characters.`)
-    .optional()
-    .superRefine((v, ctx) => {
-      const why = v ? inviteNoteProblem(v) : null;
-      if (why) ctx.addIssue({ code: "custom", message: why });
-    }),
-});
-
 /**
- * "I'm a student": the only thing a middle schooler can do on the sign-up page.
- * We email their parent an invitation (with the student's optional note) that
- * links to a page about the request; we keep just the parent's email, the
- * child's first name and the note, and delete them after 14 days.
+ * Signs this browser in to an account whose inbox was just proven with a code.
+ * A one-time token is made and spent on the server; it is never emailed or shown.
  */
-export async function requestParentInvite(
-  _: ActionState<{ parentEmail: string; childFirst: string; status: "sent" | "already_sent" }>,
-  form: FormData,
-): Promise<ActionState<{ parentEmail: string; childFirst: string; status: "sent" | "already_sent" }>> {
-  const parsed = parentInviteSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) {
-    return { ok: false, error: { message: "Please fix the highlighted fields." }, fieldErrors: fieldErrorsOf(parsed.error.issues) };
-  }
+async function startSession(email: string) {
   const admin = serviceOrNull();
-  if (!admin) return { ok: false, error: SETUP_ERROR };
-  const ip = await clientIp();
-  const { data: sent, error } = await admin.rpc("request_parent_invite", {
-    p_child_first: parsed.data.childFirst,
-    p_parent_email: parsed.data.parentEmail,
-    p_ip_hash: ip ? createHash("sha256").update(`tfac-invite:${ip}`).digest("hex") : undefined,
-    p_note: parsed.data.note || undefined,
-  });
-  if (error) {
-    if (error.hint === "BAD_NAME") return { ok: false, error: { message: error.message }, fieldErrors: { childFirst: error.message } };
-    if (error.hint === "BAD_EMAIL") return { ok: false, error: { message: error.message }, fieldErrors: { parentEmail: error.message } };
-    if (error.hint === "BAD_NOTE") return { ok: false, error: { message: error.message }, fieldErrors: { note: error.message } };
-    // Log the real cause (e.g. a missing database function after a skipped migration) so it shows up in server logs.
-    console.error("[auth] request_parent_invite failed:", error.code, error.message);
-    return { ok: false, error: toActionError(error, "We couldn’t send that right now. Please try again.") };
+  if (!admin) return null;
+  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (error || !data.properties?.hashed_token) {
+    console.error("[auth] could not start a session:", error?.message);
+    return null;
   }
-  kickEmails();
-  // "already_sent": this parent was emailed in the last 10 minutes (or 3 times today), so nothing new went out.
-  return { ok: true, data: { parentEmail: parsed.data.parentEmail, childFirst: parsed.data.childFirst, status: sent === "already_sent" ? "already_sent" : "sent" } };
+  const supabase = await createClient();
+  const { data: signedIn, error: otpErr } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.properties.hashed_token });
+  if (otpErr || !signedIn.user) {
+    console.error("[auth] could not start a session:", otpErr?.message);
+    return null;
+  }
+  await recordSignInDevice(signedIn.user.id);
+  return supabase;
 }
 
-/** "Send a new code" on step 2 of sign-up or password reset. */
-export async function resendCode(input: { email: string; purpose: "signup" | "reset"; name?: string }): Promise<ActionState> {
+/** "Send a new code" on step 2 of sign-up, sign-in or password reset. */
+export async function resendCode(input: { email: string; purpose: CodePurpose; name?: string }): Promise<ActionState> {
   const email = String(input.email ?? "").trim().toLowerCase();
   if (!z.string().email().safeParse(email).success) return { ok: false, error: { message: "Please enter a valid email address." } };
-  const purpose = input.purpose === "reset" ? "reset" : "signup";
+  const purpose: CodePurpose = input.purpose === "reset" || input.purpose === "signin" ? input.purpose : "signup";
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
   if (purpose === "signup" && existing?.confirmed) {
     const notice = await sendAccountExistsNotice(email);
+    return notice.ok ? { ok: true, message: "A new code is on its way." } : { ok: false, error: notice.error };
+  }
+  if (purpose === "signin" && !existing) {
+    const notice = await sendNoAccountNotice(email);
     return notice.ok ? { ok: true, message: "A new code is on its way." } : { ok: false, error: notice.error };
   }
 
@@ -208,6 +238,43 @@ export async function resendCode(input: { email: string; purpose: "signup" | "re
   });
   if (!sent.ok) return { ok: false, error: sent.error };
   return { ok: true, message: "A new code is on its way." };
+}
+
+/** Sign in, step 1: email a code. Responds the same whether or not the account exists. */
+export async function requestSignInCode(_: ActionState<{ email: string }>, form: FormData): Promise<ActionState<{ email: string }>> {
+  const parsed = emailAddress.safeParse(form.get("email") ?? "");
+  if (!parsed.success) return { ok: false, error: { message: "Please enter a valid email address." }, data: { email: String(form.get("email") ?? "") } };
+  const email = parsed.data;
+  const existing = await findAuthUser(email);
+  if (existing === "error") return { ok: false, error: SETUP_ERROR, data: { email } };
+  const sent = existing ? await sendEmailCode({ email, purpose: "signin" }) : await sendNoAccountNotice(email);
+  // One was sent in the last minute: it's in their inbox and still works, so go on to the box for it.
+  return sent.ok || sent.error.code === "CODE_COOLDOWN" ? { ok: true, data: { email } } : { ok: false, error: sent.error, data: { email } };
+}
+
+/** Sign in, step 2: check the code. */
+export async function signInWithCode(_: ActionState, form: FormData): Promise<ActionState> {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const code = normalizeCode(form.get("code"));
+  if (!code) return { ok: false, error: { message: `Enter the ${CODE_LENGTH}-digit code from the email.`, code: "BAD_CODE" } };
+  const check = await checkEmailCode(email, "signin", code);
+  if (check === "error") return { ok: false, error: SETUP_ERROR };
+  if (check !== "ok") {
+    await logAppEvent(null, "auth.sign_in_failed", "profile", null, { email, method: "code" });
+    return { ok: false, error: { message: CODE_MESSAGES[check], code: check.toUpperCase() } };
+  }
+  const admin = serviceOrNull();
+  const user = await findAuthUser(email);
+  if (!admin || user === "error") return { ok: false, error: SETUP_ERROR };
+  if (!user) return { ok: false, error: { message: CODE_MESSAGES.invalid, code: "INVALID" } };
+  // Spent before the session starts, so one code is one sign-in.
+  await clearEmailCode(email, "signin");
+  // The code proves the inbox, which also confirms any old never-verified account.
+  if (!user.confirmed) await admin.auth.admin.updateUserById(user.id, { email_confirm: true });
+  const supabase = await startSession(email);
+  if (!supabase) return { ok: false, error: { message: "We couldn’t sign you in just now. Please ask for a new code." } };
+  await logAppEvent(user.id, "auth.sign_in", "profile", user.id, { method: "code" });
+  redirect(safeNext(form.get("next")));
 }
 
 export async function signIn(_: ActionState<{ email: string }>, form: FormData): Promise<ActionState<{ email: string }>> {
@@ -222,7 +289,7 @@ export async function signIn(_: ActionState<{ email: string }>, form: FormData):
       ? "This email was never verified. Sign up again with the same email to get a code."
       : /rate limit/i.test(error.message)
         ? "Too many attempts. Please wait a few minutes."
-        : "That email and password don't match.";
+        : "That email and password don’t match. If you never set a password, use a code instead.";
     return { ok: false, error: { message: msg }, data: { email } };
   }
   await recordSignInDevice(signedIn.user.id);
@@ -248,7 +315,7 @@ export async function resetPasswordWithCode(_: ActionState, form: FormData): Pro
   const confirm = String(form.get("confirm") ?? "");
   const code = normalizeCode(form.get("code"));
   if (!code) return { ok: false, error: { message: `Enter the ${CODE_LENGTH}-digit code from the email.`, code: "BAD_CODE" } };
-  const pw = signUpSchema.shape.password.safeParse(password);
+  const pw = passwordRule.safeParse(password);
   if (!pw.success) return { ok: false, error: { message: pw.error.issues[0].message } };
   if (password !== confirm) return { ok: false, error: { message: "The two passwords don’t match." } };
   if (await isLeakedPassword(password)) return { ok: false, error: { message: LEAKED_PASSWORD_MESSAGE } };
@@ -283,7 +350,7 @@ export async function resetPasswordWithCode(_: ActionState, form: FormData): Pro
 export async function updatePassword(_: ActionState, form: FormData): Promise<ActionState> {
   const password = String(form.get("password") ?? "");
   const confirm = String(form.get("confirm") ?? "");
-  const check = signUpSchema.shape.password.safeParse(password);
+  const check = passwordRule.safeParse(password);
   if (!check.success) return { ok: false, error: { message: check.error.issues[0].message } };
   if (password !== confirm) return { ok: false, error: { message: "The two passwords don't match." } };
   if (await isLeakedPassword(password)) return { ok: false, error: { message: LEAKED_PASSWORD_MESSAGE } };

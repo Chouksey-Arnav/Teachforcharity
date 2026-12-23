@@ -2,57 +2,73 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ShieldCheck } from "lucide-react";
-import { ConsentForm, type ConsentValues } from "@/components/forms/consent-form";
+import { ApprovalStatement, ConsentTerms } from "@/components/forms/consent-form";
+import { SigningAs } from "@/components/forms/signing-as";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { INCIDENT_CATEGORIES } from "@/lib/constants";
-import { guardianDeleteAccount, guardianReport, guardianRevoke, guardianSignConsent } from "@/app/actions/guardian";
+import { guardianDeleteAccount, guardianReport, guardianRevoke, guardianApprove, guardianSetPhone } from "@/app/actions/guardian";
 
-export function GuardianConsent({ token, studentName, guardianName }: { token: string; studentName: string; guardianName: string }) {
-  const router = useRouter();
-  const [v, setV] = useState<ConsentValues>({ guardianName, relationship: "", phone: "", signature: "", acks: [false, false, false, false, false, false] });
-  const [adult, setAdult] = useState(false);
+/** One tap: the name is filled in, the terms are listed, the button is the signature. */
+export function GuardianApprove({ token, studentName, guardianName }: { token: string; studentName: string; guardianName: string }) {
+  const [name, setName] = useState(guardianName);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <form
       noValidate
+      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!adult) return setError("Please confirm you're the parent or legal guardian and 18 or older.");
-        if (v.acks.some((a) => !a)) return setError("Please check every box to give consent.");
         start(async () => {
           setError(null);
-          const r = await guardianSignConsent({
-            token,
-            guardianName: v.guardianName,
-            relationship: v.relationship,
-            phone: v.phone,
-            signature: v.signature,
-            adultGuardian: true,
-            acks: v.acks as true[],
-            userAgent: navigator.userAgent,
-          });
+          const r = await guardianApprove({ token, name });
+          // The action revalidates this page, so it re-renders as approved.
           if (r && !r.ok) return setError(r.error.message);
-          router.refresh();
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
       }}
-      className="space-y-6"
     >
-      <ConsentForm studentName={studentName} value={v} onChange={setV} />
-      <div className="rounded-2xl border border-line bg-card p-4">
-        <Checkbox
-          checked={adult}
-          onChange={(e) => setAdult(e.target.checked)}
-          label={<span className="font-medium text-ink">I’m {studentName}’s parent or legal guardian, and I’m 18 or older.</span>}
-          description="Only a parent or legal guardian may give consent. Giving false information here violates our Terms."
-        />
-      </div>
+      <ConsentTerms studentName={studentName} />
+      <SigningAs id="g-name" name={name} onChange={setName} />
       {error && <Notice tone="danger">{error}</Notice>}
-      <Button type="submit" size="lg" pending={pending} className="w-full sm:w-auto">
-        <ShieldCheck className="size-4" /> Sign & approve {studentName}’s account
+      <Button type="submit" size="lg" pending={pending} className="w-full">
+        <ShieldCheck className="size-4 shrink-0" /> I’m {studentName}’s parent, and I approve
+      </Button>
+      <ApprovalStatement studentName={studentName} />
+    </form>
+  );
+}
+
+/** After approving: the one thing worth asking, and it's optional. */
+export function GuardianPhone({ token, studentName }: { token: string; studentName: string }) {
+  const [phone, setPhone] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <form
+      noValidate
+      className="mt-6 rounded-2xl border border-line bg-card p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const r = await guardianSetPhone({ token, phone });
+          setError(r && !r.ok ? r.error.message : null);
+        });
+      }}
+    >
+      <Field
+        label="Best number to reach you during lessons"
+        htmlFor="g-phone"
+        optional
+        error={error ?? undefined}
+        hint={`Only the program team can see it, and only uses it if something comes up in one of ${studentName}’s lessons.`}
+      >
+        <Input id="g-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(919) 555-0123" />
+      </Field>
+      <Button type="submit" variant="secondary" className="mt-4" pending={pending}>
+        Save number
       </Button>
     </form>
   );

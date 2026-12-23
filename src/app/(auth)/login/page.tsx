@@ -11,15 +11,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
       <h1 className="display text-5xl">Welcome back</h1>
-      <p className="mt-3 text-muted">Sign in to your student, parent, or tutor account.</p>
+      <p className="mt-3 text-muted">Students, parents and tutors all sign in here. We’ll email you a code.</p>
       {sp.error === "link" && (
         <Notice tone="warning" className="mt-6" title="That link didn’t work">
-          It may have expired or already been used. Sign in below, or use “Forgot password?” to get a code by email.
+          It may have expired or already been used. Sign in below and we’ll email you a code.
         </Notice>
       )}
       {sp.created === "1" && (
         <Notice tone="success" className="mt-6" title="Your account is ready">
-          Your email is verified. Sign in with the password you just chose.
+          Your email is verified. Sign in below and we’ll email you one more code.
         </Notice>
       )}
       {sp.signedout === "everywhere" && (
@@ -36,7 +36,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <p className="mt-8 text-center text-sm text-muted">
         New here?{" "}
         <Link href="/signup" className="font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
-          Create an account
+          Register
         </Link>
       </p>
     </>

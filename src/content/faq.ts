@@ -30,11 +30,11 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "Can I see a tutor before I sign up?",
-        a: "You can see a sample profile and a sample Sunday summary on the home page, and how many tutors are taking students for each instrument. Real tutor profiles only appear after a parent signs the consent form. That’s deliberate: nobody can browse tutors, or be browsed, without a parent’s OK.",
+        a: "You can see a sample profile and a sample Sunday summary on the home page, and how many tutors are taking students for each instrument. Real tutor profiles only appear after a parent approves. That’s deliberate: nobody can browse tutors, or be browsed, without a parent’s OK.",
       },
       {
         q: "What does a parent need to do?",
-        a: "Create the account (we email you a code to confirm the address), add your child, tell us their grade, instrument and level, and sign the consent form. It takes about three minutes. Goals and free times are optional and can wait. During each lesson, be home or nearby and reachable; you don’t need to sit in. From your account you can read every message, see every lesson, and report a concern or withdraw consent at any time.",
+        a: "If your child registered themselves, just open the email we sent you and tap “I approve.” If you’re registering them, confirm your email with a code, tell us their grade and instrument, and tap to approve: about two minutes. During each lesson, be home or nearby and reachable; you don’t need to sit in. From your account, or your private link, you can read every message, see every lesson, and report a concern or withdraw consent at any time.",
       },
       {
         q: "How long are lessons, and how many can my child have?",
@@ -89,7 +89,7 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "Can I sign up by myself?",
-        a: "Not quite. A parent or guardian makes the account. On the sign-up page, tap “I’m a middle schooler” and we’ll email your parent, or give you a link to text them. Once they say yes, you pick a tutor together.",
+        a: "Yes, if you’re in grades 6–8. Tap “Register as a student,” type your name and email and your parent’s, and we’ll email your parent a button to say yes. Everything stays locked until they press it. Then tell us your instrument and pick a tutor.",
       },
       {
         q: "What do I need for a lesson?",
@@ -128,7 +128,7 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "What happens after I sign up?",
-        a: "Four steps: your account is made, your parent approves from the email we send them, our automated account check reviews your profile (usually within minutes), and then families who match your instruments can see you. Your dashboard shows where you are and what’s next.",
+        a: "Sign-up takes about two minutes. Then add your free times and Google Meet link, your parent approves with one tap from the email we send them, our automated account check reviews your profile (usually within minutes), and families who match your instruments can see you. Your dashboard shows where you are and what’s next.",
       },
       {
         q: "Do the volunteer hours count for NHS, Tri-M or school?",

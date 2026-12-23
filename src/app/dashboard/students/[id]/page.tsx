@@ -28,7 +28,7 @@ export default async function EditStudentPage({ params }: PageProps<"/dashboard/
       <StudentEditor
         self={self}
         subjects={subjects ?? []}
-        guardian={{ name: viewer.profile.full_name, phone: viewer.profile.phone ?? "" }}
+        guardian={{ name: viewer.profile.full_name }}
         initial={{
           id: s.id,
           firstName: s.first_name,

@@ -33,7 +33,7 @@ export function HowSteps() {
           <p className={s.stepNum}>01 · Sign up</p>
           <h3>A parent says yes first</h3>
           <p>
-            A parent creates the account from a verified email, adds their middle schooler and signs consent. Nothing unlocks until they do.
+            A student or parent registers. The parent gets the terms and one button to approve. Nothing unlocks until they press it.
           </p>
         </div>
       </article>

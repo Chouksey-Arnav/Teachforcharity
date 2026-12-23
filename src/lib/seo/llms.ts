@@ -7,7 +7,7 @@ const link = (path: string) => (path === "/" ? SITE.url : `${SITE.url}${path}`);
 const FACTS = [
   "Lessons are free for families, always. There is no fee and no payment information anywhere on the site.",
   "Tutors are high school students (grades 9–12) who play band or orchestra instruments. They are volunteers, not certified teachers.",
-  "Students are middle schoolers (grades 6–8) in North Carolina. A parent or guardian creates the account, adds the child and signs consent before any lesson. Families who aren't eligible yet, or whose instrument has no tutor yet, can join a waitlist without an account.",
+  "Students are middle schoolers (grades 6–8) in North Carolina. A student can register, or a parent can register them; either way a parent or guardian must approve before any lesson, message or tutor profile unlocks. Families who aren't eligible yet, or whose instrument has no tutor yet, can join a waitlist without an account.",
   "Lessons are 30, 45 or 60 minutes, one at a time or weekly, between 8 AM and 10 PM Eastern. Up to 3 lessons can be booked ahead with one tutor at once. No Google account is needed to join a lesson.",
   "After a lesson, tutors leave practice tasks on the student's Practice board, usually due before the next lesson. Daily tasks are ticked once a day, and the tutor sees each day the student practised.",
   "Lessons are one-on-one over Google Meet, never recorded, with a parent home or nearby.",

@@ -62,10 +62,9 @@ try {
   {
     const page = await (await b.newContext()).newPage();
     for (const [name, role] of [
-      // "I’m a…" names each door: the parent door also says "my middle schooler".
-      [/I’m a middle schooler/, "student"],
-      [/I’m a parent/, "family"],
-      [/high school musician/, "tutor"],
+      [/Register as a student/, "student"],
+      [/Register as a parent/, "family"],
+      [/Register as a tutor/, "tutor"],
     ]) {
       await page.goto(BASE + "/");
       await page.getByRole("navigation", { name: "Sign up" }).getByRole("link", { name }).click();
@@ -74,6 +73,18 @@ try {
     await page.goto(BASE + "/");
     await page.getByRole("main").getByRole("link", { name: /^Sign in/ }).click();
     await page.waitForURL((u) => u.pathname === "/login");
+    await page.context().close();
+  }
+  {
+    // The same three buttons sit at the top of every public page, not just the home page.
+    const page = await (await b.newContext({ viewport: { width: 375, height: 700 } })).newPage();
+    for (const [path, who, role] of [["/safety", "student", "student"], ["/faq", "parent", "family"], ["/about", "tutor", "tutor"]]) {
+      await page.goto(BASE + path);
+      const link = page.getByRole("navigation", { name: "Register", exact: true }).getByRole("link", { name: `Register as a ${who}` });
+      await aboveFold(page, link, `${path}: register as a ${who}`);
+      await link.click();
+      await page.waitForURL((u) => u.pathname === "/signup" && u.searchParams.get("role") === role);
+    }
     await page.context().close();
   }
   step("visitor: each choice opens sign-up for that person; sign in opens the login page");

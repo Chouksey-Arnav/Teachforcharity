@@ -15,7 +15,7 @@ async function scan(page, path) {
 }
 try {
   const visitor = await (await b.newContext()).newPage();
-  for (const path of ["/", "/how-it-works", "/safety", "/volunteer", "/cause", "/legal/privacy", "/login", "/signup?role=family", "/signup?role=student", "/signup?role=tutor", "/admin/login", "/verify/aaaaaaaaaa"])
+  for (const path of ["/", "/how-it-works", "/safety", "/volunteer", "/cause", "/legal/privacy", "/login", "/signup", "/signup?role=family", "/signup?role=student", "/signup?role=tutor", "/admin/login", "/verify/aaaaaaaaaa"])
     await scan(visitor, path);
   // A parent's invitation page (made the way the sign-up form makes it) and an expired one.
   const invitee = `e2e-a11y-${Date.now()}@tfac-e2e.test`;

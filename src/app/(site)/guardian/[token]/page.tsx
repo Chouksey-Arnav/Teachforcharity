@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Check, Clock, EyeOff, MessageSquareLock, PhoneCall, ShieldCheck, Trash2, Wifi } from "lucide-react";
+import { CalendarDays, Check, MessageSquareLock, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, sessionTone } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
 import { goalLabel, interestLabel, LEVEL_INFO, SESSION_STATUS_LABEL, type Level } from "@/lib/constants";
 import { formatDate, formatTime, formatWhen } from "@/lib/time";
 import { cn } from "@/lib/cn";
-import { GuardianConsent, GuardianControls, GuardianReport } from "./client";
+import { LegalLink } from "@/components/forms/consent-form";
+import { SITE } from "@/lib/site";
+import { GuardianApprove, GuardianControls, GuardianPhone, GuardianReport } from "./client";
 import { RequestLinkForm } from "../request-link-form";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +26,7 @@ interface GuardianData {
   student: {
     id: string;
     first_name: string;
-    grade: number;
+    grade: number | null;
     county: string | null;
     goals: string[];
     interests: string[];
@@ -35,7 +37,7 @@ interface GuardianData {
     signed_at: string;
     guardian_name: string;
     relationship: string;
-    phone: string;
+    phone: string | null;
     version: string;
     /** Whether this consent currently unlocks lessons. */
     active: boolean;
@@ -77,93 +79,55 @@ export default async function GuardianPage({ params }: PageProps<"/guardian/[tok
       </h1>
 
       {d.consent ? (
-        <Notice tone="success" className="mt-6" title={`Approved on ${formatDate(d.consent.signed_at)}`}>
-          Signed by {d.consent.guardian_name} ({d.consent.relationship}). You’ll get an email whenever {name} books a lesson or a tutor reaches out.
-        </Notice>
+        <>
+          <Notice tone="success" className="mt-6" title={`Approved on ${formatDate(d.consent.signed_at)}`}>
+            Signed by {d.consent.guardian_name}. That’s all we need from you. You’ll get an email whenever {name} books a lesson or a tutor reaches out.
+          </Notice>
+          {!d.consent.phone && <GuardianPhone token={token} studentName={name} />}
+          {/* Student summary */}
+          <section className="mt-8 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-2xl border border-line bg-card p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">What {name} told us</p>
+              <dl className="mt-3 space-y-2 text-sm">
+                <Row k="Grade" v={s.grade ? `${s.grade}th` : "Not yet"} />
+                {s.county && <Row k="County" v={s.county} />}
+                <Row k="Instruments" v={s.subjects.map((x) => `${x.name} (${LEVEL_INFO[x.level]?.label ?? x.level})`).join(", ") || "Not yet"} />
+                {s.goals.length > 0 && <Row k="Goals" v={s.goals.map(goalLabel).join(", ")} />}
+                {s.interests.length > 0 && <Row k="Likes" v={s.interests.map(interestLabel).join(", ")} />}
+                <Row k="Account email" v={d.account.email} />
+              </dl>
+            </div>
+            <Facts
+              title="What tutors can see"
+              items={["First name and grade", "Instruments, level, goals, and when they’re free", "Never: last name, email, school, or your contact info"]}
+            />
+          </section>
+        </>
       ) : (
-        <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-muted">
-          {name} signed up for Teach for a Cause and listed you as their parent or guardian. Nothing happens until you approve — {name} can’t message
-          anyone or book a lesson yet. Here’s exactly what you’d be agreeing to.
-        </p>
+        <>
+          <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-muted">
+            {name} signed up for {SITE.name}: free one-on-one band and orchestra lessons over Google Meet, taught by high school musicians. {name} can’t message
+            anyone or book a lesson until you approve. It takes one tap.
+          </p>
+          <section className="mt-8 rounded-3xl border border-line bg-paper-2/50 p-4 sm:p-8">
+            <GuardianApprove token={token} studentName={name} guardianName={d.guardian.name} />
+          </section>
+        </>
       )}
-
-      {/* Student summary */}
-      <section className="mt-8 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-line bg-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">What {name} told us</p>
-          <dl className="mt-3 space-y-2 text-sm">
-            <Row k="Grade" v={`${s.grade}th`} />
-            {s.county && <Row k="County" v={s.county} />}
-            <Row k="Instruments" v={s.subjects.map((x) => `${x.name} (${LEVEL_INFO[x.level]?.label ?? x.level})`).join(", ") || "—"} />
-            {s.goals.length > 0 && <Row k="Goals" v={s.goals.map(goalLabel).join(", ")} />}
-            {s.interests.length > 0 && <Row k="Likes" v={s.interests.map(interestLabel).join(", ")} />}
-            <Row k="Account email" v={d.account.email} />
-          </dl>
-        </div>
-        <div className="rounded-2xl border border-line bg-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">What tutors can see</p>
-          <ul className="mt-3 space-y-2 text-sm text-ink-2">
-            {["First name and grade only", "Instruments, level, goals, and when they’re free", "Never: last name, email, school, or your contact info"].map(
-              (t) => (
-                <li key={t} className="flex gap-2">
-                  <Check className="mt-0.5 size-4 shrink-0 text-pine-600" /> {t}
-                </li>
-              ),
-            )}
-          </ul>
-        </div>
-      </section>
 
       {!d.consent && (
         <>
-          <section className="mt-10">
-            <h2 className="display text-3xl">How it works</h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {[
-                { icon: Wifi, t: "Online only", b: "Lessons happen on the tutor’s Google Meet link. Never in person." },
-                { icon: EyeOff, t: "Never recorded", b: "The site has no recording feature, and tutors agree never to record." },
-                { icon: PhoneCall, t: "You stay reachable", b: "You don’t have to watch — just be reachable by phone or text during lessons." },
-                {
-                  icon: MessageSquareLock,
-                  t: "Messages stay here",
-                  b: "Contact info, links, and social apps are blocked, and our own software checks messages for safety concerns every hour. You can read every message on this page.",
-                },
-                { icon: ShieldCheck, t: "Volunteer tutors", b: "High school musicians (grades 9–12). Their parents are notified, and any safety report pauses them instantly." },
-                { icon: Clock, t: "Free, always", b: "No fees, no payment info, ever. Donations to our partner nonprofit are optional and separate." },
-              ].map(({ icon: Icon, t, b }) => (
-                <div key={t} className="flex gap-3 rounded-2xl border border-line bg-card p-4">
-                  <Icon className="mt-0.5 size-5 shrink-0 text-pine-700" strokeWidth={1.8} />
-                  <div>
-                    <p className="font-semibold">{t}</p>
-                    <p className="mt-0.5 text-[14px] leading-relaxed text-muted">{b}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 text-sm text-muted">
-              Full details:{" "}
-              <Link href="/legal/consent" className="text-pine-700 underline underline-offset-2" target="_blank">
-                consent terms
-              </Link>
-              ,{" "}
-              <Link href="/legal/privacy" className="text-pine-700 underline underline-offset-2" target="_blank">
-                privacy policy
-              </Link>
-              ,{" "}
-              <Link href="/safety" className="text-pine-700 underline underline-offset-2" target="_blank">
-                safety policy
-              </Link>
-              .
-            </p>
+          <section className="mt-10 grid gap-4 sm:grid-cols-2">
+            <Facts title="What we have so far" items={[`${name}’s first name and email`, "Your name and email", "Nothing else. We ask for grade and instrument only after you approve."]} />
+            <Facts
+              title="What tutors will see"
+              items={["First name and grade", "Instruments, level, goals, and when they’re free", "Never: last name, email, school, or your contact info"]}
+            />
           </section>
-
-          <section className="mt-10 rounded-3xl border border-line bg-paper-2/50 p-5 sm:p-8">
-            <h2 className="display text-3xl">Approve {name}’s account</h2>
-            <p className="mt-2 text-sm text-muted">Takes about two minutes. We’ll email you a copy, plus this page’s link for later.</p>
-            <div className="mt-6">
-              <GuardianConsent token={token} studentName={name} guardianName={d.guardian.name} />
-            </div>
-          </section>
+          <p className="mt-5 text-sm leading-relaxed text-muted">
+            We use this only to run lessons and keep them safe. We never sell it or show ads. You can read every message, see every lesson, withdraw, or delete
+            everything from this page at any time. See <LegalLink href="/safety">how we keep students safe</LegalLink>.
+          </p>
 
           <section className="mt-10">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -280,6 +244,21 @@ export default async function GuardianPage({ params }: PageProps<"/guardian/[tok
         can always <Link href="/guardian" className="underline underline-offset-2">get a new link</Link>.
       </p>
     </div></div>
+  );
+}
+
+function Facts({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div className="rounded-2xl border border-line bg-card p-5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>
+      <ul className="mt-3 space-y-2 text-sm text-ink-2">
+        {items.map((t) => (
+          <li key={t} className="flex gap-2">
+            <Check className="mt-0.5 size-4 shrink-0 text-pine-600" aria-hidden /> {t}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -21,7 +21,7 @@ const TONES = ["bg-mint", "bg-peach", "bg-lilac", "bg-glow"];
 /** What we promise about how the program itself is run. Each is enforced somewhere a parent can check. */
 const COMMITMENTS: { icon: typeof Ban; t: string; d: React.ReactNode }[] = [
   { icon: HandCoins, t: "No money, in any direction", d: "Lessons are free. Nobody pays us, we pay nobody, and tutors can’t accept money or gifts." },
-  { icon: ShieldCheck, t: "A parent says yes first", d: "Students can’t make accounts. A parent creates one from an email we verify and signs consent before anything unlocks." },
+  { icon: ShieldCheck, t: "A parent says yes first", d: "A student’s account stays locked until their parent approves it from an email we send them." },
   { icon: MessageSquareLock, t: "Parents can read everything", d: "Every message between a tutor and a student is readable from the parent’s account. Contact details are blocked." },
   {
     icon: Ban,

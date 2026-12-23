@@ -56,6 +56,19 @@ export function slotLabel(slot: string): string {
   return d && b ? `${d.label} ${b.label.toLowerCase()}` : slot;
 }
 
+/** "When are you free?" in four taps, for people who won't fill in a 35-cell grid. */
+export const FREE_TIME_CHOICES = [
+  { key: "after_school", label: "Weekdays after school", slots: (d: DayKey, b: BlockKey) => d !== "sat" && d !== "sun" && b === "afternoon" },
+  { key: "weeknights", label: "Weekday evenings", slots: (d: DayKey, b: BlockKey) => d !== "sat" && d !== "sun" && (b === "early_evening" || b === "evening") },
+  { key: "saturday", label: "Saturday daytime", slots: (d: DayKey, b: BlockKey) => d === "sat" && b !== "evening" },
+  { key: "sunday", label: "Sunday daytime", slots: (d: DayKey, b: BlockKey) => d === "sun" && b !== "evening" },
+] as const;
+
+export function slotsForChoices(keys: string[]): SlotKey[] {
+  const picked = FREE_TIME_CHOICES.filter((c) => keys.includes(c.key));
+  return DAYS.flatMap((d) => BLOCKS.filter((b) => picked.some((c) => c.slots(d.key, b.key))).map((b) => `${d.key}_${b.key}` as SlotKey));
+}
+
 /** Goals students pick (max 3) and strengths tutors pick — same vocabulary so they can be matched. */
 export const GOALS = [
   { key: "fundamentals", label: "Strong fundamentals", hint: "Tone, posture, breathing or bowing" },

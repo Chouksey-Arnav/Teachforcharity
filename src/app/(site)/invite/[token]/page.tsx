@@ -68,7 +68,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
             How we keep students safe
           </LinkButton>
         </div>
-        <p className="lm-micro mt-6">Free · Online · Never recorded · About three minutes</p>
+        <p className="lm-micro mt-6">Free · Online · Never recorded · About two minutes</p>
       </PageHero>
 
       <div className="lm-wrap py-[clamp(48px,7vw,96px)]">
@@ -144,7 +144,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       </section>
 
       <section className="lm-wrap py-[clamp(56px,8vw,104px)]">
-        <SectionHead eyebrow="What approving looks like" title={<>Three steps, about <em>five</em> minutes.</>} className="mb-12" />
+        <SectionHead eyebrow="What approving looks like" title={<>Three steps, about <em>two</em> minutes.</>} className="mb-12" />
         <ol className="grid gap-6 md:grid-cols-3">
           {[
             {
@@ -153,7 +153,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
                 ? "You already have an account with this email."
                 : "We email you a code to confirm the address is yours. That’s how we know it’s really you.",
             },
-            { t: `Add ${child} and sign consent`, b: `${child}’s grade, instrument and level, then the consent form. Lessons unlock the moment you sign.` },
+            { t: `Add ${child} and approve`, b: `${child}’s grade, instrument and level, then one tap to approve. Lessons unlock right away.` },
             { t: "Pick a tutor together", b: "Your best matches appear right away. Request a time, and the tutor is emailed straight away." },
           ].map(({ t, b }, i) => (
             <li key={t} className="rv rounded-[22px] bg-white/60 p-6">
@@ -183,7 +183,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
               },
               {
                 q: `What happens if I don’t approve?`,
-                a: `Nothing. ${child} can’t make an account without you, and we delete this request, including ${child}’s name and note, after 14 days.`,
+                a: `Nothing. ${child} can’t have lessons or message anyone without you, and we delete this request, including ${child}’s name and note, after 14 days.`,
               },
             ]}
           />
@@ -197,7 +197,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
             Say yes to <em>music.</em>
           </>
         }
-        lead="Create your account, add your child, and sign consent. You can change your mind at any time."
+        lead="Create your account, add your child, and tap to approve. You can change your mind at any time."
         micro={`Don’t know ${child}? Ignore this and we’ll delete the request after 14 days.`}
       >
         <LinkButton href={approveHref} size="lg">

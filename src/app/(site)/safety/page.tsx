@@ -15,7 +15,7 @@ export const metadata: Metadata = pageSeo("/safety", "Safety & consent", DESCRIP
 const DETAILS: [string, React.ReactNode][] = [
   [
     "Parent consent is a hard gate",
-    "A parent creates the account and adds their child — a middle schooler who tries to sign up can only send their parent an invitation. The parent’s account is created from a code we email them, so we know the address is theirs, and then they sign the consent form. Until they sign, the student can’t message anyone, request a lesson, or be seen by tutors. The site won’t allow it. The consent covers the online-only format, the no-recording policy, having a parent nearby during lessons, and how concerns are handled.",
+    "A student can register, but the account stays locked and empty until their parent or guardian approves from a private link we email to the parent. A parent can also register their child, after confirming their own email with a code. Until a parent approves, the student can’t tell us anything more about themselves, message anyone, request a lesson, or see or be seen by tutors. With no approval in 14 days, the account is deleted. The site won’t allow it. The consent covers the online-only format, the no-recording policy, having a parent nearby during lessons, and how concerns are handled.",
   ],
   [
     "Tutors are accountable from day one",
@@ -112,11 +112,11 @@ export default function SafetyPage() {
             A parent says yes <em>before anything happens.</em>
           </>
         }
-        lead="Create the account, add your student, and sign the waiver. It takes about three minutes."
+        lead="Confirm your email, add your student, and tap to approve. It takes about two minutes."
         micro="Free · Online · Never recorded"
       >
         <Link href="/signup?role=family" className="lm-btn lm-btn-ink">
-          I’m a parent — get started <ArrowRight className="size-4" />
+          Register as a parent <ArrowRight className="size-4" />
         </Link>
         <Link href="/how-it-works" className="lm-btn lm-btn-glass">
           How it works

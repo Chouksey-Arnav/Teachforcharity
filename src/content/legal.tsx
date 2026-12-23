@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { SITE, contactLine } from "@/lib/site";
+import { TERMS_VERSION } from "./legal-version";
 
 export interface LegalDoc {
   slug: string;
@@ -20,9 +21,12 @@ const EFFECTIVE_V2 = "October 1, 2026";
 const V2 = "2026-09-v2";
 // Terms and Privacy revised for the automated tutor account check (instead of an administrator
 // approving every Tutor), on-site attendance check-ins, truthfulness confirmations, and Tutors
-// proposing lesson times. Must match app_settings.terms_version (migration 20261006000400_legal_v3.sql).
+// proposing lesson times (migration 20261006000400_legal_v3.sql). Still the Tutor Agreement's version.
 const EFFECTIVE_V3 = "October 6, 2026";
 const V3 = "2026-10-v3";
+// Terms and Privacy revised for students registering themselves (locked until a parent approves), one-tap
+// approvals, and signing in with an emailed code. The site tells the database about TERMS_VERSION itself.
+const EFFECTIVE_V4 = "December 23, 2026";
 const N = SITE.name;
 
 const Contact = () => (SITE.contactEmail ? <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a> : <>{contactLine()}</>);
@@ -32,8 +36,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
     slug: "terms",
     title: "Terms of Service",
     summary: "The rules for using the site, for students, parents and tutors alike.",
-    version: V3,
-    effective: EFFECTIVE_V3,
+    version: TERMS_VERSION,
+    effective: EFFECTIVE_V4,
     body: (
       <>
         <p>
@@ -55,18 +59,30 @@ export const LEGAL_DOCS: LegalDoc[] = [
         <ul>
           <li>
             <strong>Parent accounts</strong> are created by a parent or legal guardian (18 or older), who adds and manages up to six
-            Students (middle school students in grades 6–8) and signs the <Link href="/legal/consent">consent form</Link> for each. A
-            Student cannot create their own account; a Student who tries can only ask us to email their parent an invitation. A parent
-            account is created only after the parent enters a code we email to them. Until consent is signed, a Student cannot request
-            lessons, message anyone, or be seen by Tutors.
+            Students (middle school students in grades 6–8) and gives <Link href="/legal/consent">consent</Link> for each. A parent account
+            is created only after the parent enters a code we email to them.
+          </li>
+          <li>
+            <strong>Student accounts</strong> may be started by a middle school student in grades 6–8, who gives their first name and
+            email and a parent or guardian’s name and email, agrees to follow these Terms, and authorizes us to contact that parent or
+            guardian. A Student’s agreement alone does not open the account. Until the parent or guardian gives{" "}
+            <Link href="/legal/consent">consent</Link> from the private link we email them, the Student cannot add a profile, request
+            lessons, message anyone, or see or be seen by Tutors. If no one consents within 14 days, the account and everything in it are
+            deleted. A Student must give their real parent or guardian’s email; approving one’s own account is prohibited and ends it. The
+            parent or guardian who consents agrees to these Terms on the Student’s behalf.
           </li>
           <li>
             <strong>Tutor accounts</strong> are for high school students in grades 9–12. A Tutor must sign the{" "}
             <Link href="/legal/tutor-agreement">Tutor Agreement</Link> and give a parent or guardian’s name and email. That parent or
             guardian must approve the Tutor’s participation from the link we email them, and the Tutor’s account must pass the Program’s
-            automated account check (section 8), before the Tutor is shown to Students. Accounts the check can’t clear are reviewed by a
+            automated account check (section 8), before the Tutor is shown to Students. The Tutor must also add a Google Meet link and the times they are free. Accounts the check can’t clear are reviewed by a
             Program administrator. A parent or guardian can withdraw their approval at any time, which pauses the
             Tutor. Tutors may be paused or removed at any time (see section 8).
+          </li>
+          <li>
+            <strong>Electronic signatures.</strong> When you press a button that says you agree or approve, that press is your electronic
+            signature, with the same effect as signing on paper. We keep the name, date, time, version and browser information with it, and
+            email a copy of a parent’s consent. If you would rather sign on paper, contact <Contact /> first.
           </li>
           <li>
             <strong>Administrators</strong> sign in with a password and a code from an authenticator app.
@@ -130,7 +146,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             someone’s official volunteer record and may lead to removal from the Program; we may tell the nonprofit partner verifying
             hours.
           </li>
-          <li>Keep your password secure and do not share your account. Sign out on shared devices.</li>
+          <li>Keep sign-in codes and any password to yourself and do not share your account. Sign out on shared devices.</li>
           <li>Follow the Messaging Guidelines and Code of Conduct.</li>
           <li>Keep all Program communication on the Program’s messaging system.</li>
           <li>Report any concern immediately using “Report a concern” in your dashboard. In an emergency, call 911 first.</li>
@@ -195,8 +211,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
     slug: "privacy",
     title: "Privacy Policy",
     summary: "What we collect, why, who can see it, and how to delete it.",
-    version: V3,
-    effective: EFFECTIVE_V3,
+    version: TERMS_VERSION,
+    effective: EFFECTIVE_V4,
     body: (
       <>
         <p>
@@ -206,20 +222,22 @@ export const LEGAL_DOCS: LegalDoc[] = [
 
         <h2>Children’s privacy</h2>
         <p>
-          Accounts for middle school Students (who may be under 13) are created by a parent or guardian, not by the Student. If a Student
-          tries to sign up, we ask only for their first name, their parent’s email address and, if they choose, a short note to their
-          parent. We use them once to email the parent an invitation, and delete them after 14 days (or as soon as the parent signs up).
+          Middle school Students may be under 13. A parent or guardian can create the account, or a Student can start one. When a Student
+          starts one, we ask only for what we need to reach their parent: the Student’s first name and email, and their parent or
+          guardian’s name and email. We use these to confirm the Student’s email, ask the parent for consent (with up to a few reminders),
+          and let the Student know the answer. If the parent doesn’t consent within 14 days, we delete all of it.
         </p>
         <ul>
           <li>
-            A parent verifies their email address with a code we send, adds their child, and signs the consent form. Until then, the
-            Student’s information is not shown to any Tutor, and no lessons or messages can happen.
+            We don’t ask a Student for their grade, instruments or anything else until a parent or guardian has consented. Until then, the
+            Student’s information is not shown to any Tutor, and no lessons or messages can happen. We email the parent a confirmation
+            after they consent.
           </li>
           <li>We never ask a Student for a phone number, home address, photo, last name, or birth date.</li>
           <li>
             A parent or guardian can see their child’s profile, lessons, and messages; withdraw consent; report a concern; or ask us to
-            review, correct, or delete information by contacting <Contact />. Parents of older Student accounts created before these
-            changes can also use their private link, and can request a new one on the <Link href="/guardian">parents page</Link>.
+            review, correct, or delete information by contacting <Contact />. Parents of Students who have their own account do this from
+            their private link, where they can also delete the account, and can request a new link on the <Link href="/guardian">parents page</Link>.
           </li>
         </ul>
         <p>
@@ -230,16 +248,16 @@ export const LEGAL_DOCS: LegalDoc[] = [
         <h2>What we collect</h2>
         <h3>Student and parent accounts</h3>
         <ul>
-          <li>If a Student asks us to invite their parent: the Student’s first name, the parent’s email, and any short note the Student
-            adds for their parent (all deleted within 14 days).</li>
-          <li>For a parent account: parent/guardian name, email address, and phone number (so you can be reached during lessons).</li>
+          <li>For a Student who starts their own account: first name and email, and their parent or guardian’s name and email (all deleted
+            after 14 days without consent).</li>
+          <li>For a parent or guardian: name, email address, and, if they choose to give it, a phone number (so they can be reached during
+            lessons).</li>
           <li>
             For each Student: first name, grade, optional school and county, instruments and experience level, learning goals,
             musical interests, learning preferences, and weekly availability. We do not ask for a Student’s last name, photo, or birth date.
           </li>
-          <li>The signed consent form: guardian name, relationship, phone, typed signature, date, and browser information.</li>
-          <li>If a Student chooses to copy a link for their parent instead: the Student’s first name and any short note (deleted within
-            14 days, like an emailed invitation).</li>
+          <li>The record of consent: the parent or guardian’s name, how they approved, the date and time, the version, and browser information.</li>
+          <li>If a Student chooses to text their parent a link instead: the Student’s first name (deleted within 14 days).</li>
         </ul>
         <h3 id="waitlist">Waitlist and contact form (no account needed)</h3>
         <p>
@@ -263,8 +281,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         <ul>
           <li>Name, email, grade, optional school, county, short bio, and optional profile photo.</li>
           <li>Instruments, self-reported skill and ensemble information, teaching preferences, availability, and Google Meet link.</li>
-          <li>Parent/guardian name, email, and optional phone; signed tutor agreement; the parent’s approval (typed name, relationship,
-            date and browser information).</li>
+          <li>Parent/guardian name, email, and optional phone; signed tutor agreement; the parent’s approval (name, date and
+            browser information).</li>
         </ul>
         <h3>Program activity</h3>
         <ul>
@@ -335,7 +353,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             never include message text.
           </li>
           <li>
-            To protect accounts: when you choose a password, we check it against a public list of passwords exposed
+            To protect accounts: we email a code when you sign in without a password. If you choose a password, we check it against a public list of passwords exposed
             in data breaches. Only the first five characters of a one-way hash of it leave our server, never the password itself.
           </li>
           <li>To verify volunteer hours and produce hour records for Tutors.</li>
@@ -376,14 +394,14 @@ export const LEGAL_DOCS: LegalDoc[] = [
         <h2>Security</h2>
         <p>
           Data is encrypted in transit. Access to every record is restricted by database-level rules so users can only see what their role
-          requires. Administrators must sign in with a second factor. No system is perfectly secure; please use a strong, unique password.
+          requires. Administrators must sign in with a second factor. No system is perfectly secure; please keep your email account secure, since sign-in codes go there.
         </p>
 
         <h2>Retention and deletion</h2>
         <p>
           We keep account and lesson records while an account is active so hours can be verified and reported. You can ask us to delete your account and associated
-          information at any time by contacting <Contact />. Invitations a Student asked us to send their parent are deleted after 14
-          days.
+          information at any time by contacting <Contact />. Accounts a Student starts are deleted after 14 days if no parent or guardian
+          consents.
           When an account with lesson history is deleted, we remove the person’s name, contact details, profile, and messages, but keep a
           de-identified lesson record so that a Tutor’s verified volunteer hours remain valid. We may keep limited records where needed for
           safety investigations or legal obligations.
@@ -406,9 +424,12 @@ export const LEGAL_DOCS: LegalDoc[] = [
       <>
         <p>
           Before a Student can request a lesson, message a Tutor, or be seen by Tutors, the Student’s parent or legal guardian (18+) must
-          sign this consent in their parent dashboard. Consent is recorded per Student with the signer’s typed name, relationship, phone
-          number, and the date, and a copy is emailed to them. Consent is given from a parent account whose email address the parent
-          has verified (or from a private link emailed to the parent), and takes effect as soon as it is signed.
+          give this consent, from a parent account whose email address they have verified or from a private link we email them. Pressing the
+          approve button is an electronic signature. Consent is recorded per Student with the parent or guardian’s name, the date and time,
+          and browser information, takes effect at once, and a copy is emailed to them.
+        </p>
+        <p>
+          <em>December 23, 2026: updated how consent is recorded. What a parent agrees to below has not changed.</em>
         </p>
         <h2>By signing, the parent or guardian confirms that:</h2>
         <ol>
@@ -445,8 +466,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         </ol>
         <h2>Withdrawing consent</h2>
         <p>
-          A parent or guardian may withdraw consent at any time from the Students page of the dashboard (or, for older Student accounts,
-          from their private link). Upcoming lessons are cancelled immediately and no new lessons can be requested until consent is signed
+          A parent or guardian may withdraw consent at any time from the Students page of the dashboard (or, for a Student with their own
+          account, from their private link). Upcoming lessons are cancelled immediately and no new lessons can be requested until consent is signed
           again. To permanently delete a Student’s information, contact <Contact />.
         </p>
       </>

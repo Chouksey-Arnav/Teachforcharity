@@ -16,10 +16,10 @@ export default async function NewStudentPage() {
   return (
     <>
       <BackLink href="/dashboard/students" label="Students" />
-      <PageHeader title="Add a student" description="First name, grade, instrument and the waiver. The rest is optional." />
+      <PageHeader title="Add a student" description="First name, grade, instrument, and your approval. The rest is optional." />
       <StudentEditor
         subjects={subjects ?? []}
-        guardian={{ name: viewer.profile.full_name, phone: viewer.profile.phone ?? "" }}
+        guardian={{ name: viewer.profile.full_name }}
         initial={{ id: null, firstName: "", grade: null, county: "", school: "", goals: [], interests: [], learningStyle: null, explainStyle: null, preferredMinutes: 45, notes: "", availability: [], instruments: [], consented: false }}
       />
     </>

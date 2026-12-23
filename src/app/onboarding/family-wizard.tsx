@@ -1,21 +1,22 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ArrowRight, Clock, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { LinkButton } from "@/components/ui/button";
 import { WizardShell } from "./wizard-shell";
 import { PARENT_PHASES, parentPhase } from "@/components/forms/parent-journey";
-import { Checkbox, Field, Input } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
 import type { SubjectOption } from "@/components/forms/instrument-picker";
 import {
   StudentInstrumentsEditor,
   studentInstrumentsError,
   type StudentInstrumentItem,
 } from "@/components/forms/student-instruments";
-import { ConsentForm, consentError, type ConsentValues } from "@/components/forms/consent-form";
+import { ApprovalStatement, ConsentTerms } from "@/components/forms/consent-form";
+import { SigningAs } from "@/components/forms/signing-as";
+import { GradePicker } from "@/components/forms/grade-picker";
 import { ABOUT_MAX } from "@/lib/constants";
-import { saveFamilyAbout, saveStudentBasics, saveStudentInstruments, signConsent } from "@/app/actions/onboarding";
+import { approveStudent, saveStudentBasics, saveStudentInstruments } from "@/app/actions/onboarding";
 import type { ActionState } from "@/lib/errors";
 import { cn } from "@/lib/cn";
 
@@ -32,7 +33,7 @@ interface StudentState {
 }
 
 /**
- * The two-to-three-minute sign-up: who is it for, what do they play, sign the waiver.
+ * The two-minute sign-up: who is it for, what do they play, one tap to approve.
  * Only what's needed to match is asked. Goals, learning style and free times are
  * optional afterwards (BetterMatches on Home links to them).
  */
@@ -57,15 +58,8 @@ export function FamilyWizard({
   // "Not eligible yet" answers: shown with a way onto the waitlist instead of a dead end, and never saved.
   const [tooYoung, setTooYoung] = useState(false);
   const [outsideNc, setOutsideNc] = useState(false);
-  const [agreed, setAgreed] = useState(false);
   const [s, setS] = useState<StudentState>(student ?? { id: null, firstName: invitedChild ?? "", grade: null, county: "", school: "", about: "", instruments: [] });
-  const [consent, setConsent] = useState<ConsentValues>({
-    guardianName: profile.fullName,
-    relationship: "",
-    phone: profile.phone,
-    signature: "",
-    acks: [false, false, false, false, false, false],
-  });
+  const [guardian, setGuardian] = useState(profile);
 
   const name = s.firstName.trim() || "your student";
   const go = (n: number) => {
@@ -108,28 +102,11 @@ export function FamilyWizard({
           () => go(2),
         );
       }
-      case 2: {
-        const e = consentError(consent);
-        if (e) return setError(e);
-        if (!agreed) return setError("Please confirm you’re the parent or legal guardian and agree to the Terms.");
+      case 2:
         return run(
-          async () => {
-            const about = await saveFamilyAbout({ fullName: consent.guardianName, phone: consent.phone, isGuardian: true, acceptTerms: true });
-            if (about && !about.ok) return about;
-            return signConsent({
-              studentId: s.id!,
-              guardianName: consent.guardianName,
-              relationship: consent.relationship,
-              phone: consent.phone,
-              signature: consent.signature,
-              acks: { onlineOnly: true, noRecording: true, reachable: true, incidentProcess: true, freeNoPayment: true, messagingMonitoring: true },
-              userAgent: navigator.userAgent,
-              finishOnboarding: true,
-            });
-          },
+          () => approveStudent({ studentId: s.id!, fullName: guardian.fullName, phone: guardian.phone, finishOnboarding: true }),
           () => router.push("/dashboard/tutors?welcome=1"),
         );
-      }
     }
   };
 
@@ -140,11 +117,6 @@ export function FamilyWizard({
     return (
       <WizardShell
         {...shared}
-        intro={
-          <div className="mb-8 flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm text-muted ring-1 ring-line sm:w-fit">
-            <Clock className="size-4 text-brass-600" /> About 2 minutes left · three quick screens
-          </div>
-        }
         title="Who’s taking lessons?"
         description="First name only. We never ask for a student’s last name or photo."
       >
@@ -153,28 +125,15 @@ export function FamilyWizard({
             <Input id="firstName" value={s.firstName} onChange={(e) => setS({ ...s, firstName: e.target.value })} autoComplete="off" maxLength={40} />
           </Field>
           <div>
-            <p className="text-sm font-medium" id="grade-label">
-              Grade this school year
-            </p>
-            <div className="mt-2 grid grid-cols-3 gap-2 sm:max-w-sm" role="group" aria-labelledby="grade-label">
-              {[6, 7, 8].map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  aria-pressed={!tooYoung && s.grade === g}
-                  onClick={() => {
-                    setTooYoung(false);
-                    setS({ ...s, grade: g });
-                  }}
-                  className={cn(
-                    "h-14 rounded-xl border text-lg font-medium transition",
-                    !tooYoung && s.grade === g ? "border-ink bg-ink text-cream" : "border-line bg-card hover:border-line-2",
-                  )}
-                >
-                  {g}th
-                </button>
-              ))}
-            </div>
+            <GradePicker
+              label="Grade this school year"
+              grades={[6, 7, 8]}
+              value={tooYoung ? null : s.grade}
+              onChange={(g) => {
+                setTooYoung(false);
+                setS({ ...s, grade: g });
+              }}
+            />
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
               <button
                 type="button"
@@ -230,42 +189,23 @@ export function FamilyWizard({
     );
 
   return (
-    <WizardShell
-      {...shared}
-      nextLabel="Sign & find tutors"
-      title="Sign the parent waiver"
-      description={`A parent or guardian signs this before ${name} can have a lesson.`}
-      intro={
-        <div className="mb-8 flex items-start gap-3 rounded-2xl border border-pine-200 bg-pine-50 p-4 text-sm text-pine-800">
-          <ShieldCheck className="mt-0.5 size-5 shrink-0" />
-          Last step. Right after you sign, you’ll see {name}’s tutor matches.
-        </div>
-      }
-    >
-      <ConsentForm
-        studentName={name}
-        value={consent}
-        onChange={setConsent}
-        footer={
-          <Checkbox
-            checked={agreed}
-            onChange={(e) => setAgreed(e.target.checked)}
-            label={
-              <>
-                I’m {name === "your student" ? "the student" : name}’s parent or legal guardian, I’m 18 or older, and I agree to the{" "}
-                <Link href="/legal/terms" target="_blank" className="text-pine-700 underline underline-offset-2">
-                  Terms of Service
-                </Link>{" "}
-                and{" "}
-                <Link href="/legal/privacy" target="_blank" className="text-pine-700 underline underline-offset-2">
-                  Privacy Policy
-                </Link>
-                .
-              </>
-            }
+    <WizardShell {...shared} signing nextLabel="I approve" title="One tap to approve" description={`Then you’ll see ${name}’s tutor matches.`}>
+      <div className="space-y-5">
+        <ConsentTerms studentName={name} />
+        <SigningAs id="g-name" name={guardian.fullName} onChange={(fullName) => setGuardian({ ...guardian, fullName })} />
+        <Field label="Best number to reach you during lessons" htmlFor="gphone" optional hint="Only the program team can see it. Tutors never do.">
+          <Input
+            id="gphone"
+            type="tel"
+            inputMode="tel"
+            value={guardian.phone}
+            onChange={(e) => setGuardian({ ...guardian, phone: e.target.value })}
+            autoComplete="tel"
+            placeholder="(919) 555-0123"
           />
-        }
-      />
+        </Field>
+        <ApprovalStatement studentName={name} />
+      </div>
     </WizardShell>
   );
 }

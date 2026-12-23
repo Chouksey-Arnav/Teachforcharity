@@ -69,9 +69,9 @@ export default async function ProfilePage() {
             <AvatarUpload userId={viewer.id} name={p.full_name} path={p.avatar_path} />
             <AccountForm role={viewer.role} kind={viewer.profile.account_kind} initial={{ fullName: p.full_name, phone: p.phone ?? "", emailNotifications: p.email_notifications, weeklyDigest: p.weekly_digest }} />
             <p className="text-sm text-muted">
-              Need to change your email or delete your account? Contact the program administrator. To change your password, use{" "}
+              Need to change your email or delete your account? Contact the program administrator. You sign in with a code we email you. If you’d rather use a password too, you can{" "}
               <Link href="/forgot-password" className="text-pine-700 underline underline-offset-2">
-                reset password
+                set or change one
               </Link>
               .
             </p>
@@ -90,7 +90,7 @@ export default async function ProfilePage() {
           <h2 className="display text-3xl">Security</h2>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
             We email you when your account is signed in to from a new device. If you signed in on a shared or lost device, sign out everywhere —
-            you’ll need your password again on every device, including this one.
+            you’ll need to sign in again on every device, including this one.
           </p>
           <form action={signOutEverywhere} className="mt-5">
             <Submit variant="secondary" pendingText="Signing out…">

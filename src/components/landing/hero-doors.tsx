@@ -4,31 +4,28 @@ import { cn } from "@/lib/cn";
 import s from "./landing.module.css";
 
 /**
- * One way in for each person the program serves, each saying what they get. The parent comes first: they're the
- * one who has to say yes, and a student's door only sends their parent an invitation.
+ * One way in for each person the program serves, in the same words and order as the bar at the top of the page,
+ * each saying what they get.
  */
 const DOORS = [
-  { href: "/signup?role=family", icon: Users, who: "I’m a parent", what: "Sign up my middle schooler. Nothing happens without my OK.", tone: s.doorPeach, lead: true },
-  { href: "/signup?role=student", icon: Music2, who: "I’m a middle schooler", what: "Ask my parent to sign me up for free lessons", tone: s.doorMint, lead: false },
-  { href: "/signup?role=tutor", icon: GraduationCap, who: "I’m a high school musician", what: "Teach and earn verified volunteer hours", tone: s.doorLilac, lead: false },
+  { href: "/signup?role=student", icon: Music2, who: "Register as a student", what: "Grades 6–8. Free lessons once my parent says yes.", tone: s.doorMint },
+  { href: "/signup?role=family", icon: Users, who: "Register as a parent", what: "Sign up my middle schooler and approve in one tap.", tone: s.doorPeach },
+  { href: "/signup?role=tutor", icon: GraduationCap, who: "Register as a tutor", what: "Grades 9–12. Teach and earn verified volunteer hours.", tone: s.doorLilac },
 ];
 
 export function HeroDoors() {
   return (
     <nav aria-label="Sign up" className={cn(s.doorsWrap, "animate-rise [animation-delay:180ms]")}>
-      <p className={s.doorsLabel}>Start here · free · about three minutes</p>
+      <p className={s.doorsLabel}>Start here · free · a couple of minutes</p>
       <ul className={s.doors}>
-        {DOORS.map(({ href, icon: Icon, who, what, tone, lead }, n) => (
-          <li key={href} className={cn("animate-rise", lead && s.doorLead)} style={{ animationDelay: `${240 + n * 70}ms` }}>
+        {DOORS.map(({ href, icon: Icon, who, what, tone }, n) => (
+          <li key={href} className="animate-rise" style={{ animationDelay: `${240 + n * 70}ms` }}>
             <Link href={href} className={s.door}>
               <span className={cn(s.doorIcon, tone)} aria-hidden>
                 <Icon className="size-[19px]" strokeWidth={1.9} />
               </span>
               <span className={s.doorText}>
-                <b>
-                  {who}
-                  {lead && <span className={s.doorTag}>Most families start here</span>}
-                </b>
+                <b>{who}</b>
                 <span>{what}</span>
               </span>
               <span className={s.doorGo} aria-hidden>

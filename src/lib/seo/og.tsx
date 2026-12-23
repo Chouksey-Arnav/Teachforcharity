@@ -113,7 +113,7 @@ export const OG_PAGES = {
   about: { eyebrow: "About us", title: [{ text: "Who runs Teach for a Cause, and " }, { text: "why.", em: true }] },
   contact: { eyebrow: "Contact", title: [{ text: "Questions or a concern? " }, { text: "Reach a person.", em: true }] },
   waitlist: { eyebrow: "Waitlist", title: [{ text: "No tutor for your instrument yet? " }, { text: "We’ll email you.", em: true }], size: 78 },
-  signup: { eyebrow: "Get started", title: [{ text: "Free lessons start with a " }, { text: "parent’s yes.", em: true }] },
+  signup: { eyebrow: "Register", title: [{ text: "Free lessons start with a " }, { text: "parent’s yes.", em: true }] },
 } satisfies Record<string, { eyebrow: string; title: OgTitle; size?: number }>;
 
 export const ogAlt = (key: keyof typeof OG_PAGES) => `${SITE.name}: ${OG_PAGES[key].title.map((p) => p.text).join("")}`;

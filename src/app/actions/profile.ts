@@ -51,8 +51,6 @@ export async function updateAccount(input: z.input<typeof account>): Promise<Act
   const { supabase, uid } = await session();
   const { data: me } = await supabase.from("profiles").select("role, account_kind").eq("id", uid).single();
   const student = me?.account_kind === "student";
-  if (me?.account_kind === "parent" && !p.data.phone)
-    return { ok: false, error: { message: "Families need a phone number so a parent can be reached during lessons." } };
   // Never store a child's phone number: the parent's number lives on the consent form.
   const { error } = await supabase
     .from("profiles")

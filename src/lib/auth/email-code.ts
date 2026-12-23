@@ -8,14 +8,14 @@ import { renderEmail } from "../email/templates";
 import { toActionError, type ActionError } from "../errors";
 
 /**
- * Sign-up and password-reset codes, delivered by the app's own email provider
+ * Sign-up, sign-in and password-reset codes, delivered by the app's own email provider
  * (Nodemailer or Brevo) instead of Supabase Auth's mailer.
  *
  * Only an HMAC of each code is stored (keyed with the service-role key, which
  * never leaves the server), so a database leak doesn't reveal live codes.
  * Rate limits and the 5-attempt lockout live in the database functions.
  */
-export type CodePurpose = "signup" | "reset";
+export type CodePurpose = "signup" | "reset" | "signin";
 export type CodeCheck = "ok" | "invalid" | "expired" | "locked" | "missing";
 
 export const CODE_LENGTH = 6;
@@ -63,8 +63,8 @@ export function serviceOrNull() {
 
 /**
  * Issues a code and emails it. When `deliver` is false the code is issued
- * (so rate limits behave identically) but nothing is sent — used for password
- * resets on emails with no account, so responses don't reveal who has one.
+ * (so rate limits behave identically) but nothing is sent — used for sign-ins and
+ * password resets on emails with no account, so responses don't reveal who has one.
  */
 export async function sendEmailCode(opts: {
   email: string;
@@ -158,6 +158,24 @@ export async function sendAccountExistsNotice(email: string): Promise<{ ok: true
     await emailProvider().send({ to: email.trim().toLowerCase(), toName: null, email: rendered! });
   } catch (e) {
     console.error("[auth] could not send account-exists notice:", e instanceof Error ? e.message : e);
+  }
+  return { ok: true };
+}
+
+/**
+ * Signing in with an email that has no account: the page behaves the same (a code is
+ * issued under the same limits, and nothing says the account is missing), and the inbox
+ * owner is told there's no account yet and how to register, so nobody waits for a code
+ * that isn't coming.
+ */
+export async function sendNoAccountNotice(email: string): Promise<{ ok: true } | { ok: false; error: ActionError }> {
+  const issued = await sendEmailCode({ email, purpose: "signin", deliver: false });
+  if (!issued.ok) return issued;
+  const rendered = renderEmail("no_account", { recipient_first: "" });
+  try {
+    await emailProvider().send({ to: email.trim().toLowerCase(), toName: null, email: rendered! });
+  } catch (e) {
+    console.error("[auth] could not send no-account notice:", e instanceof Error ? e.message : e);
   }
   return { ok: true };
 }

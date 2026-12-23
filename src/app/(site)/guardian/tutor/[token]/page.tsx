@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { EyeOff, MessageSquareLock, ShieldCheck, Siren, Users, Wifi } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Notice } from "@/components/ui/notice";
@@ -70,60 +69,39 @@ export default async function TutorGuardianPage({ params }: PageProps<"/guardian
         <p className="mt-4 text-[17px] leading-relaxed text-muted">
           {d.tutor_name}
           {d.grade ? `, a ${d.grade}th grader${d.school ? ` at ${d.school}` : ""},` : ""} signed up to teach{" "}
-          {d.instruments.length ? d.instruments.join(" and ") : "music"} to middle schoolers for free. Tutors are minors too, so they can’t teach until a
-          parent or guardian approves.
+          {d.instruments.length ? d.instruments.join(" and ") : "music"} to middle schoolers for free. Tutors are minors too, so {first} can’t teach until you
+          approve. It takes one tap.
         </p>
       )}
 
       {!d.approved_at && (
         <>
-          <section className="mt-10">
-            <h2 className="display text-3xl">What volunteering involves</h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <section className="mt-8 rounded-3xl border border-line bg-paper-2/50 p-4 sm:p-8">
+            <h2 className="display text-3xl">{d.withdrawn ? `Changed your mind? Approve ${first} again` : "What volunteering involves"}</h2>
+            <ul className="mb-6 mt-5 divide-y divide-line rounded-2xl border border-line bg-card">
               {[
-                { icon: Users, t: "One-on-one with a middle schooler", b: "Lessons are 30–60 minutes with a student in grades 6–8, whose parent created their account from a verified email and signed consent." },
+                { icon: Users, t: "One-on-one with a middle schooler", b: "Lessons are 30–60 minutes with a student in grades 6–8 whose parent or guardian has approved." },
                 { icon: Wifi, t: "Online only", b: "Lessons use your teen’s Google Meet link, which is only shown during the lesson. Never in person." },
                 { icon: EyeOff, t: "Never recorded", b: "The site has no recording, and tutors agree never to record or screenshot lessons." },
                 { icon: MessageSquareLock, t: "Monitored messages", b: "All messages stay on the site. Contact info is blocked and our safety scanner checks every message." },
                 { icon: Siren, t: "Reports pause tutors", b: "Any safety report from a family pauses the tutor instantly while the program team reviews it." },
                 { icon: ShieldCheck, t: "Verified volunteer hours", b: "Hours count only after the family confirms and our partner nonprofit verifies each lesson." },
               ].map(({ icon: Icon, t, b }) => (
-                <div key={t} className="flex gap-3 rounded-2xl border border-line bg-card p-4">
-                  <Icon className="mt-0.5 size-5 shrink-0 text-pine-700" strokeWidth={1.8} />
-                  <div>
-                    <p className="font-semibold">{t}</p>
-                    <p className="mt-0.5 text-[14px] leading-relaxed text-muted">{b}</p>
-                  </div>
-                </div>
+                <li key={t} className="flex gap-3 px-4 py-3 sm:px-5">
+                  <Icon className="mt-0.5 size-5 shrink-0 text-pine-700" strokeWidth={1.8} aria-hidden />
+                  <p className="text-[14px] leading-relaxed text-muted">
+                    <strong className="font-semibold text-ink">{t}.</strong> {b}
+                  </p>
+                </li>
               ))}
-            </div>
-            <p className="mt-4 text-sm text-muted">
-              Please read the{" "}
-              <Link href="/legal/tutor-agreement" className="text-pine-700 underline underline-offset-2" target="_blank">
-                Tutor Agreement
-              </Link>{" "}
-              {first} signed, the{" "}
-              <Link href="/legal/code-of-conduct" className="text-pine-700 underline underline-offset-2" target="_blank">
-                Code of Conduct
-              </Link>
-              , and our{" "}
-              <Link href="/safety" className="text-pine-700 underline underline-offset-2" target="_blank">
-                safety policy
-              </Link>
-              .
-            </p>
+            </ul>
+            <TutorGuardianApprove token={token} tutorFirst={first} guardianName={d.guardian_name ?? ""} />
           </section>
-          <section className="mt-10 rounded-3xl border border-line bg-paper-2/50 p-5 sm:p-8">
-            <h2 className="display text-3xl">{d.withdrawn ? `Changed your mind? Approve ${first} again` : `Approve ${first}`}</h2>
-            <p className="mt-2 text-sm text-muted">
-              {d.withdrawn
-                ? `The profile stays paused until the program team reviews it and turns it back on.`
-                : `Takes about two minutes. If you don’t want ${first} to volunteer, just ignore the email — the profile stays hidden.`}
-            </p>
-            <div className="mt-6">
-              <TutorGuardianApprove token={token} tutorFirst={first} guardianName={d.guardian_name ?? ""} />
-            </div>
-          </section>
+          <p className="mt-5 text-sm text-muted">
+            {d.withdrawn
+              ? "The profile stays paused until the program team reviews it and turns it back on."
+              : `If you don’t want ${first} to volunteer, just ignore the email. The profile stays hidden.`}
+          </p>
         </>
       )}
 

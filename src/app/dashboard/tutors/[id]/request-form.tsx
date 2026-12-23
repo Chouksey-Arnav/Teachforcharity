@@ -142,7 +142,7 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
         : student?.consent === "none"
           ? isStudent
             ? "You can book once your parent approves your account."
-            : `Sign the consent form for ${student?.name} to book.`
+            : `Approve lessons for ${student?.name} to book.`
           : room === 0
             ? `${isStudent ? "You have" : `${student?.name} has`} ${MAX_UPCOMING} lessons booked ahead with ${tutorFirst}, the most at once. Book the next one after ${isStudent ? "your" : "their"} next lesson.`
             : null;

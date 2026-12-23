@@ -9,6 +9,7 @@ import {
   getCurrentTutorIds,
   getFamilyStudents,
   getMySessions,
+  getKeptTutorIds,
   getOpenSlotsByTutor,
   searchTutors,
   studentBusy,
@@ -111,12 +112,13 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
 
   async function MatchesView({ s, targetId }: { s: FamilyStudent; targetId: string }) {
     const t = s.subjects.find((x) => x.subject_id === targetId)!;
-    const [cands, current, mine] = await Promise.all([
+    const [cands, current, mine, kept] = await Promise.all([
       getCandidates(supabase, t.subject_id),
       getCurrentTutorIds(supabase, s.id),
       getMySessions(supabase, "upcoming", 200),
+      getKeptTutorIds(supabase, s.id),
     ]);
-    const matches = matchTutors(toStudentProfile(s, current), t.subject_id, cands);
+    const matches = matchTutors(toStudentProfile(s, current, kept), t.subject_id, cands);
     const byId = new Map(cands.map((c) => [c.tutorId, c]));
     const consent = consentState(s);
     const slots = await getOpenSlotsByTutor(
@@ -200,18 +202,19 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
               Look around and find tutors you like. You can book as soon as your parent approves your account from the email we sent them.
             </Notice>
           ) : (
-            <Notice tone="warning" className="mb-6" title="Consent needed before requesting lessons" action={<LinkButton href="/dashboard/students" size="sm" variant="secondary">Sign</LinkButton>}>
-              You can look around, but a parent or guardian must sign the consent form before requesting a lesson.
+            <Notice tone="warning" className="mb-6" title="Your approval is needed first" action={<LinkButton href="/dashboard/students" size="sm" variant="secondary">Approve</LinkButton>}>
+              You can look around, but a parent or guardian must approve before requesting a lesson.
             </Notice>
           ))}
 
         {sp.welcome && consent !== "none" && (
           <Notice tone="success" className="mb-6" title="You’re all set!">
             {nobodyOpen
-              ? `The waiver is signed. No ${t.name.toLowerCase()} tutor has room right now, so tap the button below and we’ll email you the moment one does.`
-              : "The waiver is signed, so you can book now. Tap an open time on any tutor below."}
+              ? `No ${t.name.toLowerCase()} tutor has room right now, so tap the button below and we’ll email you the moment one does.`
+              : "Everything’s approved, so you can book now. Tap an open time on any tutor below."}
           </Notice>
         )}
+        <BetterMatches student={s} isStudent={isStudent} />
         {matches.length === 0 ? (
           <Empty title={`No ${t.name.toLowerCase()} tutors yet`}>
             We don’t have an approved tutor for {t.name.toLowerCase()} yet. The program team can see that {isStudent ? "you’re" : `${s.first_name} is`} waiting and
@@ -227,9 +230,6 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
               </div>
             )}
             <TutorExplorer items={items} initial={initial} youLabel={isStudent ? "your" : `${s.first_name}’s`} hasTimes={s.availability.length > 0} />
-            <div className="mt-6">
-              <BetterMatches student={s} isStudent={isStudent} />
-            </div>
           </>
         )}
       </>

@@ -239,14 +239,14 @@ export default async function HomePage() {
               The next great player is <em>one lesson</em> away.
             </h2>
             <p className="lm-sub mx-auto mt-5 max-w-xl">
-              A parent’s sign-up takes about three minutes. Students get matched with a tutor; tutors get a real way to give back with the thing they’re best at.
+              Registering takes a couple of minutes, and a parent approves with one tap. Students get matched with a tutor; tutors get a real way to give back with the thing they’re best at.
             </p>
             <div className={s.ctaBtns}>
               <Link href="/signup?role=family" className="lm-btn lm-btn-ink">
-                <Users className="size-4" /> I’m a parent
+                <Users className="size-4" /> Register as a parent
               </Link>
               <Link href="/signup?role=student" className="lm-btn lm-btn-glass">
-                <Music2 className="size-4" /> I’m a middle schooler
+                <Music2 className="size-4" /> Register as a student
               </Link>
               <Link href="/signup?role=tutor" className="lm-btn lm-btn-glass">
                 <GraduationCap className="size-4" /> I’m a high school musician

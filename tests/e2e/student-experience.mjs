@@ -145,8 +145,12 @@ try {
     await page.locator("#book").getByText("Book a lesson with Jordan").waitFor();
     await noSideScroll("tutor profile");
     // The form comes right after who the tutor is. Scrolled past it, into the details, a Book bar stays in reach and jumps back.
-    await page.mouse.wheel(0, 5000);
+    // (Scroll again if the page change reset the scroll position under us.)
     const bar = page.getByRole("link", { name: "Book", exact: true });
+    for (let i = 0; i < 10 && !(await bar.isVisible()); i++) {
+      await page.mouse.wheel(0, 5000);
+      await page.waitForTimeout(500);
+    }
     await bar.waitFor({ state: "visible" });
     await bar.click();
     await page.waitForFunction(() => {

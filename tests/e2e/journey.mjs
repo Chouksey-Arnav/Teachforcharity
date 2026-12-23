@@ -3,8 +3,8 @@
 // parent → parent onboards; weekly lessons from open times → tutor suggests a new time → family
 // accepts; joining only in the window; truthful log with a practice plan → on-site check-in ("was your tutor
 // there?", no email) → tutor sees "you're good to go" → partner certifies → public verification page.
-import { BASE, PW, adminLogin, browser, clearInbox, codeIn, forgetAdminSecret, login, shot, sql, step, waitForEmail } from "./common.mjs";
-import { tutorOnboard, tutorParentApproves } from "./flows.mjs";
+import { BASE, adminLogin, browser, clearInbox, forgetAdminSecret, login, shot, sql, step, waitForEmail } from "./common.mjs";
+import { tutorOnboard, tutorParentApproves, parentOnboards, parentSignsUp, studentTextsParent } from "./flows.mjs";
 
 const b = await browser();
 const expect = (cond, msg) => {
@@ -32,48 +32,12 @@ try {
   step("tutor Maya live (parent approved, automated account check verified; no admin)");
 
   // ---------- Family: student asks, parent signs up from the invitation page, onboards ----------
-  {
-    const kid = await (await b.newContext()).newPage();
-    await kid.goto(`${BASE}/signup?role=student`);
-    await kid.getByLabel("Your first name").fill("Leo");
-    await kid.getByLabel("Your parent or guardian’s email").fill(mom);
-    await kid.getByRole("button", { name: "Email my parent" }).click();
-    await kid.getByText("We emailed your parent!").waitFor();
-    await kid.context().close();
-  }
-  const invite = await waitForEmail(mom, /asking you to approve/);
-  const href = invite.html.match(/href="([^"]*\/invite\/[0-9a-f]{64})"/)?.[1];
+  const href = await studentTextsParent(b, "Leo");
   const fctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
   const fam = await fctx.newPage();
   fam.on("pageerror", (e) => console.log("  [pageerror]", e.message));
-  await fam.goto(href);
-  await fam.getByRole("link", { name: "Approve Leo" }).first().click();
-  await fam.waitForURL("**/signup?**");
-  await fam.getByLabel(/Your name/).fill("Dana Parent");
-  await fam.getByLabel("Password", { exact: true }).fill(PW);
-  await fam.getByRole("checkbox").check();
-  await fam.getByRole("button", { name: "Continue" }).click();
-  await fam.getByLabel("Verification code").fill(codeIn(await waitForEmail(mom, /is your .* code/)));
-  await fam.waitForURL("**/onboarding", { timeout: 20000 });
-  await fam.getByRole("button", { name: "7th" }).click();
-  await fam.getByLabel(/One sentence about/).fill("Shy at first, loves movie music.");
-  await fam.getByRole("button", { name: /Continue/ }).click();
-  await fam.getByPlaceholder(/Search or type an instrument/).fill("clarinet");
-  await fam.getByRole("button", { name: "Clarinet", exact: true }).click();
-  await fam.getByText("Developing", { exact: true }).click();
-  await fam.getByRole("button", { name: /Continue/ }).click();
-  await fam.getByText(/Lessons need an instrument at home/).waitFor();
-  await fam.getByRole("checkbox", { name: /have this instrument at home/ }).check();
-  await fam.getByRole("button", { name: /Continue/ }).click();
-  await fam.getByRole("button", { name: "Check all" }).click();
-  await fam.getByLabel("Relationship to student").selectOption("Mother");
-  await fam.getByLabel(/reachable at during lessons/).fill("919-555-0100");
-  await fam.getByRole("button", { name: /Sign & find tutors/ }).click();
-  await fam.getByText(/Type your full name in the signature box/).waitFor(); // says what's missing
-  await fam.getByLabel("Signature").fill("Dana Parent");
-  await fam.getByRole("checkbox", { name: /parent or legal guardian/ }).check();
-  await fam.getByRole("button", { name: /Sign & find tutors/ }).click();
-  await fam.waitForURL("**/dashboard/**", { timeout: 20000 });
+  await parentSignsUp(fam, href, { first: "Leo", name: "Dana Parent", email: mom });
+  await parentOnboards(fam, { phone: "919-555-0100" });
   step("family onboarded (invited by the student); consent active at once");
 
   // ---------- Weekly lessons from open times ----------

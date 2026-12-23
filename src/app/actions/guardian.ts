@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { toActionError, type ActionState } from "@/lib/errors";
@@ -21,48 +22,35 @@ const phone = z
     const d = s.replace(/\D/g, "").slice(-10);
     return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
   });
-const BAD_LINK: ActionState = { ok: false, error: { message: "This link has expired. Ask for a new one below.", code: "INVALID_LINK" } };
+const BAD_LINK: ActionState<never> = { ok: false, error: { message: "This link has expired. Ask for a new one below.", code: "INVALID_LINK" } };
 
-const consentInput = z.object({
-  token,
-  guardianName: z.string().trim().min(2, "Enter your full name.").max(120),
-  relationship: z.string().trim().min(2, "Enter your relationship to the student.").max(40),
-  phone,
-  signature: z.string().trim().min(2, "Type your full name to sign.").max(120),
-  adultGuardian: z.literal(true, { message: "Please confirm you're the parent or legal guardian and 18 or older." }),
-  acks: z.array(z.literal(true)).length(6, "Please check every box to give consent."),
-  userAgent: z.string().max(400).optional(),
-});
+const approval = z.object({ token, name: z.string().trim().min(2, "Enter your full name.").max(120) });
 
-export async function guardianSignConsent(input: z.input<typeof consentInput>): Promise<ActionState> {
-  const p = consentInput.safeParse(input);
-  if (!p.success) {
-    if (p.error.issues.some((i) => i.path[0] === "token")) return BAD_LINK;
-    const acks = p.error.issues.some((i) => i.path[0] === "acks");
-    return { ok: false, error: { message: acks ? "Please check every box to give consent." : p.error.issues[0].message } };
-  }
-  if (p.data.signature.toLowerCase() !== p.data.guardianName.toLowerCase())
-    return { ok: false, error: { message: "Your signature must match your full name exactly." } };
+/** The browser that pressed the button, kept with the approval. Read from the request, not sent by the page. */
+const userAgent = async () => (await headers()).get("user-agent")?.slice(0, 400);
+
+/** A student's parent presses "I approve". The button is the signature (the page shows every term above it). */
+export async function guardianApprove(input: z.input<typeof approval>): Promise<ActionState> {
+  const p = approval.safeParse(input);
+  if (!p.success) return p.error.issues.some((i) => i.path[0] === "token") ? BAD_LINK : { ok: false, error: { message: p.error.issues[0].message } };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("guardian_sign_consent", {
-    p_token: p.data.token,
-    p_guardian_name: p.data.guardianName,
-    p_relationship: p.data.relationship,
-    p_phone: p.data.phone,
-    p_signature: p.data.signature,
-    p_adult_guardian: true,
-    p_online_only: true,
-    p_no_recording: true,
-    p_reachable: true,
-    p_incident_process: true,
-    p_free_no_payment: true,
-    p_messaging_monitoring: true,
-    p_user_agent: p.data.userAgent,
-  });
+  const { error } = await supabase.rpc("guardian_approve", { p_token: p.data.token, p_name: p.data.name, p_user_agent: await userAgent() });
   if (error) return { ok: false, error: toActionError(error) };
   kickEmails();
   revalidatePath(`/guardian/${p.data.token}`);
-  return { ok: true, message: "Thank you — consent is on file. We emailed you a copy." };
+  return { ok: true };
+}
+
+/** Asked after approving, and optional: the number we'd call if something came up during a lesson. */
+export async function guardianSetPhone(input: { token: string; phone: string }): Promise<ActionState> {
+  if (!token.safeParse(input.token).success) return BAD_LINK;
+  const p = phone.safeParse(input.phone);
+  if (!p.success) return { ok: false, error: { message: p.error.issues[0].message } };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("guardian_set_phone", { p_token: input.token, p_phone: p.data });
+  if (error) return { ok: false, error: toActionError(error) };
+  revalidatePath(`/guardian/${input.token}`);
+  return { ok: true, message: "Saved. Only the program team can see it." };
 }
 
 export async function guardianRevoke(input: { token: string }): Promise<ActionState> {
@@ -127,32 +115,12 @@ export async function guardianRequestLink(_: ActionState, form: FormData): Promi
 // ---------------------------------------------------------------------------
 // Parents of tutors: approve (or withdraw approval for) their teen volunteering
 // ---------------------------------------------------------------------------
-const tutorApproval = z.object({
-  token,
-  name: z.string().trim().min(2, "Enter your full name.").max(120),
-  relationship: z.string().trim().min(2, "Enter your relationship to the tutor.").max(40),
-  signature: z.string().trim().min(2, "Type your full name to sign.").max(120),
-  adultGuardian: z.literal(true, { message: "Please confirm you're the parent or legal guardian and 18 or older." }),
-  readAgreement: z.literal(true, { message: "Please confirm you've read the Tutor Agreement." }),
-  understandsFormat: z.literal(true, { message: "Please confirm you understand how lessons work." }),
-});
-
-export async function tutorGuardianApprove(input: z.input<typeof tutorApproval>): Promise<ActionState<{ status: string }>> {
-  const p = tutorApproval.safeParse(input);
-  if (!p.success) {
-    if (p.error.issues.some((i) => i.path[0] === "token")) return BAD_LINK;
-    return { ok: false, error: { message: p.error.issues[0].message } };
-  }
+/** A tutor's parent presses "I approve". Same idea: the button is the signature. */
+export async function tutorGuardianApprove(input: z.input<typeof approval>): Promise<ActionState<{ status: string }>> {
+  const p = approval.safeParse(input);
+  if (!p.success) return p.error.issues.some((i) => i.path[0] === "token") ? BAD_LINK : { ok: false, error: { message: p.error.issues[0].message } };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("tutor_guardian_approve", {
-    p_token: p.data.token,
-    p_name: p.data.name,
-    p_relationship: p.data.relationship,
-    p_signature: p.data.signature,
-    p_adult_guardian: true,
-    p_read_agreement: true,
-    p_understands_format: true,
-  });
+  const { data, error } = await supabase.rpc("tutor_guardian_approve_tap", { p_token: p.data.token, p_name: p.data.name, p_user_agent: await userAgent() });
   if (error) return { ok: false, error: toActionError(error) };
   kickEmails();
   // The parent's approval is the last human step: the account check can now put the tutor live.

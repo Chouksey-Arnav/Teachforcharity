@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Stepper } from "@/components/forms/stepper";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { cn } from "@/lib/cn";
 
 export function WizardShell({
   steps,
@@ -18,6 +19,7 @@ export function WizardShell({
   nextLabel = "Continue",
   intro,
   phase,
+  signing = false,
 }: {
   steps: string[];
   step: number;
@@ -32,6 +34,8 @@ export function WizardShell({
   intro?: ReactNode;
   /** Show these grouped steps in the bar instead of `steps` (the parent journey). */
   phase?: { labels: string[]; current: number; progress: number };
+  /** The button is a signature: keep it below what it signs instead of pinned to the bottom of a phone. */
+  signing?: boolean;
 }) {
   // When the step changes, move focus to the new step's heading so keyboard and
   // screen-reader users start at the top of it (the button they pressed is gone).
@@ -75,7 +79,12 @@ export function WizardShell({
             </Notice>
           </div>
         )}
-        <div className="sticky bottom-0 -mx-4 mt-10 flex items-center justify-between gap-3 border-t border-ink/[0.08] bg-cream/85 px-4 py-4 backdrop-blur-xl sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+        <div
+          className={cn(
+            "mt-10 flex items-center justify-between gap-3",
+            !signing && "sticky bottom-0 -mx-4 border-t border-ink/[0.08] bg-cream/85 px-4 py-4 backdrop-blur-xl sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0",
+          )}
+        >
           {onBack ? (
             <Button type="button" variant="ghost" onClick={onBack} disabled={pending}>
               <ArrowLeft className="size-4" /> Back

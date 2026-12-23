@@ -14,11 +14,16 @@ export async function login(browser, email, viewport = { width: 1360, height: 90
   page.on("pageerror", (e) => console.log("  [pageerror]", e.message));
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && console.log("  [console]", m.text().slice(0, 200)));
   await page.goto(`${BASE}/login`);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(PW);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await passwordSignIn(page, email, PW);
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 });
   return { ctx, page };
+}
+/** Codes are the usual way in; tests with a set password take the "Use my password instead" door. */
+export async function passwordSignIn(page, email, password) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Use my password instead" }).click();
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 export async function shot(page, name, full = true) {
   await page.waitForTimeout(400);
