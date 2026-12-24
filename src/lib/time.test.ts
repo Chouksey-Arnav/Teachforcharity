@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { easternToUtc, easternParts, validateSlot, timeOptions } from "./time";
+import { easternDateOffset, easternToUtc, easternParts, validateSlot, timeOptions } from "./time";
 
 describe("easternToUtc", () => {
   it("handles EDT (summer, UTC-4)", () => {
@@ -61,5 +61,22 @@ describe("startsIn", () => {
     expect(startsIn(easternToUtc("2026-10-06", "08:00")!.toISOString(), now)).toBe("tomorrow");
     expect(startsIn(easternToUtc("2026-10-12", "08:00")!.toISOString(), now)).toBe("in 7 days");
     expect(startsIn(easternToUtc("2026-10-05", "20:00")!.toISOString(), now)).toBe("now");
+  });
+});
+
+describe("easternDateOffset", () => {
+  it("counts calendar days, not 24-hour blocks, when the clocks change", () => {
+    // Nov 1, 2026 has 25 hours: half past midnight plus 24 hours is still Nov 1.
+    expect(easternDateOffset(1, easternToUtc("2026-11-01", "00:30")!)).toBe("2026-11-02");
+    // Mar 14, 2027 has 23 hours: 11:30 PM on the 13th plus 24 hours is already the 15th.
+    expect(easternDateOffset(1, easternToUtc("2027-03-13", "23:30")!)).toBe("2027-03-14");
+  });
+  it("never repeats or skips a day, at any hour of the year", () => {
+    for (let h = 0; h < 366 * 24; h += 1) {
+      const from = new Date(Date.UTC(2026, 6, 1, h, 30));
+      const [a, b] = [easternDateOffset(0, from), easternDateOffset(1, from)];
+      expect(a).toBe(easternParts(from).date);
+      expect(Date.parse(b) - Date.parse(a)).toBe(86400000);
+    }
   });
 });

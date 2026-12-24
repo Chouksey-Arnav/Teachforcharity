@@ -2,8 +2,10 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { reviewSessions } from "@/app/actions/review";
+import { attendanceEvidence } from "@/lib/attendance";
 import { SESSION_STATUS_LABEL } from "@/lib/constants";
 import { formatDate, formatTime } from "@/lib/time";
+import { AttendanceBadge } from "@/components/dashboard/attendance-badge";
 import { Badge, sessionTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
@@ -27,12 +29,15 @@ export type ReviewRow = {
   verified_at: string | null;
   verifier_name: string | null;
   review_note: string | null;
+  tutor_joined_at?: string | null;
+  family_joined_at?: string | null;
 };
 
 /** `week`: the week on screen. After verifying, stay on it: otherwise the page jumps to the next week with work and the result is lost. */
 export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string }) {
   const router = useRouter();
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.filter((r) => r.status === "confirmed").map((r) => r.session_id)));
+  // Ready to verify in one tap, except lessons the site didn't see both sides open: those take a deliberate tick.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.filter((r) => r.status === "confirmed" && attendanceEvidence(r).solid).map((r) => r.session_id)));
   const [reason, setReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -44,6 +49,7 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
     return [...m.values()];
   }, [rows]);
   const selectable = rows.filter((r) => r.status === "confirmed");
+  const toCheck = selectable.filter((r) => !attendanceEvidence(r).solid).length;
   const minutes = rows.filter((r) => selected.has(r.session_id)).reduce((a, r) => a + r.duration_minutes, 0);
   const toggle = (id: string) => setSelected((s) => {
     const n = new Set(s);
@@ -65,6 +71,12 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
 
   return (
     <div className="space-y-5">
+      {toCheck > 0 && (
+        <Notice tone="warning" title={`${toCheck} lesson${toCheck === 1 ? " needs" : "s need"} a closer look`}>
+          The family said the lesson happened, but the site didn’t see both sides open it on time. That can be innocent (a tutor can open their own Meet room directly), so
+          {toCheck === 1 ? " it isn’t" : " they aren’t"} ticked for you.
+        </Notice>
+      )}
       {byTutor.map((list) => {
         const t = list[0];
         return (
@@ -96,6 +108,7 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
                         {formatDate(r.start_at)}, {formatTime(r.start_at)} · {r.duration_minutes} min
                       </span>
                       <Badge tone={sessionTone(r.status)}>{SESSION_STATUS_LABEL[r.status]}</Badge>
+                      <AttendanceBadge s={r} />
                     </div>
                     <p className="text-muted">
                       {r.subject_name} with {r.student_name}

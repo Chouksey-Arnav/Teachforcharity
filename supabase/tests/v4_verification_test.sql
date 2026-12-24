@@ -117,7 +117,8 @@ begin
   if not private.has_consent(stu) then raise exception 'FAIL fixture: consent not active'; end if;
 
   -- ===== 1. Legal versions =====
-  if (select terms_version from public.app_settings) <> '2026-10-v3' or (select tutor_agreement_version from public.app_settings) <> '2026-10-v3' then
+  -- At least v3: the app moves terms_version on to its own newer version the first time it runs.
+  if (select terms_version from public.app_settings) < '2026-10-v3' or (select tutor_agreement_version from public.app_settings) <> '2026-10-v3' then
     raise exception 'FAIL legal versions not bumped to v3'; end if;
   if (select require_tutor_approval from public.app_settings) then raise exception 'FAIL tutors still hand-approved by default'; end if;
   log := log || 'legal v3 ok; ';

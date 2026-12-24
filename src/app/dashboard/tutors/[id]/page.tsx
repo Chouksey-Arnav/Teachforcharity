@@ -55,6 +55,8 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
   const canRequest = match ? match.canRequest : tutor.acceptingStudents;
   const thread = threads.find((t) => t.tutor_id === tutor.tutorId && t.student_id === student?.id);
   const threadHref = thread ? `/dashboard/messages/${thread.id}` : undefined;
+  // The same notice the booking form uses: a tutor they already have can be booked sooner.
+  const together = teacherships.find((t) => t.tutor_id === tutor.tutorId && t.student_id === student?.id);
   const next = bestSlot(
     openSlots({
       tutorAvailability: tutor.availability,
@@ -62,6 +64,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
       busy: [...busy, ...(student ? studentBusy(mine, student.id) : [])],
       minutes: defaultMinutes(tutor.sessionMinutes, student?.preferred_minutes),
       days: OPEN_SLOT_DAYS,
+      leadHours: together?.min_notice_hours,
     }),
   );
   const nextLabel = next ? `${friendlyDay(next.date)} at ${formatTime(next.start)}` : null;

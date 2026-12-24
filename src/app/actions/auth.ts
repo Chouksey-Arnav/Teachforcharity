@@ -99,6 +99,13 @@ function fieldErrorsOf(issues: { path: PropertyKey[]; message: string }[]) {
 
 const EXISTS = "We couldn’t create your account. If you already have one, sign in instead.";
 
+type Sent = Awaited<ReturnType<typeof sendEmailCode>>;
+/**
+ * Go on to the "enter your code" box? Yes if one was just sent, and also if the database says to wait: it only
+ * says that while a code of the same kind, sent in the last minute, still works (going back to fix a typo, say).
+ */
+const codeOnItsWay = (sent: Sent): sent is Extract<Sent, { ok: true }> => sent.ok || sent.error.code === "CODE_COOLDOWN";
+
 /**
  * Step 1 of sign-up: validate the details and email a 6-digit code. No account is created yet.
  * An email that already has an account gets the same response (and a "you already have an
@@ -116,12 +123,11 @@ export async function signUp(_: ActionState<{ email: string }>, form: FormData):
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
   if (existing?.confirmed) {
     const notice = await sendAccountExistsNotice(email);
-    return notice.ok ? { ok: true, data: { email } } : { ok: false, error: notice.error };
+    return codeOnItsWay(notice) ? { ok: true, data: { email } } : { ok: false, error: notice.error };
   }
 
   const sent = await sendEmailCode({ email, purpose: "signup", name: fullName });
-  if (!sent.ok) return { ok: false, error: sent.error };
-  return { ok: true, data: { email } };
+  return codeOnItsWay(sent) ? { ok: true, data: { email } } : { ok: false, error: sent.error };
 }
 
 /**
@@ -248,8 +254,7 @@ export async function requestSignInCode(_: ActionState<{ email: string }>, form:
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR, data: { email } };
   const sent = existing ? await sendEmailCode({ email, purpose: "signin" }) : await sendNoAccountNotice(email);
-  // One was sent in the last minute: it's in their inbox and still works, so go on to the box for it.
-  return sent.ok || sent.error.code === "CODE_COOLDOWN" ? { ok: true, data: { email } } : { ok: false, error: sent.error, data: { email } };
+  return codeOnItsWay(sent) ? { ok: true, data: { email } } : { ok: false, error: sent.error, data: { email } };
 }
 
 /** Sign in, step 2: check the code. */
@@ -304,8 +309,7 @@ export async function requestPasswordReset(_: ActionState<{ email: string }>, fo
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
   // A code is issued either way so rate limits (and timing of errors) don't reveal who has an account.
   const sent = await sendEmailCode({ email, purpose: "reset", deliver: Boolean(existing) });
-  if (!sent.ok) return { ok: false, error: sent.error };
-  return { ok: true, data: { email } };
+  return codeOnItsWay(sent) ? { ok: true, data: { email } } : { ok: false, error: sent.error };
 }
 
 /** Step 2 of a password reset: check the code, set the new password, sign out other devices, sign in here. */

@@ -34,7 +34,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/dashboard
       <PageHeader
         eyebrow="Weekly verification"
         title="Verify volunteer hours"
-        description="Each lesson below was logged by the tutor and confirmed by the student’s parent. Verify the ones that look right; reject with a reason if something’s off."
+        description="Each lesson below was logged by the tutor and confirmed by the student or their parent, and shows whether each side opened it from the site. Verify the ones that look right; reject with a reason if something’s off."
       />
       <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
         <nav className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible" aria-label="Weeks">

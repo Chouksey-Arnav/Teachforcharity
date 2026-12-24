@@ -31,8 +31,7 @@ try {
   step("sign-up code auto-submits and creates the account");
 
   // ---- Signing up again with the same email reveals nothing ----
-  // (Codes to one address are limited to one a minute, whoever asks — wait that out first.)
-  await a.waitForTimeout(61000);
+  // (No waiting: the one-a-minute limit only protects a code that still works, and that one was used.)
   const ctxB = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const bp = await ctxB.newPage();
   await bp.goto(`${BASE}/signup?role=family`);
@@ -47,8 +46,28 @@ try {
   await bp.getByText("That code isn’t right").waitFor();
   step("second sign-up with an existing email looks identical and can’t succeed; owner is told by email");
 
+  // ---- Signing in within a minute of signing up: a working code really arrives ----
+  // (It used to say "we sent it a 6-digit code" and send nothing.)
+  const ctxS = await b.newContext({ viewport: { width: 375, height: 812 } });
+  const si = await ctxS.newPage();
+  await si.goto(`${BASE}/login`);
+  await si.getByLabel("Email").fill(email);
+  await si.getByRole("button", { name: "Email me a code" }).click();
+  await si.getByLabel("Verification code").waitFor();
+  const signInCode = codeIn(await waitForEmail(email, /is your .* code/));
+  expect(signInCode && signInCode !== code, "no new sign-in code was emailed");
+  // Back and again straight away: the code already in the inbox is the one to use.
+  await si.getByRole("button", { name: /Use a different email/ }).click();
+  await si.getByRole("button", { name: "Email me a code" }).click();
+  await si.getByLabel("Verification code").waitFor();
+  await si.getByLabel("Verification code").fill(signInCode);
+  await si.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 });
+  await waitForEmail(email, /New sign-in/); // a new browser, so the owner is told
+  await ctxS.close();
+  await clearInbox();
+  step("a sign-in code asked for right after signing up arrives and works");
+
   // ---- A password is optional: set one with a code. A leaked one is refused ----
-  await a.waitForTimeout(61000);
   const ctxP = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const pw = await ctxP.newPage();
   await pw.goto(`${BASE}/forgot-password`);

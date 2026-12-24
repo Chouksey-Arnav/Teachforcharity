@@ -6,7 +6,7 @@ import { ArrowRightLeft, BadgeCheck, CalendarClock, CheckCircle2, ChevronRight, 
 import type { MySession } from "@/lib/data";
 import { formatDate, formatDay, formatTime, formatWhen, easternDateOffset, easternParts } from "@/lib/time";
 import { lessonBadge } from "@/lib/lesson-state";
-import type { OpenSlot } from "@/lib/slots";
+import { keepSlot, type OpenSlot } from "@/lib/slots";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
@@ -533,7 +533,7 @@ function NewTimePanel({
               aria-checked={minutes === m}
               onClick={() => {
                 setMinutes(m);
-                setPicked(null);
+                setPicked(keepSlot(picked, data?.byMinutes[m] ?? []));
                 setDt((v) => ({ ...v, minutes: m }));
               }}
               className={cn(

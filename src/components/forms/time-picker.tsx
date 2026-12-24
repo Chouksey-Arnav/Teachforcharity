@@ -2,11 +2,11 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { easternDateOffset, formatTime } from "@/lib/time";
-import { DAY_PARTS, calendarLabel, dayPart, type OpenSlot } from "@/lib/slots";
+import { DAY_PARTS, calendarLabel, dayPart, friendlyDay, quickPicks, type OpenSlot } from "@/lib/slots";
 import { cn } from "@/lib/cn";
 
 /**
- * The one way to pick a lesson time: a week of days (a dot means there are open
+ * The one way to pick a lesson time: a few suggested times, a week of days (a dot means there are open
  * times), then the open start times on that day. Used to book, to suggest
  * another time, to move a lesson and for a tutor's proposals, so everyone
  * learns it once. Starred times also fit the student's usual free times.
@@ -38,9 +38,46 @@ export function TimePicker({
   const [page, setPage] = useState(() => Math.max(0, Math.floor(dates.indexOf(activeDay ?? dates[0]) / 7)));
   const daySlots = (activeDay && byDay.get(activeDay)) || [];
   const shown = dates.slice(page * 7, page * 7 + 7);
+  const quick = useMemo(() => quickPicks(slots), [slots]);
+  const pickQuick = (s: OpenSlot) => {
+    // Show it in the calendar too, so the days and times around it are right there.
+    setDay(s.date);
+    setPage(Math.max(0, Math.floor(dates.indexOf(s.date) / 7)));
+    onChange(s);
+  };
 
   return (
     <div className="min-w-0">
+      {quick.length > 0 && (
+        <div className="mb-4" role="group" aria-label="Suggested times">
+          <p className="mb-1.5 text-[13px] font-medium text-ink-2">Suggested</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {quick.map((s) => {
+              const on = value?.start === s.start;
+              const star = s.both && Boolean(fitsLabel);
+              return (
+                <button
+                  key={s.start}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pickQuick(s)}
+                  className={cn(
+                    "flex min-w-0 flex-col items-center rounded-xl border px-1 py-2 transition",
+                    on ? "border-ink bg-ink text-cream" : star ? "border-pine-200 bg-pine-50 text-pine-800 hover:border-pine-600" : "border-line bg-card text-ink-2 hover:border-ink/30",
+                  )}
+                >
+                  <span className={cn("max-w-full truncate text-[12px]", on ? "text-white/80" : star ? "text-pine-800" : "text-muted")}>{friendlyDay(s.date)}</span>
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[14px] font-semibold tabular-nums">
+                    {star && <Star className={cn("size-3", on ? "fill-brass-300 text-brass-300" : "fill-current")} aria-hidden />}
+                    {formatTime(s.start)}
+                  </span>
+                  {star && <span className="sr-only">, fits {fitsLabel} free times</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="mb-2 flex items-center justify-between">
         <p className="text-[13px] font-medium text-ink-2">
           {calendarLabel(shown[0], { month: "short", day: "numeric" })} – {calendarLabel(shown[shown.length - 1], { month: "short", day: "numeric" })}

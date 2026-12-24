@@ -3,6 +3,7 @@ import Link from "next/link";
 import { adminDb } from "@/lib/admin/session";
 import { AdminPage, Empty, Tabs, when } from "@/components/admin/ui";
 import { Badge, sessionTone } from "@/components/ui/badge";
+import { AttendanceBadge } from "@/components/dashboard/attendance-badge";
 import { DisputeActions } from "@/components/admin/dispute-actions";
 import { VerifyHours } from "@/components/admin/verify-hours";
 import { SESSION_STATUS_LABEL } from "@/lib/constants";
@@ -60,6 +61,7 @@ export default async function LessonsPage({ searchParams }: PageProps<"/admin/le
                       {l.subject_name} · {l.duration_minutes} min
                     </span>
                     <Badge tone={sessionTone(l.status)}>{SESSION_STATUS_LABEL[l.status] ?? l.status}</Badge>
+                    {["completed", "confirmed", "disputed", "verified", "rejected"].includes(l.status) && <AttendanceBadge s={l} />}
                   </div>
                   <p className="mt-0.5 text-[13px] text-muted">
                     {when(l.start_at)} ·{" "}

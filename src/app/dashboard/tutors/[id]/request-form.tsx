@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { CalendarCheck2, CalendarPlus, Clock, MessageCircle, Repeat, Send, Zap } from "lucide-react";
 import { requestLesson } from "@/app/actions/lessons";
 import { DateTimeFields, type DateTimeValue } from "@/components/forms/date-time-fields";
@@ -10,7 +10,7 @@ import { Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { easternDateOffset, easternToUtc, formatDate, formatTime, formatWhen, validateSlot } from "@/lib/time";
 import { messageViolation } from "@/lib/moderation";
-import { MAX_UPCOMING, NEW_STUDENT_NOTICE_HOURS, defaultMinutes, friendlyDay, openSlots, weeklyStarts, type BusyInterval, type OpenSlot } from "@/lib/slots";
+import { MAX_UPCOMING, NEW_STUDENT_NOTICE_HOURS, defaultMinutes, friendlyDay, keepSlot, openSlots, weeklyStarts, type BusyInterval, type OpenSlot } from "@/lib/slots";
 import type { ActionState } from "@/lib/errors";
 import type { ConsentState } from "@/lib/data";
 import { cn } from "@/lib/cn";
@@ -70,6 +70,55 @@ function Step({ n, title, aside, children }: { n: number; title: string; aside?:
   );
 }
 
+/**
+ * Phones: the button that books sits a screen or two below the times. Once a time is picked, the same button
+ * follows along at the bottom (above the tab bar) until the real one is on screen, so booking is tap, tap.
+ */
+function ConfirmBar({ when, detail, label, pending, instant }: { when: string; detail: string; label: string; pending: boolean; instant: boolean }) {
+  const mark = useRef<HTMLDivElement>(null);
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const el = mark.current;
+    const form = el?.closest("form");
+    const submit = form?.querySelector("[data-book-submit]");
+    if (!form || !submit) return;
+    let [formOn, submitOn] = [false, true];
+    // The same bottom margin as StickyBookBar (profile-actions.tsx), which hides while the form is on screen: never both at once.
+    const formSeen = new IntersectionObserver(([e]) => {
+      formOn = e.isIntersecting;
+      setShow(formOn && !submitOn);
+    }, { rootMargin: "0px 0px -35% 0px" });
+    // Clear of the tab bar and this bar, so the two buttons don't sit on top of each other.
+    const submitSeen = new IntersectionObserver(([e]) => {
+      submitOn = e.isIntersecting;
+      setShow(formOn && !submitOn);
+    }, { rootMargin: "0px 0px -130px 0px" });
+    formSeen.observe(form);
+    submitSeen.observe(submit);
+    return () => {
+      formSeen.disconnect();
+      submitSeen.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={mark} className="lg:hidden">
+      {show && (
+        <div className="animate-fade fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+3.75rem)] z-30 border-t border-line bg-card/95 px-4 py-2.5 shadow-pop backdrop-blur" role="group" aria-label="Your lesson">
+          <div className="mx-auto flex max-w-xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-semibold">{when}</p>
+              <p className="truncate text-xs text-muted">{detail}</p>
+            </div>
+            <Button type="submit" pending={pending} className="shrink-0">
+              {!pending && (instant ? <Zap className="size-4" aria-hidden /> : <Send className="size-4" aria-hidden />)} {label}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RequestLessonForm({ tutor, students, initialStudentId, initialSubjectId, initialStart, canRequest, booking = {}, isStudent, threadHref }: Props) {
   const [studentId, setStudentId] = useState(initialStudentId ?? students[0]?.id ?? "");
   const student = students.find((s) => s.id === studentId);
@@ -80,18 +129,19 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
   const together = studentId ? booking[studentId] : undefined;
   const leadHours = together ? together.minNoticeHours : NEW_STUDENT_NOTICE_HOURS;
 
-  const slots = useMemo(
-    () =>
+  const slotsFor = useCallback(
+    (m: number) =>
       openSlots({
         tutorAvailability: tutor.availability,
         studentAvailability: student?.availability ?? [],
         busy: [...tutor.busy, ...(student?.busy ?? [])],
-        minutes,
+        minutes: m,
         days: DAYS_SHOWN,
         leadHours,
       }),
-    [tutor.availability, tutor.busy, student, minutes, leadHours],
+    [tutor.availability, tutor.busy, student, leadHours],
   );
+  const slots = useMemo(() => slotsFor(minutes), [slotsFor, minutes]);
   // A time chosen on the tutor card wins; otherwise nothing is chosen until the family taps one.
   const [picked, setPicked] = useState<OpenSlot | null>(() => (initialStart ? (slots.find((s) => s.start === initialStart) ?? null) : null));
   // Checked once, against the times offered on arrival: changing the length later isn’t "taken".
@@ -292,7 +342,7 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
                     aria-checked={minutes === m}
                     onClick={() => {
                       setMinutes(m);
-                      setPicked(null);
+                      setPicked(keepSlot(picked, slotsFor(m)));
                     }}
                     className={cn(
                       "h-8 flex-1 whitespace-nowrap rounded-full px-3 text-[13px] font-medium tabular-nums transition",
@@ -450,7 +500,16 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
 
         {result && !result.ok && <Notice tone="danger">{result.error.message}</Notice>}
 
-        <Button type="submit" size="lg" className="w-full" pending={pending} disabled={Boolean(lockReason) || Boolean(noteIssue) || !ready}>
+        {ready && !lockReason && !noteIssue && startDate && chosen && (
+          <ConfirmBar
+            when={`${friendlyDay(chosen.date)}, ${formatTime(startDate)}`}
+            detail={`${nWeeks > 1 ? `${nWeeks} weekly lessons` : `${effectiveMinutes} min`} with ${tutorFirst}`}
+            label={instant ? "Book it" : "Send request"}
+            pending={pending}
+            instant={instant}
+          />
+        )}
+        <Button data-book-submit type="submit" size="lg" className="w-full" pending={pending} disabled={Boolean(lockReason) || Boolean(noteIssue) || !ready}>
           {!pending && !chosen ? null : !pending && (instant ? <Zap className="size-4" aria-hidden /> : <Send className="size-4" aria-hidden />)}{" "}
           {!chosen && !lockReason ? "Pick a time first" : instant ? (nWeeks > 1 ? `Book ${nWeeks} weekly lessons` : "Book it") : nWeeks > 1 ? `Request ${nWeeks} weekly lessons` : `Send request to ${tutorFirst}`}
         </Button>

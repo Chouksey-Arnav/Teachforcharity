@@ -50,10 +50,11 @@ export default async function LessonPage({ params }: PageProps<"/dashboard/lesso
   const viewer = await requireViewer(["family", "tutor"]);
   const { id } = await params;
   const supabase = await createClient();
-  const [all, practice, { data: steps }] = await Promise.all([
+  const [all, practice, { data: steps }, { data: opened }] = await Promise.all([
     getMySessions(supabase, "all", 500),
     getMyPractice(supabase, { sessionId: id }),
     supabase.rpc("lesson_timeline", { p_session: id }),
+    supabase.rpc("lesson_attendance", { p_session: id }),
   ]);
   const s = all.find((x) => x.id === id);
   if (!s) notFound();
@@ -64,6 +65,11 @@ export default async function LessonPage({ params }: PageProps<"/dashboard/lesso
     .sort((a, b) => a.start_at.localeCompare(b.start_at))[0];
   const happened = ["completed", "confirmed", "verified"].includes(s.status);
   const ended = new Date(s.end_at).getTime() <= Date.now();
+  // Who opened the lesson from the site. The other side's time only arrives once both have answered.
+  const joins = [
+    { who: isTutor ? "You" : other, at: opened?.[0]?.tutor_joined_at },
+    { who: isTutor ? other : "You", at: opened?.[0]?.family_joined_at },
+  ].filter((j) => j.at);
   const nextDate = next ? easternDate(0, new Date(next.start_at)) : null;
 
   return (
@@ -98,7 +104,20 @@ export default async function LessonPage({ params }: PageProps<"/dashboard/lesso
               ))}
             </ol>
           ) : (
-            <p className="mt-3 text-sm text-muted">Nothing recorded yet.</p>
+            <p className="mt-3 text-sm text-muted">Nothing here yet.</p>
+          )}
+          {joins.length > 0 && (
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="eyebrow">Who joined</p>
+              <ul className="mt-2 space-y-1 text-[13.5px] text-ink-2">
+                {joins.map((j) => (
+                  <li key={j.who}>
+                    {j.who} opened the lesson at {formatTime(j.at!)} ET
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[12.5px] text-muted">Only the time is saved. Lessons are never audio or video recorded.</p>
+            </div>
           )}
           {next && (
             <Link href={`/dashboard/lessons/${next.id}`} className="mt-6 flex items-center gap-3 rounded-2xl bg-paper-2/70 px-4 py-3 text-sm transition hover:bg-paper-2">

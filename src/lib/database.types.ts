@@ -2593,6 +2593,7 @@ export type Database = {
           created_at: string
           duration_minutes: number
           family_email: string
+          family_joined_at: string
           family_name: string
           family_response_note: string
           id: string
@@ -2602,6 +2603,7 @@ export type Database = {
           student_name: string
           subject_name: string
           tutor_id: string
+          tutor_joined_at: string
           tutor_name: string
         }[]
       }
@@ -2883,6 +2885,13 @@ export type Database = {
       join_lesson: { Args: { p_session: string }; Returns: string }
       leave_interest_list: { Args: { p_token: string }; Returns: boolean }
       lesson_for_link: { Args: { p_session: string }; Returns: Json }
+      lesson_attendance: {
+        Args: { p_session: string }
+        Returns: {
+          family_joined_at: string
+          tutor_joined_at: string
+        }[]
+      }
       lesson_timeline: {
         Args: { p_session: string }
         Returns: {
@@ -3308,6 +3317,7 @@ export type Database = {
         Args: { p_week_start: string }
         Returns: {
           duration_minutes: number
+          family_joined_at: string
           family_responded_at: string
           family_response_note: string
           review_note: string
@@ -3318,6 +3328,7 @@ export type Database = {
           subject_name: string
           tutor_grade: number
           tutor_id: string
+          tutor_joined_at: string
           tutor_log_note: string
           tutor_logged_at: string
           tutor_name: string

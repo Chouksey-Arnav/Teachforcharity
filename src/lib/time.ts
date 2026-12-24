@@ -104,7 +104,8 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
 
 /** "2026-10-02" for today in Eastern, offset by `days`. */
 export function easternDateOffset(days: number, from: Date = new Date()): string {
-  return easternParts(new Date(from.getTime() + days * 86400000)).date;
+  // Calendar days, not 24-hour blocks: the days the clocks change are 23 and 25 hours long.
+  return new Date(Date.parse(easternParts(from).date) + days * 86400000).toISOString().slice(0, 10);
 }
 
 /** Quarter-hour times from 8:00 AM to 9:30 PM for the time picker. */

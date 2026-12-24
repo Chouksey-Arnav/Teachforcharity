@@ -76,6 +76,16 @@ try {
     const { ctx, page } = await login(b, "e2e-tutor2@tfac-e2e.test");
     await page.goto(BASE + "/dashboard/review");
     await page.getByText("Maya Rodriguez").first().waitFor();
+    // Nobody opened this lesson from the site: it's pointed out and not ticked for the reviewer.
+    const box = page.getByRole("checkbox", { name: /Select lesson on/ }).first();
+    await page.getByText("Nobody opened it from the site").waitFor();
+    expect(!(await box.isChecked()) && (await page.getByRole("button", { name: "Verify selected" }).isDisabled()), "a lesson nobody opened was ready to certify");
+    await shot(page, "safety-02-review-queue-check");
+    // Both sides opened it on time: ready to verify in one tap.
+    await sql(`update sessions set tutor_join_ack_at = start_at - interval '3 minutes', family_join_ack_at = start_at + interval '2 minutes' where id = '${second}'`);
+    await page.reload();
+    await page.getByText("Both opened it on time").waitFor();
+    expect(await box.isChecked(), "a lesson both sides opened wasn't ticked");
     await shot(page, "safety-02-review-queue");
     await page.getByRole("button", { name: "Verify selected" }).click();
     await page.getByText(/Verified 1 lesson/).waitFor({ timeout: 20000 });

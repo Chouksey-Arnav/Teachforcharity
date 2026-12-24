@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { bestSlot, bookAgainSlot, dayPart, defaultMinutes, openSlots, weeklyStarts } from "./slots";
+import { bestSlot, bookAgainSlot, dayPart, defaultMinutes, keepSlot, openSlots, quickPicks, weeklyStarts, type OpenSlot } from "./slots";
 import { easternParts, easternToUtc, validateSlot } from "./time";
 
 // Monday, October 5, 2026, 9:00 AM Eastern.
@@ -115,5 +115,45 @@ describe("bookAgainSlot", () => {
   it("suggests nothing when that time isn't open", () => {
     expect(bookAgainSlot(easternToUtc("2026-10-01", "19:15")!.toISOString(), slots)).toBeNull();
     expect(bookAgainSlot(easternToUtc("2026-09-29", "19:00")!.toISOString(), slots)).toBeNull(); // a Tuesday
+  });
+});
+
+describe("quickPicks", () => {
+  const slot = (date: string, time: string, both = false): OpenSlot => ({ date, time, both, start: easternToUtc(date, time)!.toISOString() });
+
+  it("suggests one time on each of the soonest days, preferring times the student is free", () => {
+    const slots = [slot("2026-10-06", "15:00"), slot("2026-10-06", "17:00", true), slot("2026-10-07", "15:00"), slot("2026-10-08", "16:00", true), slot("2026-10-09", "16:00", true), slot("2026-10-10", "16:00", true)];
+    expect(quickPicks(slots).map((s) => `${s.date} ${s.time}`)).toEqual(["2026-10-06 17:00", "2026-10-08 16:00", "2026-10-09 16:00"]);
+  });
+  it("fills up with other days when few fit, in date order", () => {
+    const slots = [slot("2026-10-06", "15:00"), slot("2026-10-07", "15:00"), slot("2026-10-09", "16:00", true)];
+    expect(quickPicks(slots).map((s) => s.date)).toEqual(["2026-10-06", "2026-10-07", "2026-10-09"]);
+  });
+  it("leaves the calendar alone when there's hardly anything to choose from", () => {
+    expect(quickPicks([])).toEqual([]);
+    expect(quickPicks([slot("2026-10-06", "15:00"), slot("2026-10-06", "15:30")])).toEqual([]);
+  });
+  it("only ever suggests open times, on different days, soonest first (property)", () => {
+    fc.assert(
+      fc.property(fc.array(fc.record({ d: fc.integer({ min: 6, max: 20 }), h: fc.integer({ min: 9, max: 20 }), both: fc.boolean() }), { maxLength: 40 }), (raw) => {
+        const slots = raw.map((r) => slot(`2026-10-${String(r.d).padStart(2, "0")}`, `${String(r.h).padStart(2, "0")}:00`, r.both)).sort((a, b) => a.start.localeCompare(b.start));
+        const picks = quickPicks(slots);
+        expect(picks.length).toBeLessThanOrEqual(3);
+        expect(picks.every((p) => slots.includes(p))).toBe(true);
+        expect(new Set(picks.map((p) => p.date)).size).toBe(picks.length);
+        expect(picks.map((p) => p.start)).toEqual(picks.map((p) => p.start).sort());
+      }),
+    );
+  });
+});
+
+describe("keepSlot", () => {
+  it("keeps the chosen time when the new length still fits, and drops it when it doesn't", () => {
+    const opts = { tutorAvailability: ["tue_afternoon"], studentAvailability: [], busy: [], now, days: 2 };
+    const half = openSlots({ ...opts, minutes: 30 });
+    const hour = openSlots({ ...opts, minutes: 60 });
+    expect(keepSlot(half.find((s) => s.time === "15:00")!, hour)?.time).toBe("15:00");
+    expect(keepSlot(half.find((s) => s.time === "16:30")!, hour)).toBeNull();
+    expect(keepSlot(null, hour)).toBeNull();
   });
 });

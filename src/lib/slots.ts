@@ -96,6 +96,27 @@ export function bestSlot(slots: OpenSlot[]): OpenSlot | null {
   return slots.find((s) => s.both) ?? slots[0] ?? null;
 }
 
+/**
+ * A few good times to offer before the whole calendar: one each on up to
+ * `count` different days, the ones that fit the student's free times first,
+ * shown soonest first. Empty when the calendar is already that short.
+ */
+export function quickPicks(slots: OpenSlot[], count = 3): OpenSlot[] {
+  if (slots.length <= 2) return [];
+  const byDay = new Map<string, OpenSlot>();
+  for (const s of slots) {
+    const had = byDay.get(s.date);
+    if (!had || (s.both && !had.both)) byDay.set(s.date, s);
+  }
+  const days = [...byDay.values()];
+  return [...days.filter((s) => s.both), ...days.filter((s) => !s.both)].slice(0, count).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** After changing the lesson length: the same start time if it's still open at the new length. */
+export function keepSlot(picked: OpenSlot | null, slots: OpenSlot[]): OpenSlot | null {
+  return picked ? (slots.find((s) => s.start === picked.start) ?? null) : null;
+}
+
 export type DayPart = "Morning" | "Afternoon" | "Evening";
 export const DAY_PARTS: DayPart[] = ["Morning", "Afternoon", "Evening"];
 

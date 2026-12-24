@@ -33,11 +33,12 @@ export function Button({
   size = "md",
   className,
   pending,
+  disabled,
   children,
   ...props
 }: ComponentProps<"button"> & { variant?: Variant; size?: Size; pending?: boolean }) {
   return (
-    <button className={buttonClass(variant, size, className)} disabled={pending || props.disabled} aria-busy={pending || undefined} {...props}>
+    <button className={buttonClass(variant, size, className)} disabled={pending || disabled} aria-busy={pending || undefined} {...props}>
       {pending && <Spinner />}
       {children}
     </button>

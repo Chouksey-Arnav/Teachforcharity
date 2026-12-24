@@ -3,6 +3,7 @@
  * Pure helpers shared by the composer, the board and the server actions.
  */
 import { messageViolation } from "./moderation";
+import { easternDateOffset } from "./time";
 
 export const TASK_MAX = 200;
 export const NOTE_MAX = 1000;
@@ -95,8 +96,7 @@ export const QUICK_TASKS = [
 
 /** "2026-10-15" in Eastern time, `days` from now. */
 export function easternDate(days: number, from: Date = new Date()): string {
-  const d = new Date(from.getTime() + days * 86400000);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  return easternDateOffset(days, from);
 }
 
 /** "Thu, Oct 15" for a plain date (no time zone shifting). */

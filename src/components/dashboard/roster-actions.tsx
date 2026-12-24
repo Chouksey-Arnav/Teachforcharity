@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { formatWhen } from "@/lib/time";
-import { MAX_UPCOMING, type OpenSlot } from "@/lib/slots";
+import { MAX_UPCOMING, keepSlot, type OpenSlot } from "@/lib/slots";
 import { cn } from "@/lib/cn";
 
 type Panel = null | "propose" | "settings" | "end";
@@ -185,7 +185,7 @@ export function ProposePanel({ studentId, studentName, subjectId, onClose, onDon
                   aria-checked={minutes === m}
                   onClick={() => {
                     setMinutes(m);
-                    setPicked(null);
+                    setPicked(keepSlot(picked, data.byMinutes[m] ?? []));
                   }}
                   className={cn("h-8 flex-1 rounded-full text-[13px] font-medium tabular-nums transition", minutes === m ? "bg-card text-ink shadow-card ring-1 ring-line" : "text-muted hover:text-ink")}
                 >
