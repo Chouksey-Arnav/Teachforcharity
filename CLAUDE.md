@@ -1,2 +1,3 @@
 @AGENTS.md
 @MUST_READ.md
+@DATABASE_SYNC.md
