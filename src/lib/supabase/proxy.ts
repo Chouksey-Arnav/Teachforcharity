@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "../database.types";
-import { ADMIN_COOKIE, adminCookieDueForRenewal, adminCookieKey, adminCookieOptions, makeAdminCookie, readAdminCookie } from "../admin/gate";
+import { ADMIN_COOKIE, LINK_COOKIE, adminCookieDueForRenewal, adminCookieKey, adminCookieOptions, makeAdminCookie, makeLinkCookie, readAdminCookie, readLinkCookie } from "../admin/gate";
 
 const PROTECTED = ["/dashboard", "/onboarding"];
 const AUTH_PAGES = ["/login", "/signup"];
@@ -48,7 +48,22 @@ export async function updateSession(request: NextRequest) {
     }
     // Stay signed in while the console is in use: once a day, swap the cookie
     // for a fresh 30-day one. A console left alone for 30 days asks again.
-    if (raw && key && adminCookieDueForRenewal(raw)) response.cookies.set(ADMIN_COOKIE, makeAdminCookie(owner, key), adminCookieOptions());
+    if (raw && key && adminCookieDueForRenewal(raw)) {
+      response.cookies.set(ADMIN_COOKIE, makeAdminCookie(owner, key), adminCookieOptions());
+      const link = readLinkCookie(request.cookies.get(LINK_COOKIE)?.value, key);
+      if (link?.adminId === owner) response.cookies.set(LINK_COOKIE, makeLinkCookie(link, key), adminCookieOptions());
+    }
+  }
+
+  // The person using the console may also be a tutor (src/lib/admin/switch.ts).
+  const adminHere = () => signedIn && readAdminCookie(request.cookies.get(ADMIN_COOKIE)?.value, adminCookieKey()) === data?.claims?.sub;
+  // A link to a tutor page (from a lesson email, say) opened while in the console: offer the switch instead of losing the page.
+  const tutorHome = path === "/dashboard" && request.nextUrl.searchParams.get("from") !== "app"; // the installed app opens on whichever side they were on
+  if ((tutorHome || path.startsWith("/dashboard/")) && adminHere() && readLinkCookie(request.cookies.get(LINK_COOKIE)?.value, adminCookieKey())?.adminId === data?.claims?.sub) {
+    const to = request.nextUrl.clone();
+    to.pathname = "/switch";
+    to.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
+    return copyCookies(response, NextResponse.redirect(to));
   }
   if (!signedIn && PROTECTED.some((p) => path === p || path.startsWith(`${p}/`))) {
     const to = request.nextUrl.clone();
@@ -56,9 +71,11 @@ export async function updateSession(request: NextRequest) {
     to.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return copyCookies(response, NextResponse.redirect(to));
   }
-  if (signedIn && AUTH_PAGES.includes(path)) {
+  // An admin adding their tutor account signs in to it without leaving the console first.
+  const addingTutor = path === "/login" && request.nextUrl.searchParams.get("add") === "tutor" && adminHere();
+  if (signedIn && AUTH_PAGES.includes(path) && !addingTutor) {
     const to = request.nextUrl.clone();
-    to.pathname = "/dashboard";
+    to.pathname = adminHere() ? "/admin" : "/dashboard";
     to.search = "";
     return copyCookies(response, NextResponse.redirect(to));
   }

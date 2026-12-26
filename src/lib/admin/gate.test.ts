@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
-import { ADMIN_COOKIE_MAX_AGE, adminCookieKey, adminPasswordHash, adminPasswordIdentity, adminPlainPassword, checkAdminPassword, hashAdminPassword, makeAdminCookie, readAdminCookie, verifyAdminPassword } from "./gate";
+import { ADMIN_COOKIE_MAX_AGE, adminCookieKey, adminPasswordHash, adminPasswordIdentity, adminPlainPassword, checkAdminPassword, hashAdminPassword, makeAdminCookie, makeLinkCookie, readAdminCookie, readLinkCookie, verifyAdminPassword } from "./gate";
 
 const KEY = Buffer.from("k".repeat(32));
 const USER = "11111111-2222-3333-4444-555555555555";
@@ -115,5 +115,24 @@ describe("staying signed in", () => {
     expect(readAdminCookie(cookie, KEY, t0 + 29 * 86400_000, "env:x")).not.toBeNull();
     expect(readAdminCookie(cookie, KEY, t0 + 30 * 86400_000 + 1000, "env:x")).toBeNull();
     expect(adminCookieDueForRenewal("garbage")).toBe(false);
+  });
+});
+
+describe("tutor and admin link cookie", () => {
+  const link = { adminId: USER, tutorId: "99999999-8888-7777-6666-555555555555", linkedAt: 1_700_000_000 };
+  const now = Date.UTC(2026, 11, 15);
+  it("round-trips until it expires, and keeps when it was first linked", () => {
+    const c = makeLinkCookie(link, KEY, now);
+    expect(readLinkCookie(c, KEY, now)).toEqual(link);
+    expect(readLinkCookie(c, KEY, now + (ADMIN_COOKIE_MAX_AGE + 1) * 1000)).toBeNull();
+  });
+  it("refuses a swapped tutor, another key, a changed password, and the console cookie in its place", () => {
+    const c = makeLinkCookie(link, KEY, now);
+    expect(readLinkCookie(c.replace(link.tutorId, USER), KEY, now)).toBeNull();
+    expect(readLinkCookie(c, Buffer.from("x".repeat(32)), now)).toBeNull();
+    expect(readLinkCookie(c, KEY, now, "another password")).toBeNull();
+    expect(readLinkCookie(makeAdminCookie(USER, KEY, now), KEY, now)).toBeNull();
+    expect(readAdminCookie(c, KEY, now)).toBeNull();
+    expect(readLinkCookie(undefined, KEY, now)).toBeNull();
   });
 });

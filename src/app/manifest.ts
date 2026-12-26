@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: SITE.name,
     short_name: SITE.name,
     description: "Free online music lessons from high school volunteers.",
-    start_url: "/dashboard",
+    start_url: "/dashboard?from=app",
     scope: "/",
     display: "standalone",
     background_color: "#F8F6EE",

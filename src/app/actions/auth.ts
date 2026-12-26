@@ -26,6 +26,7 @@ import { LEAKED_PASSWORD_MESSAGE, isLeakedPassword } from "@/lib/auth/pwned";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { logAppEvent } from "@/lib/audit";
 import { cookies } from "next/headers";
+import { adminOnThisBrowser, endEarlierLinks, forgetSwitch, rememberTutor } from "@/lib/admin/switch";
 import { PUSH_COOKIE } from "@/lib/push/cookie";
 
 const passwordRule = z
@@ -211,11 +212,13 @@ async function startSession(email: string) {
     return null;
   }
   const supabase = await createClient();
+  const adminHere = await adminOnThisBrowser();
   const { data: signedIn, error: otpErr } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.properties.hashed_token });
   if (otpErr || !signedIn.user) {
     console.error("[auth] could not start a session:", otpErr?.message);
     return null;
   }
+  if (adminHere) await rememberTutor(adminHere, signedIn.user.id);
   await recordSignInDevice(signedIn.user.id);
   return supabase;
 }
@@ -287,6 +290,7 @@ export async function signIn(_: ActionState<{ email: string }>, form: FormData):
   const password = String(form.get("password") ?? "");
   if (!email || !password) return { ok: false, error: { message: "Enter your email and password." }, data: { email } };
   const supabase = await createClient();
+  const adminHere = await adminOnThisBrowser();
   const { data: signedIn, error } = await supabase.auth.signInWithPassword({ email, password });
   await logAppEvent(signedIn?.user?.id ?? null, error ? "auth.sign_in_failed" : "auth.sign_in", "profile", signedIn?.user?.id ?? null, error ? { email } : {});
   if (error) {
@@ -297,6 +301,7 @@ export async function signIn(_: ActionState<{ email: string }>, form: FormData):
         : "That email and password don’t match. If you never set a password, use a code instead.";
     return { ok: false, error: { message: msg }, data: { email } };
   }
+  if (adminHere) await rememberTutor(adminHere, signedIn.user.id);
   await recordSignInDevice(signedIn.user.id);
   redirect(safeNext(form.get("next")));
 }
@@ -343,6 +348,7 @@ export async function resetPasswordWithCode(_: ActionState, form: FormData): Pro
   await logAppEvent(user.id, "auth.password_reset", "profile", user.id);
   const { error: revokeErr } = await admin.rpc("revoke_user_sessions", { p_user: user.id });
   if (revokeErr) console.error("[auth] could not sign out other devices:", revokeErr.message);
+  await endEarlierLinks(user.id);
 
   const supabase = await createClient();
   const { data: signedIn, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
@@ -371,6 +377,8 @@ export async function signOutEverywhere() {
   if (data.user) await logAppEvent(data.user.id, "auth.sign_out_everywhere", "profile", data.user.id);
   if (data.user) await supabase.rpc("forget_push_devices");
   (await cookies()).delete(PUSH_COOKIE);
+  if (data.user) await endEarlierLinks(data.user.id);
+  await forgetSwitch();
   await supabase.auth.signOut({ scope: "global" });
   redirect("/login?signedout=everywhere");
 }
@@ -384,6 +392,7 @@ export async function signOut() {
   const pushId = jar.get(PUSH_COOKIE)?.value;
   if (data.user && pushId && /^[0-9a-f-]{36}$/.test(pushId)) await supabase.from("push_subscriptions").delete().eq("id", pushId);
   jar.delete(PUSH_COOKIE);
+  await forgetSwitch();
   await supabase.auth.signOut();
   redirect("/");
 }

@@ -17,6 +17,7 @@ import { safeNext } from "@/lib/redirect";
 import { adminEmails } from "@/lib/admin/state";
 import { ADMIN_COOKIE, adminCookieKey, adminCookieOptions, checkAdminPassword, makeAdminCookie } from "@/lib/admin/gate";
 import { findAuthUser, serviceOrNull } from "@/lib/auth/email-code";
+import { forgetSwitch, rememberTutor, signedInUserId } from "@/lib/admin/switch";
 import { ADMIN_SETUP, isMissingFunction } from "@/lib/admin/setup";
 import { runSafetyScan } from "@/lib/safety/scanner";
 import { runAccountChecks } from "@/lib/verification/runner";
@@ -90,6 +91,10 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
     }
     userId = data.user.id;
   }
+  // ADMIN_EMAIL pointing at a tutor's own account would turn that tutor into an admin and take their dashboard away.
+  const { data: roleBefore } = await svc.rpc("admin_signin_role", { p_email: email });
+  if (roleBefore === "tutor")
+    return { ok: false, error: { message: `${email} is a tutor account, so it can’t also be the admin account. Set ADMIN_EMAIL to a different address: you can switch between the two with one tap.`, code: "ADMIN_IS_TUTOR" } };
   const { error: promoteErr } = await svc.rpc("admin_signin_promote", { p_user: userId });
   if (promoteErr) {
     console.error("[admin] could not switch on admin access:", promoteErr.message);
@@ -106,6 +111,7 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
     return { ok: false, error: ADMIN_SETUP.auth };
   }
   const supabase = await createClient();
+  const wasSignedInAs = await signedInUserId();
   const { data: verified, error: verifyErr } = await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash });
   if (verifyErr || verified.user?.id !== userId) {
     console.error("[admin] could not sign the admin account in:", verifyErr?.message);
@@ -113,6 +119,8 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   }
 
   (await cookies()).set(ADMIN_COOKIE, makeAdminCookie(userId, key), adminCookieOptions());
+  // Opened from a tutor's own session: from now on, one tap switches between the two.
+  await rememberTutor(userId, wasSignedInAs);
   await logAppEvent(userId, "admin.login", "admin", userId);
   await recordSignInDevice(userId);
   redirect(adminNext(form.get("next")) ?? "/admin");
@@ -122,7 +130,7 @@ export async function adminLogout() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims?.sub) await logAppEvent(data.claims.sub, "admin.logout", "admin", data.claims.sub);
-  (await cookies()).delete(ADMIN_COOKIE);
+  await forgetSwitch();
   await supabase.auth.signOut();
   redirect("/admin/login");
 }

@@ -496,10 +496,27 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           hi(p),
           `<strong>${esc(p.tutor_name)}</strong>${p.grade ? ` (grade ${esc(p.grade)}${p.school ? `, ${esc(p.school)}` : ""})` : ""} signed up to teach free music lessons to middle schoolers with ${esc(SITE.name)} and listed you as their parent or guardian.`,
           "Because tutors are minors too, they can’t teach until a parent or guardian approves. The page below explains exactly what volunteering involves — one-on-one video lessons, never recorded, with every message monitored — and you approve with one tap.",
+          ...(p.reminder && p.reminders_left !== undefined
+            ? [Number(p.reminders_left) > 0 ? "We’ll remind you every other day for up to two weeks, then stop." : "This is the last reminder we’ll send you."]
+            : []),
         ],
         cta: { label: "Review and approve", href: url },
-        note: `If you don’t approve, ${esc(p.tutor_first)}’s profile stays hidden. The link works for 30 days. If you don’t know who this is, ignore this email.${SITE.contactEmail ? ` Questions: ${esc(SITE.contactEmail)}` : ""}`,
+        note: `If you don’t approve, ${esc(p.tutor_first)}’s profile stays hidden. The link works for 30 days and replaces any earlier link. If you don’t know who this is, ignore this email.${SITE.contactEmail ? ` Questions: ${esc(SITE.contactEmail)}` : ""}`,
         footer: `You’re getting this because a high school student entered your email as their parent or guardian on ${esc(SITE.url.replace(/^https?:\/\//, ""))}.`,
+      });
+    }
+
+    case "tutor_guardian_reminder": {
+      const parent = str(p.guardian_first) || "your parent";
+      return make(`Reminder: ask ${parent} to approve you as a tutor`, {
+        heading: "One yes to go",
+        paragraphs: [
+          hi(p),
+          `Families can’t see you until ${esc(parent)} says yes. We just sent the approval email to <strong>${esc(p.guardian_email)}</strong> again. Ask them to open it and tap the button. It takes a minute.`,
+          "Can’t find it? Check the spam folder, and use the newest email: older links stop working. Wrong address? You can fix it from your dashboard.",
+          ...(Number(p.reminders_left) > 0 ? [] : ["This is the last reminder we’ll send on our own. You can still send it again from your dashboard whenever you’re ready."]),
+        ],
+        cta: { label: "Send it again or fix the email", href: link("/dashboard") },
       });
     }
 

@@ -8,10 +8,15 @@ export const metadata: Metadata = { title: "Sign in", robots: { index: false, fo
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const next = typeof sp.next === "string" ? sp.next : "";
+  const addingTutor = sp.add === "tutor";
   return (
     <>
-      <h1 className="display text-5xl">Welcome back</h1>
-      <p className="mt-3 text-muted">Students, parents and tutors all sign in here. We’ll email you a code.</p>
+      <h1 className="display text-5xl">{addingTutor ? "Add your tutor account" : "Welcome back"}</h1>
+      <p className="mt-3 text-muted">
+        {addingTutor
+          ? "Sign in to it once on this browser. After that, one tap switches between Tutor and Admin."
+          : "Students, parents and tutors all sign in here. We’ll email you a code."}
+      </p>
       {sp.error === "link" && (
         <Notice tone="warning" className="mt-6" title="That link didn’t work">
           It may have expired or already been used. Sign in below and we’ll email you a code.
