@@ -1,7 +1,7 @@
 import "server-only";
 import { createServiceClient } from "../supabase/admin";
 import { renderEmail } from "./templates";
-import { emailProvider } from "./provider";
+import { emailProvider, sendWithBackup } from "./provider";
 import { pushForEmail } from "../push/send";
 
 export interface DrainResult {
@@ -13,21 +13,27 @@ export interface DrainResult {
   failed: number;
 }
 
+/** Each email is its own SMTP connection, and mail servers limit how many can be open at once. */
+const BATCH = 10;
+/** Stop claiming after this long, so a slow mail server can't leave claimed emails behind when the function's time runs out. */
+const MAX_CLAIM_MS = 15_000;
+
 /**
  * Sends queued emails. Safe to call concurrently from many requests: rows are
  * claimed with FOR UPDATE SKIP LOCKED, definite failures retry with exponential
  * backoff (up to 5 attempts), and a message whose delivery state is unknown
- * (timeout, or the sent state couldn't be recorded) is never resent automatically.
+ * (the connection dropped mid-message, or the sent state couldn't be recorded) is never resent automatically.
  */
-export async function drainOutbox(maxBatches = 4): Promise<DrainResult> {
+export async function drainOutbox(maxBatches = 8): Promise<DrainResult> {
   const supabase = createServiceClient();
   const provider = emailProvider();
   const missing = [...(supabase ? [] : ["SUPABASE_SERVICE_ROLE_KEY"]), ...provider.missingConfig()];
   const result: DrainResult = { configured: missing.length === 0, provider: provider.name, missing, claimed: 0, sent: 0, failed: 0 };
   if (!supabase || missing.length) return result;
 
-  for (let batch = 0; batch < maxBatches; batch++) {
-    const { data: rows, error } = await supabase.rpc("claim_outbox", { p_limit: 25 });
+  const startedAt = Date.now();
+  for (let batch = 0; batch < maxBatches && Date.now() - startedAt < MAX_CLAIM_MS; batch++) {
+    const { data: rows, error } = await supabase.rpc("claim_outbox", { p_limit: BATCH });
     if (error) {
       console.error("[email] claim_outbox failed", error.message);
       break;
@@ -43,12 +49,33 @@ export async function drainOutbox(maxBatches = 4): Promise<DrainResult> {
         let error = "";
         try {
           if (!email) throw new Error(`Unknown email template: ${row.template}`);
-          await provider.send({ to: row.to_email, toName: row.to_name, email });
+          const msg = { to: row.to_email, toName: row.to_name, email };
+          // Bulk outreach waits for the main sender rather than going out from the backup mailbox.
+          if (row.template === "form_outreach") await provider.send(msg);
+          else {
+            const r = await sendWithBackup(msg, { provider });
+            if (!r.ok) {
+              unknown = r.unknown;
+              throw r.error;
+            }
+            if (r.mainError) {
+              const reason = r.mainError instanceof Error ? r.mainError.message : String(r.mainError);
+              // Otherwise the queue looks healthy while the main sender is broken.
+              const { error: logErr } = await supabase.rpc("log_app_event", {
+                p_actor: null as unknown as string,
+                p_action: "email.backup_used",
+                p_target_type: "email",
+                p_target_id: String(row.id),
+                p_data: { template: row.template, provider: provider.name, backup: r.via, reason: reason.slice(0, 200) } as never,
+              });
+              if (logErr) console.error("[email] could not log the use of the backup sender:", logErr.message);
+            }
+          }
           sent = true;
         } catch (e) {
           error = e instanceof Error ? e.message : String(e);
           // e.g. a timeout after handing the message over: it may have been delivered.
-          unknown = provider.isAmbiguousFailure(e);
+          unknown ||= provider.isAmbiguousFailure(e);
           console.error(`[email] #${row.id} (${row.template}) failed:`, error);
         }
         if (unknown) {
@@ -71,7 +98,7 @@ export async function drainOutbox(maxBatches = 4): Promise<DrainResult> {
         } else result.failed++;
       }),
     );
-    if (rows.length < 25) break;
+    if (rows.length < BATCH) break;
   }
   return result;
 }

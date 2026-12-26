@@ -49,7 +49,7 @@ describe("email provider selection", () => {
     process.env.EMAIL_PROVIDER = "brevo";
     expect(emailProvider().name).toBe("brevo");
     delete process.env.EMAIL_PROVIDER;
-    expect(emailProvider().name).toBe("brevo");
+    expect(emailProvider().name).toBe("brevo-smtp");
     process.env.EMAIL_PROVIDER = prev;
   });
 

@@ -16,7 +16,11 @@ The Supabase database (**Teach For Charity**, project ref `nkpdiglnyqgblqcqvbdp`
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → **secret / service_role** key | **YES** |
 | `NEXT_PUBLIC_SITE_URL` | `https://www.teachforacause.com` (with `www`, no trailing slash) | no |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | the address families should contact | no |
-| `EMAIL_PROVIDER` | `smtp` for testing (Nodemailer) or `brevo` (default when unset) | no |
+| `EMAIL_PROVIDER` | `brevo-smtp` in production (default when unset). `brevo` is Brevo's HTTP API; `smtp` is any other mailbox, for testing | no |
+| `BREVO_SMTP_LOGIN` | Brevo → **SMTP & API → SMTP** → the login shown there (not your Brevo account email) | no |
+| `BREVO_SMTP_KEY` | an **SMTP key** from the same page. Not the API key (`xkeysib-`) | **YES** |
+| `BREVO_SENDER_EMAIL` | an address on the domain you authenticated in Brevo, e.g. `lessons@teachforacause.com` | no |
+| `BREVO_SENDER_NAME` | `Teach for a Cause` | no |
 | `SMTP_HOST` | *smtp only* — e.g. `smtp.gmail.com` | no |
 | `SMTP_PORT` | *smtp only* — `587` (default) or `465` | no |
 | `SMTP_SECURE` | *smtp only, optional* — leave unset; `465` implies TLS, `587` uses STARTTLS | no |
@@ -24,10 +28,8 @@ The Supabase database (**Teach For Charity**, project ref `nkpdiglnyqgblqcqvbdp`
 | `SMTP_PASS` | *smtp only* — for Gmail a 16-char **App Password** (needs 2-Step Verification) | **YES** |
 | `EMAIL_FROM` | *smtp only* — From address (for Gmail: the same Gmail address) | no |
 | `EMAIL_FROM_NAME` | *smtp only, optional* — `Teach for a Cause` | no |
-| `BREVO_API_KEY` | *brevo only* — Brevo → **SMTP & API → API Keys** (starts `xkeysib-`) | **YES** |
-| `BREVO_SENDER_EMAIL` | a sender you verified in Brevo | no |
-| `BREVO_SENDER_NAME` | `Teach for a Cause` | no |
-| `EMAIL_FALLBACK_PROVIDER` | *optional* — `smtp` or `brevo` (not the same as `EMAIL_PROVIDER`): backup sender for sign-up and reset codes only | no |
+| `BREVO_API_KEY` | *`brevo` only* — Brevo → **SMTP & API → API Keys** (starts `xkeysib-`) | **YES** |
+| `EMAIL_FALLBACK_PROVIDER` | *optional* — a second sender (not the same as `EMAIL_PROVIDER`), e.g. `smtp` for the old Gmail. Used when the main one fails, for codes and queued emails, but never for bulk emails to form sign-ups | no |
 | `CRON_SECRET` | any long random string (e.g. `openssl rand -hex 32`) | **YES** |
 | `SUPABASE_CRON_SECRET` | the secret Supabase's scheduled jobs send (§5). Must equal the Vault secret `tfac_cron_secret` | **YES** |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | *optional, phone notifications* — from `npx web-push generate-vapid-keys` | no |
@@ -39,7 +41,7 @@ The Supabase database (**Teach For Charity**, project ref `nkpdiglnyqgblqcqvbdp`
 
 3. Redeploy after adding variables.
 
-> Brevo variables can stay set while `EMAIL_PROVIDER=smtp`; they're ignored. Switch back by setting `EMAIL_PROVIDER=brevo` and redeploying. After deploying, use **Admin → Emails → Send test email** to confirm delivery.
+> Set the Brevo variables first and `EMAIL_PROVIDER=brevo-smtp` last: they're ignored until then. To undo, set `EMAIL_PROVIDER=smtp` and redeploy. After deploying, use **Admin → Emails → Send test email** to confirm delivery.
 
 > Never put the service-role key, SMTP password, Brevo key, or cron secret in any `NEXT_PUBLIC_` variable or commit them to git.
 
@@ -53,7 +55,7 @@ The Supabase database (**Teach For Charity**, project ref `nkpdiglnyqgblqcqvbdp`
 
 ### Sign-up and password-reset emails are sent by the app, not Supabase
 The site emails a **6-digit code** through the same provider as every other
-email (`EMAIL_PROVIDER`: Nodemailer/Gmail for testing, Brevo later). The account
+email (`EMAIL_PROVIDER`: Brevo SMTP in production). The account
 is created in Supabase only **after** the code is entered, already confirmed,
 and the person is signed straight in. Nothing to configure in Supabase's email
 templates or SMTP for this — the app never asks Supabase to send email.
@@ -77,9 +79,9 @@ the server log says exactly which variable is missing.
 
 ## 3. Brevo
 
-1. Create a free account at brevo.com.
-2. **Senders, Domains & Dedicated IPs → Senders** → add and verify your sender address. For best deliverability, authenticate a domain you own (DKIM/SPF) once you have one — see `DOMAIN.md`.
-3. Create the **API key** (for the app). No SMTP key is needed — Supabase no longer sends the site's emails.
+Codes and every other email go through Brevo's SMTP relay. Follow `DOMAIN.md` §3: authenticate the domain, create the sender and an SMTP key, allow Vercel's changing addresses, set the variables, then send a test.
+
+**What gets emailed.** Lesson requests, tutor offers and proposals, bookings, new times, declines, moves, cancellations, reminders, parent approvals, tutor status changes, verified hours and safety alerts. The database queues each one in the same transaction as the change, so a request can't be saved without its email. It's sent within seconds; if that fails, it goes through the backup sender (if set) and otherwise retries for about half an hour, then shows under **Admin → Emails → Failed** with a Retry button.
 
 ---
 

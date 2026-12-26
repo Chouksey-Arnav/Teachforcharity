@@ -46,6 +46,7 @@ const ACTIONS: Record<string, string> = {
   "lesson.ics": "Calendar file downloaded",
   "email.test_sent": "Test email sent from Settings",
   "email.test_failed": "Test email failed to send",
+  "email.backup_used": "Main email sender failed, so the backup sent it",
   "email.code_failed": "Sign-in code email failed to send",
   "message.hide": "Message hidden",
   "message.unhide": "Message shown again",
