@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { LayoutList, Activity, BadgeCheck, BellRing, CalendarDays, Gauge, Inbox, LogOut, Mail, Menu, MessagesSquare, RotateCw, Search, Send, Settings, ShieldAlert, Siren, Users, X } from "lucide-react";
 import { Spinner } from "@/components/ui/button";
 import { LogoMark } from "@/components/brand/logo";
+import { AccountSwitch, QuickSwitch } from "@/components/account-switch";
 import { adminLogout } from "@/app/actions/admin";
 import { cn } from "@/lib/cn";
 
@@ -115,7 +116,7 @@ export function AdminSideNav({ counts }: { counts: Counts }) {
 }
 
 /** Phone header: names the current section, shows urgent counts, and opens a full menu. */
-export function AdminMobileBar({ counts }: { counts: Counts }) {
+export function AdminMobileBar({ counts, linked }: { counts: Counts; linked: boolean }) {
   const pathname = usePathname();
   const isActive = useIsActive();
   const current = ALL.filter(isActive).sort((a, b) => b.href.length - a.href.length)[0];
@@ -146,6 +147,7 @@ export function AdminMobileBar({ counts }: { counts: Counts }) {
             <Siren className="size-3.5" /> {urgent} urgent
           </Link>
         )}
+        {linked && <QuickSwitch to="tutor" />}
         <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-paper-2" aria-label="Open admin menu">
           <Menu className="size-5" />
         </button>
@@ -165,6 +167,7 @@ export function AdminMobileBar({ counts }: { counts: Counts }) {
           </button>
         </div>
         <div className="px-3 py-4">
+          <AccountSwitch here="admin" linked={linked} className="mb-3" />
           <Link href="/admin/outreach#compose" className="lm-btn lm-btn-ink lm-btn-sm mb-3 w-full">
             <Send className="size-4" /> Write an email
           </Link>

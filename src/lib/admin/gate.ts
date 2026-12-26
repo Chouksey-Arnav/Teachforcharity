@@ -121,6 +121,11 @@ function sign(key: Buffer, body: string): string {
   return createHmac("sha256", key).update(body).digest("base64url");
 }
 
+/** Ties a cookie to the current admin password without revealing anything about it. */
+function passwordMark(key: Buffer, hash: string): string {
+  return createHmac("sha256", key).update(hash).digest("base64url").slice(0, 12);
+}
+
 /**
  * Cookie value: v1.<userId>.<expires unix seconds>.<hash version>.<signature>.
  * The hash version ties the cookie to the current password: changing
@@ -128,7 +133,7 @@ function sign(key: Buffer, body: string): string {
  */
 export function makeAdminCookie(userId: string, key: Buffer, now = Date.now(), hash = adminPasswordIdentity()): string {
   const exp = Math.floor(now / 1000) + ADMIN_COOKIE_MAX_AGE;
-  const hv = createHmac("sha256", key).update(hash).digest("base64url").slice(0, 12);
+  const hv = passwordMark(key, hash);
   const body = `v1.${userId}.${exp}.${hv}`;
   return `${body}.${sign(key, body)}`;
 }
@@ -153,7 +158,43 @@ export function readAdminCookie(value: string | undefined, key: Buffer | null, n
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
   const exp = Number(expRaw);
   if (!Number.isInteger(exp) || exp * 1000 <= now) return null;
-  if (hv !== createHmac("sha256", key).update(hash).digest("base64url").slice(0, 12)) return null;
+  if (hv !== passwordMark(key, hash)) return null;
   if (!/^[0-9a-f-]{36}$/i.test(userId)) return null;
   return userId;
+}
+
+/**
+ * Remembers which tutor account shares this browser with the admin console, so
+ * one tap switches between them (src/lib/admin/switch.ts). Written only when
+ * the same browser has just proved it holds both. Stored like ADMIN_COOKIE.
+ */
+export const LINK_COOKIE = "tfac_switch";
+
+export interface AccountLink {
+  adminId: string;
+  tutorId: string;
+  /** When both were proved, in unix seconds. Kept through renewals: "sign out everywhere" ends links made before it. */
+  linkedAt: number;
+}
+
+/** Cookie value: s1.<adminId>.<tutorId>.<linked at>.<expires>.<password mark>.<signature>. */
+export function makeLinkCookie(link: AccountLink, key: Buffer, now = Date.now(), hash = adminPasswordIdentity()): string {
+  const exp = Math.floor(now / 1000) + ADMIN_COOKIE_MAX_AGE;
+  const body = `s1.${link.adminId}.${link.tutorId}.${link.linkedAt}.${exp}.${passwordMark(key, hash)}`;
+  return `${body}.${sign(key, body)}`;
+}
+
+/** The two accounts a valid, unexpired link cookie joins, or null. */
+export function readLinkCookie(value: string | undefined, key: Buffer | null, now = Date.now(), hash = adminPasswordIdentity()): AccountLink | null {
+  if (!value || !key) return null;
+  const parts = value.split(".");
+  if (parts.length !== 7 || parts[0] !== "s1") return null;
+  const [, adminId, tutorId, linkedRaw, expRaw, mark, sig] = parts;
+  const want = Buffer.from(sign(key, parts.slice(0, 6).join(".")));
+  const got = Buffer.from(sig);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
+  const [linkedAt, exp] = [Number(linkedRaw), Number(expRaw)];
+  if (!Number.isInteger(linkedAt) || !Number.isInteger(exp) || exp * 1000 <= now) return null;
+  if (mark !== passwordMark(key, hash)) return null;
+  return { adminId, tutorId, linkedAt };
 }

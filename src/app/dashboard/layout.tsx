@@ -10,6 +10,8 @@ import { MobileChrome, SidebarNav } from "@/components/dashboard/nav";
 import { navFor } from "@/components/dashboard/nav-config";
 import { NavTrail } from "@/components/dashboard/back-link";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
+import { AccountSwitch } from "@/components/account-switch";
+import { canSwitchFrom } from "@/lib/admin/switch";
 import { signOut } from "@/app/actions/auth";
 import { collapsePendingSeries, type MySession } from "@/lib/data";
 import { TermsBanner } from "@/components/dashboard/terms-banner";
@@ -48,6 +50,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const config = await configP;
   const termsOutdated =
     (viewer.role === "family" || viewer.role === "tutor") && !!viewer.profile.terms_version && !!config?.terms_version && viewer.profile.terms_version !== config.terms_version;
+  const alsoAdmin = viewer.role === "tutor" && (await canSwitchFrom(viewer.id, "tutor"));
   const nav = navFor(viewer.role, counts, viewer.profile.account_kind);
   const name = viewer.profile.full_name || viewer.email;
   const account = {
@@ -67,7 +70,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </a>
       <aside className="sticky top-0 hidden h-dvh flex-col print:!hidden overflow-y-auto border-r border-line bg-paper-2 px-3 py-5 lg:flex">
         <Logo href="/dashboard" className="px-2.5" />
-        <div className="mt-7 flex flex-1 flex-col">
+        {alsoAdmin && <AccountSwitch here="tutor" className="mt-5" />}
+        <div className={`${alsoAdmin ? "mt-5" : "mt-7"} flex flex-1 flex-col`}>
           <SidebarNav nav={nav} />
         </div>
         <Link href="/" className="app-nav-item mt-6 text-[13px] text-muted">
@@ -89,7 +93,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       <div className="lm-wash min-w-0 print:before:hidden">
         <div className="print:hidden">
-          <MobileChrome nav={nav} account={account} />
+          <MobileChrome nav={nav} account={account} alsoAdmin={alsoAdmin} />
         </div>
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-12 lg:pb-16 lg:pt-12">
           {termsOutdated && <TermsBanner tutor={viewer.role === "tutor"} />}

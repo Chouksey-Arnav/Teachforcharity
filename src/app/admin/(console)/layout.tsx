@@ -5,6 +5,8 @@ import { Logo } from "@/components/brand/logo";
 import { AdminMobileBar, AdminSideNav, PeopleSearch } from "@/components/admin/nav";
 import { AdminLiveProvider, LiveStatus } from "@/components/admin/live";
 import { adminDb, requireAdmin } from "@/lib/admin/session";
+import { AccountSwitch } from "@/components/account-switch";
+import { canSwitchFrom } from "@/lib/admin/switch";
 import { adminLogout } from "@/app/actions/admin";
 import { missingAdminDbUpdates } from "@/lib/admin/setup";
 import { Notice } from "@/components/ui/notice";
@@ -15,11 +17,12 @@ export const metadata: Metadata = { title: { default: "Admin", template: "%s · 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireAdmin();
   const db = await adminDb();
-  const [r, f, c, missingUpdates] = await Promise.all([
+  const [r, f, c, missingUpdates, linked] = await Promise.all([
     db.from("incidents").select("id", { count: "exact", head: true }).neq("status", "resolved"),
     db.from("moderation_flags").select("id", { count: "exact", head: true }).eq("status", "open").in("severity", ["high", "critical"]),
     db.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new"),
     db.auth.getSession().then(({ data }) => missingAdminDbUpdates(data.session?.access_token)),
+    canSwitchFrom(me.userId!, "admin"),
   ]);
   const counts = { reports: r.count ?? 0, flags: f.count ?? 0, inbox: c.count ?? 0 };
 
@@ -31,8 +34,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </a>
       <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-paper-2 px-2.5 py-4 lg:flex">
         <Logo href="/admin" className="px-2" />
-        <p className="mt-1 px-2 text-[11.5px] font-medium text-faint">Admin console</p>
-        <LinkButton href="/admin/outreach#compose" size="sm" className="mx-1 mt-4">
+        <AccountSwitch here="admin" linked={linked} className="mx-1 mt-4" />
+        <LinkButton href="/admin/outreach#compose" size="sm" className="mx-1 mt-3 shrink-0">
           <Send className="size-3.5" /> Write an email
         </LinkButton>
         <PeopleSearch className="mx-1 mt-2" />
@@ -49,7 +52,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </form>
       </aside>
       <div className="lm-wash min-w-0">
-        <AdminMobileBar counts={counts} />
+        <AdminMobileBar counts={counts} linked={linked} />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-3 pb-10 pt-2 outline-none sm:px-5 lg:px-7 lg:pt-3">
           <div className="mb-2 flex justify-end">
             <LiveStatus />
