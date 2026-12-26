@@ -7,7 +7,7 @@ export function kickEmails() {
   try {
     after(async () => {
       try {
-        await drainOutbox(2);
+        await drainOutbox(5);
       } catch (e) {
         console.error("[email] background drain failed", e);
       }

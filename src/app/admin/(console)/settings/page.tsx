@@ -93,10 +93,10 @@ export default async function SettingsPage() {
               const sender = senderInfo();
               return (
                 <Check
-                  ok={Boolean(sender.address) && !sender.gmailMismatch}
+                  ok={Boolean(sender.address) && !sender.gmailMismatch && !sender.freeMailbox}
                   warn
                   label="Emails come from"
-                  detail={sender.gmailMismatch ? `${sender.from}, but Gmail will show ${sender.login} because EMAIL_FROM and SMTP_USER differ.` : sender.from}
+                  detail={sender.gmailMismatch ? `${sender.from}, but Gmail will show ${sender.login} because EMAIL_FROM and SMTP_USER differ.` : sender.freeMailbox ? `${sender.from}, a free mailbox address Brevo can’t authenticate. Use the program’s own domain.` : sender.from}
                 />
               );
             })()}

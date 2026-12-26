@@ -2,14 +2,15 @@ import "server-only";
 import { createHmac, randomInt } from "node:crypto";
 import { headers } from "next/headers";
 import { createServiceClient } from "../supabase/admin";
-import { emailProvider, fallbackProvider, type EmailProvider } from "../email/provider";
+import { emailProvider, fallbackProvider, sendWithBackup, type EmailProvider } from "../email/provider";
+import { logBackupUsed } from "../email/backup-log";
 import { BrevoError } from "../email/brevo";
 import { renderEmail } from "../email/templates";
 import { toActionError, type ActionError } from "../errors";
 
 /**
  * Sign-up, sign-in and password-reset codes, delivered by the app's own email provider
- * (Nodemailer or Brevo) instead of Supabase Auth's mailer.
+ * (Brevo in production) instead of Supabase Auth's mailer.
  *
  * Only an HMAC of each code is stored (keyed with the service-role key, which
  * never leaves the server), so a database leak doesn't reveal live codes.
@@ -75,10 +76,8 @@ export async function sendEmailCode(opts: {
   const supabase = serviceOrNull();
   const provider = emailProvider();
   const missing = provider.missingConfig();
-  if (!supabase || missing.length) {
-    if (missing.length) console.error(`[auth] email provider "${provider.name}" is missing: ${missing.join(", ")}`);
-    return { ok: false, error: SETUP_ERROR };
-  }
+  if (missing.length) console.error(`[auth] email provider "${provider.name}" is missing: ${missing.join(", ")}`);
+  if (!supabase || (missing.length && !fallbackProvider())) return { ok: false, error: SETUP_ERROR };
 
   const email = opts.email.trim().toLowerCase();
   const code = generateCode();
@@ -99,43 +98,44 @@ export async function sendEmailCode(opts: {
     recipient_first: opts.name?.trim().split(/\s+/)[0] ?? "",
   });
   const outgoing = { to: email, toName: opts.name ?? null, email: rendered!, tag: "otp" };
-  try {
-    await provider.send(outgoing);
+  // A code is the one email worth sending twice rather than not at all.
+  const sent = await sendWithBackup(outgoing, { provider, duplicateOk: true });
+  if (sent.ok) {
+    if (sent.mainError) await logBackupUsed(supabase, { template: "verification_code", provider: provider.name, backup: sent.via, error: sent.mainError });
     return { ok: true };
-  } catch (e) {
-    console.error(`[auth] could not send ${opts.purpose} code via ${provider.name}:`, e instanceof Error ? e.message : e);
-    // A code is the one email worth sending twice rather than not at all: try the backup sender.
-    const backup = fallbackProvider();
-    if (backup) {
-      try {
-        await backup.send(outgoing);
-        console.warn(`[auth] ${opts.purpose} code sent by the backup sender (${backup.name}) after ${provider.name} failed`);
-        return { ok: true };
-      } catch (e2) {
-        console.error(`[auth] backup sender ${backup.name} also failed:`, e2 instanceof Error ? e2.message : e2);
-      }
-    }
-    // Leave a trace the admin console can show (Activity log), without the code itself.
-    const reason = e instanceof Error ? e.message : String(e);
-    const { error: logErr } = await supabase.rpc("log_app_event", {
-      p_actor: null as unknown as string,
-      p_action: "email.code_failed",
-      p_target_type: "email",
-      p_target_id: null as unknown as string,
-      p_data: { to: email, purpose: opts.purpose, provider: provider.name, reason: reason.slice(0, 200) } as never,
-    });
-    if (logErr) console.error("[auth] could not log the failed code email:", logErr.message);
-    // Forgive this send so the person can retry straight away.
-    await supabase.rpc("clear_email_code", { p_email: email, p_purpose: opts.purpose, p_send_id: sendId ?? undefined });
-    return { ok: false, error: sendFailure(e, provider) };
   }
+  const e = sent.error;
+  const reason = e instanceof Error ? e.message : String(e);
+  console.error(`[auth] could not send ${opts.purpose} code via ${provider.name}:`, reason);
+  // Leave a trace the admin console can show (Activity log), without the code itself.
+  const { error: logErr } = await supabase.rpc("log_app_event", {
+    p_actor: null as unknown as string,
+    p_action: "email.code_failed",
+    p_target_type: "email",
+    p_target_id: null as unknown as string,
+    p_data: { to: email, purpose: opts.purpose, provider: provider.name, reason: reason.slice(0, 200) } as never,
+  });
+  if (logErr) console.error("[auth] could not log the failed code email:", logErr.message);
+  // Forgive this send so the person can retry straight away.
+  await supabase.rpc("clear_email_code", { p_email: email, p_purpose: opts.purpose, p_send_id: sendId ?? undefined });
+  return { ok: false, error: sendFailure(e, provider) };
+}
+
+/** An SMTP refusal as the HTTP status Brevo's API would give for the same problem. */
+function smtpStatus(e: unknown): number | null {
+  const { code, command, responseCode = 0 } = (e ?? {}) as { code?: string; command?: string; responseCode?: number };
+  if (responseCode >= 400 && responseCode < 500) return 429;
+  if (code === "EAUTH") return 401;
+  if (responseCode >= 500 && command === "MAIL FROM") return 403; // the sender isn't verified
+  if (responseCode >= 500 && command === "RCPT TO") return 400;
+  return null;
 }
 
 /** What to tell the person when a code couldn't be sent: never blame them for our setup. */
 export function sendFailure(e: unknown, provider: Pick<EmailProvider, "name">): ActionError {
-  const status = e instanceof BrevoError ? e.status : null;
+  const status = e instanceof BrevoError ? e.status : smtpStatus(e);
   if (status === 401 || status === 403) {
-    console.error(`[auth] ${provider.name} refused our credentials. Check the API key and the verified sender.`);
+    console.error(`[auth] ${provider.name} refused our credentials. Check the login, the key and the verified sender.`);
     return SETUP_ERROR;
   }
   if (status === 429) return { message: "Lots of emails are going out right now. Please try again in a minute.", code: "SEND_BUSY" };
@@ -154,11 +154,8 @@ export async function sendAccountExistsNotice(email: string): Promise<{ ok: true
   const issued = await sendEmailCode({ email, purpose: "signup", deliver: false });
   if (!issued.ok) return issued;
   const rendered = renderEmail("account_exists", { recipient_first: "" });
-  try {
-    await emailProvider().send({ to: email.trim().toLowerCase(), toName: null, email: rendered! });
-  } catch (e) {
-    console.error("[auth] could not send account-exists notice:", e instanceof Error ? e.message : e);
-  }
+  const sent = await sendWithBackup({ to: email.trim().toLowerCase(), toName: null, email: rendered! }, { duplicateOk: true });
+  if (!sent.ok) console.error("[auth] could not send account-exists notice:", sent.error instanceof Error ? sent.error.message : sent.error);
   return { ok: true };
 }
 
@@ -172,11 +169,8 @@ export async function sendNoAccountNotice(email: string): Promise<{ ok: true } |
   const issued = await sendEmailCode({ email, purpose: "signin", deliver: false });
   if (!issued.ok) return issued;
   const rendered = renderEmail("no_account", { recipient_first: "" });
-  try {
-    await emailProvider().send({ to: email.trim().toLowerCase(), toName: null, email: rendered! });
-  } catch (e) {
-    console.error("[auth] could not send no-account notice:", e instanceof Error ? e.message : e);
-  }
+  const sent = await sendWithBackup({ to: email.trim().toLowerCase(), toName: null, email: rendered! }, { duplicateOk: true });
+  if (!sent.ok) console.error("[auth] could not send no-account notice:", sent.error instanceof Error ? sent.error.message : sent.error);
   return { ok: true };
 }
 

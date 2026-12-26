@@ -6,6 +6,7 @@ describe("activity log wording", () => {
     expect(describeAction("admin.login")).toBe("Admin signed in");
     expect(describeAction("admin.password_failed")).toBe("Wrong admin password entered");
     expect(describeAction("outreach.send")).toBe("Email sent to form sign-ups");
+    expect(describeAction("email.backup_used")).toBe("Main email sender failed, so the backup sent it");
     expect(describeAction("email.code_failed")).toBe("Sign-in code email failed to send");
   });
 

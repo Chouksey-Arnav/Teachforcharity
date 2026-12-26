@@ -286,3 +286,25 @@ describe("outreach email looks like a normal email", () => {
     expect(renderEmail("no_account", { recipient_first: "" })!.html).toContain("/signup");
   });
 });
+
+describe("reminders while a student waits for a parent", () => {
+  const student = { recipient_first: "Leo", guardian_first: "Pat", guardian_email: "pat@example.test", resent: true, days_left: 13 };
+  it("tells the student we sent it again and to ask their parent, with a way to resend or fix the address", () => {
+    const e = renderEmail("student_consent_reminder", student)!;
+    expect(e.subject).toBe("Reminder: ask Pat to approve your account");
+    expect(e.text).toContain("sent the approval email to pat@example.test again");
+    expect(e.text).toContain("13 days");
+    expect(e.html).toContain("/dashboard");
+  });
+  it("doesn't claim a resend that didn't happen, and asks for an address when there is none", () => {
+    expect(renderEmail("student_consent_reminder", { ...student, resent: false })!.text).not.toContain("just sent");
+    const none = renderEmail("student_consent_reminder", { recipient_first: "Leo", guardian_first: null, guardian_email: null, resent: false, days_left: 1 })!;
+    expect(none.subject).toBe("Reminder: add your parent’s email");
+    expect(none.text).toContain("tomorrow");
+  });
+  it("tells the parent how long is left and how to stop the emails", () => {
+    const e = renderEmail("guardian_invite", { recipient_first: "Pat", student_name: "Leo", token: "t", reminder: true, days_left: 3 })!;
+    expect(e.text).toContain("3 days");
+    expect(e.text).toContain("delete the request");
+  });
+});

@@ -35,13 +35,20 @@ export default async function EmailsPage({ searchParams }: PageProps<"/admin/ema
             {missing.length ? (
               <span className="text-clay-700">Not set up: missing {missing.join(", ")} on Vercel</span>
             ) : (
-              <span className="text-pine-800">Set up ({sender.gmail ? "Gmail" : sender.provider === "smtp" ? "SMTP" : "Brevo"})</span>
+              <span className="text-pine-800">Set up ({sender.label})</span>
             )}
           </dd>
+          <dt className="text-muted">Backup sender</dt>
+          <dd>{sender.backup ?? "None"}</dd>
         </dl>
         {sender.gmailMismatch && (
           <Notice tone="warning" className="mb-3">
             Gmail only sends as the account it’s signed in to, so emails will show {sender.login} as the sender, not {sender.address}. Make EMAIL_FROM and SMTP_USER the same address on Vercel.
+          </Notice>
+        )}
+        {sender.freeMailbox && (
+          <Notice tone="warning" className="mb-3">
+            {sender.address} is a free mailbox address, which Brevo can’t authenticate, so these emails will be rejected or land in spam. Use an address on the program’s own domain as BREVO_SENDER_EMAIL on Vercel.
           </Notice>
         )}
         <p className="mb-2 text-xs text-muted">Sign-in codes, lesson emails and emails to form sign-ups all come from this address. Send yourself a test to check it:</p>

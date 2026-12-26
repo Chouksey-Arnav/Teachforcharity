@@ -224,8 +224,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         <p>
           Middle school Students may be under 13. A parent or guardian can create the account, or a Student can start one. When a Student
           starts one, we ask only for what we need to reach their parent: the Student’s first name and email, and their parent or
-          guardian’s name and email. We use these to confirm the Student’s email, ask the parent for consent (with up to a few reminders),
-          and let the Student know the answer. If the parent doesn’t consent within 14 days, we delete all of it.
+          guardian’s name and email. We use these to confirm the Student’s email, ask the parent for consent, remind them
+          both every other day until the parent answers, and let the Student know the answer. If the parent doesn’t consent within 14 days, we delete all of it.
         </p>
         <ul>
           <li>
