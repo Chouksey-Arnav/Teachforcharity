@@ -242,7 +242,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         </ul>
         <p>
           Tutors are high school students. Each Tutor gives a parent or guardian’s contact information, and that parent or guardian must
-          approve before the Tutor can teach.
+          approve before the Tutor can teach. Until they answer, we remind them both every other day for up to two weeks.
         </p>
 
         <h2>What we collect</h2>

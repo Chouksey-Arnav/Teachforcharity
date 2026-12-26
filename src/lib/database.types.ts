@@ -2041,6 +2041,7 @@ export type Database = {
           guardian_last_invited_at: string | null
           guardian_name: string | null
           guardian_phone: string | null
+          guardian_reminder_count: number
           instant_book: boolean
           interests: string[]
           max_students: number
@@ -2082,6 +2083,7 @@ export type Database = {
           guardian_last_invited_at?: string | null
           guardian_name?: string | null
           guardian_phone?: string | null
+          guardian_reminder_count?: number
           instant_book?: boolean
           interests?: string[]
           max_students?: number
@@ -2123,6 +2125,7 @@ export type Database = {
           guardian_last_invited_at?: string | null
           guardian_name?: string | null
           guardian_phone?: string | null
+          guardian_reminder_count?: number
           instant_book?: boolean
           interests?: string[]
           max_students?: number

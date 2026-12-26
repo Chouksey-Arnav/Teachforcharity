@@ -16,7 +16,7 @@ const TEMPLATES = [
   "session_confirm_request", "confirm_reminder", "log_reminder", "new_message", "consent_receipt", "tutor_guardian_notice",
   "tutor_pending_review", "tutor_status_changed", "hours_verified", "hours_rejected", "session_disputed",
   "incident_reported", "incident_received", "new_sign_in",
-  "tutor_guardian_request", "tutor_guardian_approved", "tutor_guardian_withdrew", "waitlist_match", "weekly_digest",
+  "tutor_guardian_request", "tutor_guardian_reminder", "tutor_guardian_approved", "tutor_guardian_withdrew", "waitlist_match", "weekly_digest",
   "practice_assigned", "session_expired", "session_nudge", "session_moved", "teachership_ended",
 ];
 
@@ -306,5 +306,23 @@ describe("reminders while a student waits for a parent", () => {
     const e = renderEmail("guardian_invite", { recipient_first: "Pat", student_name: "Leo", token: "t", reminder: true, days_left: 3 })!;
     expect(e.text).toContain("3 days");
     expect(e.text).toContain("delete the request");
+  });
+});
+
+describe("reminders while a tutor waits for a parent", () => {
+  const tutor = { recipient_first: "Maya", guardian_first: "Pat", guardian_email: "pat@example.test", reminders_left: 6 };
+  it("tells the tutor we sent it again, and says so when it was the last one", () => {
+    const e = renderEmail("tutor_guardian_reminder", tutor)!;
+    expect(e.subject).toBe("Reminder: ask Pat to approve you as a tutor");
+    expect(e.text).toContain("pat@example.test again");
+    expect(e.html).toContain("/dashboard");
+    expect(e.text).not.toContain("last reminder");
+    expect(renderEmail("tutor_guardian_reminder", { ...tutor, reminders_left: 0 })!.text).toContain("last reminder");
+  });
+  it("tells the parent the reminders end, but not when the tutor resent it themselves", () => {
+    const parent = { recipient_first: "Pat", tutor_name: "Maya Rodriguez", tutor_first: "Maya", token: "t", reminder: true };
+    expect(renderEmail("tutor_guardian_request", { ...parent, reminders_left: 6 })!.text).toContain("then stop");
+    expect(renderEmail("tutor_guardian_request", { ...parent, reminders_left: 0 })!.text).toContain("last reminder");
+    expect(renderEmail("tutor_guardian_request", parent)!.text).not.toContain("remind you every");
   });
 });
