@@ -58,7 +58,8 @@ export async function updateSession(request: NextRequest) {
   // The person using the console may also be a tutor (src/lib/admin/switch.ts).
   const adminHere = () => signedIn && readAdminCookie(request.cookies.get(ADMIN_COOKIE)?.value, adminCookieKey()) === data?.claims?.sub;
   // A link to a tutor page (from a lesson email, say) opened while in the console: offer the switch instead of losing the page.
-  if (path.startsWith("/dashboard/") && adminHere() && readLinkCookie(request.cookies.get(LINK_COOKIE)?.value, adminCookieKey())?.adminId === data?.claims?.sub) {
+  const tutorHome = path === "/dashboard" && request.nextUrl.searchParams.get("from") !== "app"; // the installed app opens on whichever side they were on
+  if ((tutorHome || path.startsWith("/dashboard/")) && adminHere() && readLinkCookie(request.cookies.get(LINK_COOKIE)?.value, adminCookieKey())?.adminId === data?.claims?.sub) {
     const to = request.nextUrl.clone();
     to.pathname = "/switch";
     to.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
@@ -74,7 +75,7 @@ export async function updateSession(request: NextRequest) {
   const addingTutor = path === "/login" && request.nextUrl.searchParams.get("add") === "tutor" && adminHere();
   if (signedIn && AUTH_PAGES.includes(path) && !addingTutor) {
     const to = request.nextUrl.clone();
-    to.pathname = "/dashboard";
+    to.pathname = adminHere() ? "/admin" : "/dashboard";
     to.search = "";
     return copyCookies(response, NextResponse.redirect(to));
   }

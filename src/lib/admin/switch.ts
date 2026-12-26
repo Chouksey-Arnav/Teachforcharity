@@ -95,8 +95,9 @@ export async function switchAccount(to: "tutor" | "admin"): Promise<string | nul
   // Leaving or entering the console, this browser must hold the console cookie the password earned.
   if ((await signedInUserId()) !== from || !(await consoleStillUnlocked())) return null;
 
-  const account = await lookUp(db, target);
-  if (!account || account.role !== to || account.validAfter >= link.linkedAt) return null;
+  // "Sign out everywhere" on either account ends the link, whichever side this browser is on.
+  const [account, leaving] = await Promise.all([lookUp(db, target), lookUp(db, from)]);
+  if (!account || !leaving || account.role !== to || Math.max(account.validAfter, leaving.validAfter) >= link.linkedAt) return null;
 
   const supabase = await createClient();
   const { data: old } = await supabase.auth.getSession();

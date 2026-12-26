@@ -56,6 +56,16 @@ try {
   await shot(page, "switch-03-tutor-link", false);
   await page.getByRole("button", { name: "Switch to Tutor and open it" }).click();
   await page.waitForURL((u) => u.pathname === "/dashboard/lessons" && u.search === "?x=1");
+  await toAdmin(page).click();
+  await page.waitForURL(at("/admin"));
+  await page.goto(`${BASE}/dashboard`);
+  await page.waitForURL(at("/switch"));
+  for (const opens of ["/login", "/dashboard?from=app"]) {
+    await page.goto(`${BASE}${opens}`);
+    await page.waitForURL(at("/admin"));
+  }
+  await toTutor(page).click();
+  await page.waitForURL(at("/dashboard"));
   await page.goto(`${BASE}/admin/people`);
   await page.waitForURL(at("/admin/login"));
   await shot(page, "switch-04-admin-link", false);
@@ -109,11 +119,16 @@ try {
   await m.page.keyboard.press("Escape");
   step("on a phone: add the tutor account from the console menu, then switch from the header");
 
-  // "Sign out everywhere" on another device ends the switch this phone remembers.
-  await sql(`update auth.users set raw_app_meta_data = raw_app_meta_data || jsonb_build_object('switch_valid_after', extract(epoch from now())::bigint + 1) where email = '${TUTOR}'`);
-  await toTutor(m.page).click();
-  await m.page.waitForURL(at("/login"));
-  step("after signing out everywhere, the tutor account asks for a real sign-in");
+  // "Sign out everywhere" on another device, for either account, ends the switch this phone remembers.
+  const mark = (email, on) => sql(`update auth.users set raw_app_meta_data = (raw_app_meta_data - 'switch_valid_after') || ${on ? "jsonb_build_object('switch_valid_after', extract(epoch from now())::bigint + 1)" : "'{}'::jsonb"} where email = '${email}'`);
+  for (const email of ["e2e-admin@tfac-e2e.test", TUTOR]) {
+    await mark(email, true);
+    await toTutor(m.page).click();
+    await m.page.waitForURL(at("/login"));
+    await mark(email, false);
+    await m.page.goto(`${BASE}/admin`);
+  }
+  step("after signing out everywhere from either account, the tutor account asks for a real sign-in");
   await m.ctx.close();
   console.log("ACCOUNT SWITCH E2E PASSED");
 } finally {
