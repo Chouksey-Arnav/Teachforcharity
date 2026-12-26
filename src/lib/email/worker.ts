@@ -1,7 +1,8 @@
 import "server-only";
 import { createServiceClient } from "../supabase/admin";
 import { renderEmail } from "./templates";
-import { emailProvider, sendWithBackup } from "./provider";
+import { emailProvider, fallbackProvider, sendWithBackup } from "./provider";
+import { logBackupUsed } from "./backup-log";
 import { pushForEmail } from "../push/send";
 
 export interface DrainResult {
@@ -28,8 +29,10 @@ export async function drainOutbox(maxBatches = 8): Promise<DrainResult> {
   const supabase = createServiceClient();
   const provider = emailProvider();
   const missing = [...(supabase ? [] : ["SUPABASE_SERVICE_ROLE_KEY"]), ...provider.missingConfig()];
-  const result: DrainResult = { configured: missing.length === 0, provider: provider.name, missing, claimed: 0, sent: 0, failed: 0 };
-  if (!supabase || missing.length) return result;
+  // A ready backup can send while the main sender's settings are incomplete.
+  const configured = missing.length === 0 || Boolean(supabase && fallbackProvider());
+  const result: DrainResult = { configured, provider: provider.name, missing, claimed: 0, sent: 0, failed: 0 };
+  if (!supabase || !configured) return result;
 
   const startedAt = Date.now();
   for (let batch = 0; batch < maxBatches && Date.now() - startedAt < MAX_CLAIM_MS; batch++) {
@@ -58,18 +61,7 @@ export async function drainOutbox(maxBatches = 8): Promise<DrainResult> {
               unknown = r.unknown;
               throw r.error;
             }
-            if (r.mainError) {
-              const reason = r.mainError instanceof Error ? r.mainError.message : String(r.mainError);
-              // Otherwise the queue looks healthy while the main sender is broken.
-              const { error: logErr } = await supabase.rpc("log_app_event", {
-                p_actor: null as unknown as string,
-                p_action: "email.backup_used",
-                p_target_type: "email",
-                p_target_id: String(row.id),
-                p_data: { template: row.template, provider: provider.name, backup: r.via, reason: reason.slice(0, 200) } as never,
-              });
-              if (logErr) console.error("[email] could not log the use of the backup sender:", logErr.message);
-            }
+            if (r.mainError) await logBackupUsed(supabase, { id: String(row.id), template: row.template, provider: provider.name, backup: r.via, error: r.mainError });
           }
           sent = true;
         } catch (e) {

@@ -2,7 +2,8 @@ import "server-only";
 import { createHmac, randomInt } from "node:crypto";
 import { headers } from "next/headers";
 import { createServiceClient } from "../supabase/admin";
-import { emailProvider, sendWithBackup, type EmailProvider } from "../email/provider";
+import { emailProvider, fallbackProvider, sendWithBackup, type EmailProvider } from "../email/provider";
+import { logBackupUsed } from "../email/backup-log";
 import { BrevoError } from "../email/brevo";
 import { renderEmail } from "../email/templates";
 import { toActionError, type ActionError } from "../errors";
@@ -75,10 +76,8 @@ export async function sendEmailCode(opts: {
   const supabase = serviceOrNull();
   const provider = emailProvider();
   const missing = provider.missingConfig();
-  if (!supabase || missing.length) {
-    if (missing.length) console.error(`[auth] email provider "${provider.name}" is missing: ${missing.join(", ")}`);
-    return { ok: false, error: SETUP_ERROR };
-  }
+  if (missing.length) console.error(`[auth] email provider "${provider.name}" is missing: ${missing.join(", ")}`);
+  if (!supabase || (missing.length && !fallbackProvider())) return { ok: false, error: SETUP_ERROR };
 
   const email = opts.email.trim().toLowerCase();
   const code = generateCode();
@@ -101,7 +100,10 @@ export async function sendEmailCode(opts: {
   const outgoing = { to: email, toName: opts.name ?? null, email: rendered!, tag: "otp" };
   // A code is the one email worth sending twice rather than not at all.
   const sent = await sendWithBackup(outgoing, { provider, duplicateOk: true });
-  if (sent.ok) return { ok: true };
+  if (sent.ok) {
+    if (sent.mainError) await logBackupUsed(supabase, { template: "verification_code", provider: provider.name, backup: sent.via, error: sent.mainError });
+    return { ok: true };
+  }
   const e = sent.error;
   const reason = e instanceof Error ? e.message : String(e);
   console.error(`[auth] could not send ${opts.purpose} code via ${provider.name}:`, reason);

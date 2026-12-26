@@ -6,12 +6,13 @@ import { emailProvider, sendWithBackup } from "./provider";
 import { brevoSmtpProvider } from "./brevo-smtp";
 import { senderInfo } from "./sender";
 import { renderEmail } from "./templates";
-import { sendFailure } from "../auth/email-code";
+import { sendEmailCode, sendFailure } from "../auth/email-code";
 import { drainOutbox } from "./worker";
 
 // Real SMTP servers on localhost stand in for Brevo's relay and the backup mailbox.
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("../supabase/admin", () => ({ createServiceClient: () => ({ rpc }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 const BREVO_PORT = 2588;
 const BACKUP_PORT = 2589;
@@ -216,6 +217,21 @@ describe("queued emails", () => {
     expect(rpc.mock.calls.find(([fn]) => fn === "log_app_event")?.[1]).toMatchObject({ p_action: "email.backup_used" });
   });
 
+  it("goes through the backup when a Brevo setting is missing, and still reports what's missing", async () => {
+    useBackup();
+    vi.stubEnv("BREVO_SMTP_KEY", "");
+    queue(request);
+    expect(await drainOutbox()).toMatchObject({ configured: true, missing: ["BREVO_SMTP_KEY"], sent: 1, failed: 0 });
+    expect(backupInbox).toHaveLength(1);
+  });
+
+  it("waits in the queue when Brevo isn't set up and there's no backup", async () => {
+    vi.stubEnv("BREVO_SMTP_KEY", "");
+    queue(request);
+    expect(await drainOutbox()).toMatchObject({ configured: false, claimed: 0 });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("is queued to retry when Brevo is unreachable and there's no backup", async () => {
     vi.stubEnv("BREVO_SMTP_PORT", String(CLOSED_PORT));
     queue(request);
@@ -235,6 +251,43 @@ describe("queued emails", () => {
     queue(...Array.from({ length: 23 }, (_, i) => ({ ...request, id: i + 1 })));
     expect(await drainOutbox(8)).toMatchObject({ claimed: 23, sent: 23 });
     expect(Math.max(...rpc.mock.calls.filter(([fn]) => fn === "claim_outbox").map(([, a]) => a.p_limit))).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("sign-in codes", () => {
+  const send = () => sendEmailCode({ email: "parent@example.test", purpose: "signin" });
+  const logged = () => rpc.mock.calls.filter(([fn]) => fn === "log_app_event").map(([, a]) => a);
+  beforeEach(() => vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key"));
+
+  it("go through Brevo, with nothing to report", async () => {
+    useBackup();
+    expect(await send()).toEqual({ ok: true });
+    expect(brevoInbox).toHaveLength(1);
+    expect(backupInbox).toHaveLength(0);
+    expect(logged()).toEqual([]);
+  });
+
+  it("record it when a wrong Brevo key means the backup sent the code, without the code or address", async () => {
+    useBackup();
+    vi.stubEnv("BREVO_SMTP_KEY", "xsmtpsib-wrong");
+    expect(await send()).toEqual({ ok: true });
+    expect(backupInbox).toHaveLength(1);
+    expect(logged()).toMatchObject([{ p_action: "email.backup_used", p_data: { template: "verification_code", provider: "brevo-smtp", backup: "smtp" } }]);
+    const sentCode = /\b\d{6}\b/.exec(backupInbox[0].text ?? "")![0];
+    expect(JSON.stringify(logged())).not.toContain(sentCode);
+    expect(JSON.stringify(logged())).not.toContain("parent@example.test");
+  });
+
+  it("still go out through the backup when a Brevo setting is missing", async () => {
+    useBackup();
+    vi.stubEnv("BREVO_SMTP_LOGIN", "");
+    expect(await send()).toEqual({ ok: true });
+    expect(backupInbox).toHaveLength(1);
+  });
+
+  it("say it's our setup when Brevo isn't set up and there's no backup", async () => {
+    vi.stubEnv("BREVO_SMTP_LOGIN", "");
+    expect(await send()).toMatchObject({ ok: false, error: { code: "EMAIL_NOT_CONFIGURED" } });
   });
 });
 

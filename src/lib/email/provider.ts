@@ -64,6 +64,8 @@ export async function sendWithBackup(
   { provider = emailProvider(), duplicateOk = false }: { provider?: EmailProvider; duplicateOk?: boolean } = {},
 ): Promise<SendResult> {
   try {
+    const missing = provider.missingConfig();
+    if (missing.length) throw new Error(`${provider.name} is missing ${missing.join(", ")}`);
     await provider.send(msg);
     return { ok: true, via: provider.name };
   } catch (error) {
