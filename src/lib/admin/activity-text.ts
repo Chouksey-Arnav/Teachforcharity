@@ -194,6 +194,7 @@ const TEMPLATES: Record<string, string> = {
   account_exists: "Account already exists",
   new_sign_in: "New sign-in alert",
   guardian_invite: "Parent invite",
+  student_consent_reminder: "Reminder to a student: ask your parent",
   guardian_link: "Parent link",
   guardian_approved: "Parent approved",
   student_account_expired: "Student account expired",

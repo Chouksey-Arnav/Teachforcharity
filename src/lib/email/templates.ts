@@ -24,6 +24,8 @@ const esc = (v: unknown) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+/** "within 5 days", or "by tomorrow" on the last one. */
+const within = (days: unknown) => (Number(days) > 1 ? `within ${Number(days)} days` : "by tomorrow");
 const link = (path: string) => `${SITE.url}${path}`;
 
 interface Block {
@@ -812,12 +814,35 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
             hi(p),
             `<strong>${esc(p.student_name)}</strong>${p.student_grade ? ` (grade ${esc(p.student_grade)})` : ""} signed up for ${esc(SITE.name)}, a free program where high school musicians teach middle schoolers one-on-one over Google Meet, and listed you as their parent or guardian.`,
             "Nothing happens until you say yes. Until then, your child can't message anyone or book a lesson. The page below shows what you’re agreeing to, and you approve with one tap.",
+            ...(reminder && p.days_left ? [`If you don’t approve ${within(p.days_left)}, the account and everything in it is deleted automatically. We’ll remind you every other day until then. Not your child, or not interested? Open the page and delete the request, and the emails stop.`] : []),
           ],
           cta: { label: `Review and approve`, href: url },
-          note: `If you don’t approve within 14 days of sign-up, the account and everything in it is deleted automatically. This link works for 30 days and replaces any earlier link. If you don’t know who this is, ignore this email.${SITE.contactEmail ? ` Questions: ${esc(SITE.contactEmail)}` : ""}`,
+          note: `${reminder && p.days_left ? "" : "If you don’t approve within 14 days of sign-up, the account and everything in it is deleted automatically. "}This link works for 30 days and replaces any earlier link. If you don’t know who this is, ignore this email.${SITE.contactEmail ? ` Questions: ${esc(SITE.contactEmail)}` : ""}`,
           footer: `You’re getting this because a student entered your email as their parent or guardian on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. We never share your email.`,
         },
       );
+    }
+
+    case "student_consent_reminder": {
+      const parent = str(p.guardian_first) || "your parent";
+      const to = str(p.guardian_email);
+      const deadline = `If nobody approves ${within(p.days_left)}, your account is deleted automatically.`;
+      if (!to)
+        return make("Reminder: add your parent’s email", {
+          heading: "Your parent still needs to say yes",
+          paragraphs: [hi(p), "You signed up, but we don’t have your parent or guardian’s email yet, so we can’t ask them to approve your account. Add it and we’ll email them right away.", deadline],
+          cta: { label: "Add my parent’s email", href: link("/dashboard") },
+        });
+      return make(`Reminder: ask ${parent} to approve your account`, {
+        heading: "One yes to go",
+        paragraphs: [
+          hi(p),
+          `Your lessons unlock as soon as ${esc(parent)} says yes. ${p.resent ? `We just sent the approval email to <strong>${esc(to)}</strong> again.` : `The approval email is in the inbox of <strong>${esc(to)}</strong>.`} Ask them to open it and tap the button. It takes a minute.`,
+          "Can’t find it? Check the spam folder. Wrong address? You can fix it or send it once more from your page.",
+          deadline,
+        ],
+        cta: { label: "Send it again or fix the email", href: link("/dashboard") },
+      });
     }
 
     case "guardian_approved":
