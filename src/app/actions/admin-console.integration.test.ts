@@ -5,6 +5,7 @@
  *
  *   LOCAL_SUPABASE=1 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=<local anon key> SUPABASE_SERVICE_ROLE_KEY=<local service key> \
+ *   EMAIL_PROVIDER=smtp SMTP_HOST=127.0.0.1 SMTP_PORT=54325 SMTP_USER=x SMTP_PASS=x EMAIL_FROM=noreply@tfac-e2e.test \
  *   npx vitest run src/app/actions/admin-console.integration.test.ts
  *
  * The test makes its own random admin password and gives it to the app as
@@ -63,7 +64,9 @@ async function redirectOf(p: Promise<unknown>): Promise<string | unknown> {
   }
 }
 function cleanup() {
-  sql(`delete from auth.users where email = '${ADMIN}';
+  sql(`delete from auth.users where email = '${ADMIN}' or email like '%@admin-reg.test';
+       delete from public.email_codes where email like '%@admin-reg.test';
+       delete from public.email_code_sends where email like '%@admin-reg.test';
        delete from private.admin_gate_attempts;
        delete from public.email_outbox where template = 'form_outreach';
        delete from public.outreach_campaigns; delete from public.form_contacts where email like '%@outreach-e2e.test';
@@ -130,6 +133,76 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
     jar.clear();
     expect(await redirectOf(actions.adminUnlock(null, form({ password: PASSWORD, next: "https://evil.example/admin" })))).toBe("/admin");
     expect(sql(`select id from auth.users where email = '${ADMIN}'`)).toBe(before);
+  });
+
+  describe("creating your own admin account", () => {
+    const NEW = `lead-${randomBytes(4).toString("hex")}@admin-reg.test`;
+    const who = { fullName: "Nora Lead", email: NEW, password: PASSWORD };
+    const role = (email: string) => sql(`select p.role from public.profiles p join auth.users u on u.id = p.id where u.email = '${email}'`);
+    // The subject starts with the code; the newest message comes first.
+    const inbox = async (to: string) =>
+      ((await (await fetch(`${process.env.MAILPIT_URL ?? "http://127.0.0.1:54324"}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json()) as { messages: { Subject: string }[] }).messages.filter((m) =>
+        /^\d{6} /.test(m.Subject),
+      );
+    const code = async (to: string) => (await inbox(to))[0]?.Subject.slice(0, 6) ?? "";
+    let saved: [string, string][];
+    beforeAll(() => {
+      saved = [...jar];
+      jar.clear();
+    });
+    afterAll(() => {
+      jar.clear();
+      for (const [k, v] of saved) jar.set(k, v);
+    });
+
+    it("sends nothing and creates nothing without the admin password", async () => {
+      const r = await actions.adminRegister(null, form({ ...who, password: "guess" }));
+      expect(r).toMatchObject({ ok: false, error: { message: "That password isn’t right." } });
+      expect(await inbox(NEW)).toHaveLength(0);
+      expect(role(NEW)).toBe("");
+    });
+
+    it("with the password and the emailed code, creates the account and opens the console", async () => {
+      expect(await actions.adminRegister(null, form(who))).toEqual({ ok: true });
+      expect(role(NEW)).toBe("");
+      // The code alone isn't enough: step 2 checks the password again.
+      expect(await actions.adminRegisterVerify(null, form({ ...who, password: "guess", code: await code(NEW) }))).toMatchObject({ ok: false });
+      expect(await actions.adminRegisterVerify(null, form({ ...who, code: (await code(NEW)) === "000000" ? "000001" : "000000" }))).toMatchObject({ ok: false, error: { code: "INVALID" } });
+      expect(role(NEW)).toBe("");
+      expect(jar.size).toBe(0);
+      expect(await redirectOf(actions.adminRegisterVerify(null, form({ ...who, next: "/admin/people", code: await code(NEW) })))).toBe("/admin/people");
+      expect(role(NEW)).toBe("admin");
+      expect(await session.getAdminSession()).toMatchObject({ state: "ok", email: NEW, name: "Nora Lead" });
+    });
+
+    it("a code works once", async () => {
+      expect(await actions.adminRegisterVerify(null, form({ ...who, code: await code(NEW) }))).toMatchObject({ ok: false, error: { code: "MISSING" } });
+    });
+
+    it("the password reopens the console as the same person, not as the shared account", async () => {
+      jar.delete("tfac_admin");
+      expect((await session.getAdminSession()).state).toBe("locked");
+      expect(await redirectOf(actions.adminUnlock(null, form({ password: PASSWORD })))).toBe("/admin");
+      expect(await session.getAdminSession()).toMatchObject({ state: "ok", email: NEW });
+    });
+
+    it("registering again just signs in", async () => {
+      const id = sql(`select id from auth.users where email = '${NEW}'`);
+      jar.clear();
+      expect(await actions.adminRegister(null, form(who))).toEqual({ ok: true });
+      expect(await redirectOf(actions.adminRegisterVerify(null, form({ ...who, code: await code(NEW) })))).toBe("/admin");
+      expect(sql(`select id from auth.users where email = '${NEW}'`)).toBe(id);
+    });
+
+    it("never turns a tutor or parent into an admin", async () => {
+      const { createServiceClient } = await import("@/lib/supabase/admin");
+      for (const r of ["tutor", "family"]) {
+        const email = `${r}@admin-reg.test`;
+        await createServiceClient()!.auth.admin.createUser({ email, email_confirm: true, user_metadata: { role: r, full_name: "Someone Else" } });
+        expect(await actions.adminRegister(null, form({ ...who, email }))).toMatchObject({ ok: false, error: { code: "ADMIN_EMAIL_TAKEN" } });
+        expect(role(email)).toBe(r);
+      }
+    });
   });
 
   it("needs both the console cookie and the admin session", async () => {

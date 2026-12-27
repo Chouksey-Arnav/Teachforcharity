@@ -142,15 +142,24 @@ try {
   await again.waitForURL("**/dashboard**", { timeout: 20000 });
   step("signs back in with an emailed code");
 
-  // ---- An unknown address looks the same and gets an explanation, not a code ----
+  // ---- An unknown address gets a code too, and goes on to register ----
   const stranger = `e2e-nobody-${stamp}@tfac-e2e.test`;
   const who = await (await b.newContext(PHONE)).newPage();
   await who.goto(`${BASE}/login`);
   await who.getByLabel("Email").fill(stranger);
   await who.getByRole("button", { name: "Email me a code" }).click();
   await who.getByLabel("Verification code").waitFor();
-  expect(!/\b\d{6}\b/.test((await waitForEmail(stranger, /No .* account/)).text), "a code went to an address with no account");
-  step("an address with no account can't be told apart on screen");
+  await who.getByLabel("Verification code").fill(codeIn(await waitForEmail(stranger, /is your .* code/)));
+  // A new student who tapped "Sign in" by mistake: who they are and their parent, then the same waiting room.
+  await who.getByRole("link", { name: /Register as a student/ }).click();
+  await who.getByLabel("Your first name").fill("Robin");
+  await who.getByLabel("Your parent or guardian’s name").fill("Rae Parent");
+  await who.getByLabel("Their email").fill(`e2e-nobody-parent-${stamp}@tfac-e2e.test`);
+  await who.getByRole("checkbox").check();
+  await who.getByRole("button", { name: "Create my account" }).click();
+  await who.waitForURL("**/onboarding", { timeout: 20000 });
+  expect((await sql(`select g.email from guardians g join profiles p on p.id = g.account_id where p.email = '${stranger}'`)) === `e2e-nobody-parent-${stamp}@tfac-e2e.test`, "the parent wasn't asked");
+  step("a new student who used “Sign in” gets a code, then registers with no second code");
   console.log("STUDENT SIGN-UP E2E PASSED");
 } finally {
   await b.close();

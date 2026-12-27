@@ -83,10 +83,17 @@ describe("renderEmail", () => {
     expect(r.text).toContain("unlocked");
   });
 
-  it("account_exists points to sign-in and contains no code", () => {
-    const r = renderEmail("account_exists", { recipient_first: "" })!;
-    expect(r.html).toContain("/login");
-    expect(r.text).not.toMatch(/\b\d{6}\b/);
+  it("a code is always a code, even when someone picks sign in instead of sign up (or the other way round)", () => {
+    const fresh = renderEmail("verification_code", { code: "012345", purpose: "signin", mixup: "new_here" })!;
+    const known = renderEmail("verification_code", { code: "012345", purpose: "signup", mixup: "has_account" })!;
+    for (const r of [fresh, known]) {
+      expect(r.subject).toContain("012345");
+      expect(r.text).toContain("012345");
+      expect(r.html).toContain("012345");
+      expect(r.html + r.text).not.toMatch(/hopefully you/i);
+    }
+    expect(fresh.text).toMatch(/no account with this email yet/);
+    expect(known.text).toMatch(/signs you in/);
   });
 
   it("never puts the Meet link in lesson emails or calendar invites, even if one is passed", () => {
@@ -304,11 +311,10 @@ describe("outreach email looks like a normal email", () => {
     expect(renderEmail("tutor_guardian_approved", base)!.text).not.toContain("finish your setup");
   });
 
-  it("sign-in codes and the no-account notice say what they are", () => {
+  it("sign-in codes say what they are", () => {
     const r = renderEmail("verification_code", { code: "123456", purpose: "signin", recipient_first: "Pat" })!;
     expect(r.text).toContain("sign-in code");
     expect(r.text).toContain("123456");
-    expect(renderEmail("no_account", { recipient_first: "" })!.html).toContain("/signup");
   });
 });
 

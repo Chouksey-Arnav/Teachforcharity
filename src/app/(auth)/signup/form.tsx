@@ -46,7 +46,7 @@ export function RoleDoors() {
 
 const FIELDS = ["role", "fullName", "email", "agree", "guardianName", "guardianEmail", "invitedChild"] as const;
 
-export function SignupForm({ role, invitedEmail, invitedChild }: { role: Role; invitedEmail?: string; invitedChild?: string }) {
+export function SignupForm({ role, invitedEmail, invitedChild, confirmedEmail }: { role: Role; invitedEmail?: string; invitedChild?: string; confirmedEmail?: string }) {
   const [state, action] = useActionState(signUp, null);
   const [verifyState, verifyAction] = useActionState(verifySignup, null);
   // What was submitted in step 1, carried into step 2 (the account is created only after the code checks out).
@@ -120,17 +120,21 @@ export function SignupForm({ role, invitedEmail, invitedChild }: { role: Role; i
           aria-invalid={Boolean(fe.fullName)}
         />
       </Field>
-      <Field label="Your email" htmlFor="email" error={fe.email} hint="We’ll send a 6-digit code. No password needed.">
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          defaultValue={details.email ?? (role === "family" ? invitedEmail : undefined)}
-          autoComplete="email"
-          required
-          aria-invalid={Boolean(fe.email)}
-        />
-      </Field>
+      {confirmedEmail ? (
+        <input type="hidden" name="email" value={confirmedEmail} />
+      ) : (
+        <Field label="Your email" htmlFor="email" error={fe.email} hint="We’ll send a 6-digit code. No password needed.">
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            defaultValue={details.email ?? (role === "family" ? invitedEmail : undefined)}
+            autoComplete="email"
+            required
+            aria-invalid={Boolean(fe.email)}
+          />
+        </Field>
+      )}
 
       {student && (
         <fieldset className="space-y-5 rounded-2xl border border-line bg-white/60 p-4 sm:p-5">
@@ -200,8 +204,8 @@ export function SignupForm({ role, invitedEmail, invitedChild }: { role: Role; i
         {fe.agree && <p className="mt-1.5 pl-7 text-[13px] text-clay-700">{fe.agree}</p>}
       </div>
       {state && !state.ok && !Object.keys(fe).length && <Notice tone="danger">{state.error.message}</Notice>}
-      <Submit className="w-full" size="lg" pendingText="Sending code…">
-        Continue
+      <Submit className="w-full" size="lg" pendingText={confirmedEmail ? "Creating your account…" : "Sending code…"}>
+        {confirmedEmail ? "Create my account" : "Continue"}
       </Submit>
       {role !== "tutor" && (
         <p className="text-center text-[13px] leading-relaxed text-muted">

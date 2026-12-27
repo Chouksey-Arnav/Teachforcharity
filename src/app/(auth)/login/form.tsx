@@ -11,7 +11,7 @@ import { FormMessage } from "@/components/ui/notice";
 const linkClass = "text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink";
 
 /** Email, then the code we send. Anyone who set a password can use it instead. */
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, addingTutor }: { next: string; addingTutor?: boolean }) {
   const [mode, setMode] = useState<"email" | "code" | "password">("email");
   const [email, setEmail] = useState("");
   const [sendState, send] = useActionState(requestSignInCode, null);
@@ -27,9 +27,10 @@ export function LoginForm({ next }: { next: string }) {
       <form action={verify} className="mt-8" noValidate>
         <input type="hidden" name="next" value={next} />
         <input type="hidden" name="email" value={email.trim().toLowerCase()} />
+        {addingTutor && <input type="hidden" name="add" value="tutor" />}
         <CodeStep email={email.trim()} purpose="signin" error={codeState && !codeState.ok ? codeState.error.message : null} onBack={() => setMode("email")}>
-          <Submit className="w-full" size="lg" pendingText="Signing in…">
-            Sign in
+          <Submit className="w-full" size="lg" pendingText="Checking…">
+            Continue
           </Submit>
         </CodeStep>
       </form>

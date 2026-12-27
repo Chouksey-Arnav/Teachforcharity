@@ -1,6 +1,6 @@
 // Sign-up, sign-in and account security, against the local stack + Mailpit.
 // Creates e2e-auth-*@tfac-e2e.test accounts (removed by cleanup.sql).
-import { BASE, browser, clearInbox, codeIn, inbox, passwordSignIn, step, waitForEmail } from "./common.mjs";
+import { BASE, browser, clearInbox, codeIn, inbox, passwordSignIn, shot, sql, step, waitForEmail } from "./common.mjs";
 
 const b = await browser();
 const expect = (cond, msg) => {
@@ -30,21 +30,75 @@ try {
   await a.waitForURL("**/onboarding", { timeout: 20000 });
   step("sign-up code auto-submits and creates the account");
 
-  // ---- Signing up again with the same email reveals nothing ----
+  // ---- Signing up again with the same email looks the same, and the code signs them in ----
   // (No waiting: the one-a-minute limit only protects a code that still works, and that one was used.)
   const ctxB = await b.newContext({ viewport: { width: 1280, height: 900 } });
   const bp = await ctxB.newPage();
-  await bp.goto(`${BASE}/signup?role=family`);
-  await bp.getByLabel(/Your full name/).fill("Someone Else");
-  await bp.getByLabel("Your email").fill(email);
-  await bp.getByRole("checkbox").check();
-  await bp.getByRole("button", { name: "Continue" }).click();
-  await bp.getByRole("heading", { name: "Check your email" }).waitFor();
-  const notice = await waitForEmail(email, /already have/);
-  expect(!/\b\d{6}\b/.test(notice.text), "account-exists email contains a code");
-  await bp.getByLabel("Verification code").fill("123456");
+  const signUpAgain = async (page) => {
+    await page.goto(`${BASE}/signup?role=tutor`);
+    await page.getByLabel(/Your full name/).fill("Someone Else");
+    await page.getByLabel("Your email").fill(email);
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("heading", { name: "Check your email" }).waitFor();
+  };
+  await clearInbox();
+  await signUpAgain(bp);
+  const again = await waitForEmail(email, /is your .* code/);
+  expect(/already have an account/.test(again.text) && !/Someone/.test(again.text), "the email doesn't explain, or greets them by a name someone else typed");
+  await bp.getByLabel("Verification code").fill(codeIn(again) === "123456" ? "123457" : "123456");
   await bp.getByText("That code isn’t right").waitFor();
-  step("second sign-up with an existing email looks identical and can’t succeed; owner is told by email");
+  const ctxAgain = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  const ag = await ctxAgain.newPage();
+  await signUpAgain(ag); // straight away again: the code already sent still works
+  await ag.getByLabel("Verification code").fill(codeIn(again));
+  await ag.waitForURL("**/onboarding", { timeout: 20000 });
+  expect((await sql(`select role || '/' || full_name from profiles where email = '${email}'`)) === "family/Casey Parent", "signing up again changed the account");
+  await ctxAgain.close();
+  await clearInbox();
+  step("signing up with an existing email looks identical; the code signs its owner in and changes nothing");
+
+  // ---- "Sign in" with no account: a real code, then who you are, with no second code ----
+  const fresh = `e2e-auth-new-${Date.now()}@tfac-e2e.test`;
+  const ctxN = await b.newContext({ viewport: { width: 375, height: 812 } });
+  const n = await ctxN.newPage();
+  await n.goto(`${BASE}/login`);
+  await n.getByLabel("Email").fill(fresh);
+  await n.getByRole("button", { name: "Email me a code" }).click();
+  await n.getByText("We sent a 6-digit code to").waitFor();
+  const hello = await waitForEmail(fresh, /is your .* code/);
+  expect(!/hopefully/i.test(hello.text + hello.html), "still says “someone, hopefully you”");
+  await shot(n, "auth-01-signin-code");
+  await n.getByLabel("Verification code").fill(codeIn(hello));
+  await n.waitForURL("**/signup");
+  await n.getByText("Your email is confirmed").waitFor();
+  await shot(n, "auth-02-confirmed-who");
+  await n.getByRole("link", { name: /Register as a tutor/ }).click();
+  await n.getByLabel(/Your full name/).fill("Nico New");
+  expect((await n.getByLabel("Your email").count()) === 0, "asks for the email again");
+  await shot(n, "auth-03-confirmed-form");
+  await n.getByRole("button", { name: "Create my account" }).click();
+  await n.getByText("Please check this box").waitFor();
+  expect((await sql(`select count(*) from auth.users where email = '${fresh}'`)) === "0", "account made without agreeing to the terms");
+  await n.getByRole("checkbox").check();
+  await n.getByRole("button", { name: "Create my account" }).click();
+  await n.waitForURL("**/onboarding", { timeout: 20000 });
+  expect((await sql(`select role || '/' || full_name || '/' || (terms_version is not null) from profiles where email = '${fresh}'`)) === "tutor/Nico New/true", "wrong account");
+  expect(!(await ctxN.cookies()).some((c) => c.name === "tfac_verified_email"), "the proof wasn't spent");
+  expect((await inbox(fresh)).filter((m) => / code/.test(m.subject)).length === 1, "a second code was sent");
+  await ctxN.close();
+  step("signing in with no account: the code confirms the email and one short form creates the account");
+
+  // ---- A made-up proof is worth nothing ----
+  const ctxF = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctxF.addCookies([{ name: "tfac_verified_email", value: `${Buffer.from("victim@tfac-e2e.test").toString("base64url")}.9999999999.forged`, url: BASE }]);
+  const fp = await ctxF.newPage();
+  await fp.goto(`${BASE}/signup?role=tutor`);
+  await fp.getByLabel("Your email").waitFor();
+  expect((await fp.getByText("Your email is confirmed").count()) === 0, "a forged proof was believed");
+  await ctxF.close();
+  await clearInbox();
+  step("a forged “email confirmed” cookie is ignored");
 
   // ---- Signing in within a minute of signing up: a working code really arrives ----
   // (It used to say "we sent it a 6-digit code" and send nothing.)

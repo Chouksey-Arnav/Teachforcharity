@@ -9,6 +9,7 @@ const ACTIONS: Record<string, string> = {
   "account.expired_without_consent": "Student account removed (no parent consent in time)",
   "account.onboarded": "Finished signing up",
   "admin.login": "Admin signed in",
+  "admin.registered": "Admin account created",
   "admin.switch_in": "Switched to the admin console",
   "admin.switch_out": "Switched to their tutor account",
   "admin.logout": "Admin signed out",

@@ -71,8 +71,8 @@ export async function updateSession(request: NextRequest) {
     to.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return copyCookies(response, NextResponse.redirect(to));
   }
-  // An admin adding their tutor account signs in to it without leaving the console first.
-  const addingTutor = path === "/login" && request.nextUrl.searchParams.get("add") === "tutor" && adminHere();
+  // An admin adding their tutor account signs in to it (or creates it) without leaving the console first.
+  const addingTutor = AUTH_PAGES.includes(path) && request.nextUrl.searchParams.get("add") === "tutor" && adminHere();
   if (signedIn && AUTH_PAGES.includes(path) && !addingTutor) {
     const to = request.nextUrl.clone();
     to.pathname = adminHere() ? "/admin" : "/dashboard";
