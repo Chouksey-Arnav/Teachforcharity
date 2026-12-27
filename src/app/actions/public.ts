@@ -129,7 +129,8 @@ export async function sendContactMessage(_: ActionState<{ topic: string }>, form
     p_topic: v.topic,
     p_name: v.name,
     p_email: v.email,
-    p_role: v.role,
+    // Optional on the form but not in the database function: left out, the call itself is refused.
+    p_role: v.role ?? null,
     p_message: v.message,
     p_user: auth.user?.id,
     p_ip_hash: await ipHash("contact"),
