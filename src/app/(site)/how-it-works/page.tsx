@@ -72,7 +72,7 @@ const QUICK: [string, string][] = [
   ["Can we try just one?", "Yes. Weekly is optional, and any upcoming lesson can be cancelled from your dashboard."],
   ["Is there a limit?", "No cap on lessons over time. Up to 3 can be booked ahead with one tutor at once; after each lesson, book the next."],
   ["What if the tutor doesn’t show?", "Report it as a missed lesson. It never counts toward their hours, and the team follows up."],
-  ["Can we switch tutors?", "Any time, no explanation needed. Your other matches stay on your dashboard."],
+  ["Can we switch tutors?", "Any time. Tell the program team and we’ll match you with someone else."],
 ];
 
 export default function HowItWorksPage() {
@@ -241,8 +241,8 @@ export default function HowItWorksPage() {
           <div className={s.featGrid}>
             <Feature
               title="Why this match"
-              heading="Seven reasons, shown to you"
-              body="Every match lists what lines up and what doesn’t. Tutors see the same scores from their side and can offer to teach."
+              heading="Seven things we look at"
+              body="A person on the program team makes every match. These are the things that tell them who fits."
             >
               <div className={cn(s.well, s.rowList, "py-1")}>
                 {MATCH_FACTORS.map(([k, v, ok]) => (

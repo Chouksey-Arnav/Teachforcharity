@@ -154,7 +154,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
                 : "We email you a code to confirm the address is yours. That’s how we know it’s really you.",
             },
             { t: `Add ${child} and approve`, b: `${child}’s grade, instrument and level, then one tap to approve. Lessons unlock right away.` },
-            { t: "Pick a tutor together", b: "Your best matches appear right away. Request a time, and the tutor is emailed straight away." },
+            { t: "Meet your tutor", b: `The program team matches ${child} with a tutor and emails you. Then pick a time together.` },
           ].map(({ t, b }, i) => (
             <li key={t} className="rv rounded-[22px] bg-white/60 p-6">
               <span className={cn("flex size-11 items-center justify-center rounded-[13px] font-mono text-[13px] text-ink", TILE_TONES[i])}>

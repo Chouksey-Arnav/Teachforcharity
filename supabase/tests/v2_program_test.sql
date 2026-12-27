@@ -11,6 +11,8 @@ declare
   ok boolean; hint text; log text := ''; run bigint; g_id uuid;
   slot timestamptz := ((current_date + 3)::timestamp + time '17:00') at time zone 'America/New_York';
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   select id into clar from public.subjects where slug = 'clarinet';
   select id into tpt from public.subjects where slug = 'trumpet';
 

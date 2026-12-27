@@ -70,7 +70,7 @@ export default async function LessonsPage({ searchParams }: PageProps<"/dashboar
             ? "Answer requests, join lessons, and log them afterward so your hours count."
             : "Requests, booked lessons, and confirmations — all in one place. Times are Eastern."
         }
-        actions={viewer.role === "family" ? <LinkButton href="/dashboard/tutors">Request a lesson</LinkButton> : undefined}
+        actions={viewer.role === "family" ? <LinkButton href="/dashboard/tutors">Book a lesson</LinkButton> : undefined}
       />
       {sp.booked === "1" && (
         <Notice tone="success" className="mb-6 animate-rise" title="Booked!">
@@ -108,7 +108,7 @@ export default async function LessonsPage({ searchParams }: PageProps<"/dashboar
       </div>
       {list.length === 0 ? (
         <Empty icon={<CalendarDays className="size-5" />} title={tab === "action" ? "You’re all caught up" : tab === "upcoming" ? "Nothing scheduled yet" : "No past lessons yet"}>
-          {tab === "upcoming" && viewer.role === "family" && "Find a tutor and request a time — they’ll get an email right away."}
+          {tab === "upcoming" && viewer.role === "family" && "Open your tutor and pick a time. They’ll get an email right away."}
           {tab === "upcoming" && viewer.role === "tutor" && "When a family requests a lesson, it shows up under “Needs you” and in your email."}
         </Empty>
       ) : tab === "upcoming" ? (

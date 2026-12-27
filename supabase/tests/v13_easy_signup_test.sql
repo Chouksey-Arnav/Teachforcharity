@@ -6,6 +6,8 @@ declare
   kid uuid := gen_random_uuid(); par uuid := gen_random_uuid(); tut uuid := gen_random_uuid(); old uuid := gen_random_uuid(); ad uuid := gen_random_uuid();
   clar uuid; s uuid; ps uuid; tok text; ttok text; hint text; n int; v text; log text := ''; c public.consents; i int; other uuid;
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   select id into clar from public.subjects where slug = 'clarinet';
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values
     (kid, 'v13.kid@gmail.com', 'authenticated', 'authenticated', '{"role":"student","full_name":"Maya"}'),

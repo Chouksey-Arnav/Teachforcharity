@@ -20,6 +20,8 @@ declare
   d12 timestamptz := ((current_date + 12)::timestamp + time '10:00') at time zone 'America/New_York';
   soon timestamptz := date_trunc('hour', now()) + interval '4 hours';
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   -- ===== setup: two active tutors, four families with consented students =====
   select id into clar from public.subjects where slug = 'clarinet';
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values

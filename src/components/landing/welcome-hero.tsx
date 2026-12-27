@@ -21,6 +21,7 @@ import { getMySessions, getMyThreads, type MySession } from "@/lib/data";
 import { formatWhen, startsIn } from "@/lib/time";
 import { signOut } from "@/app/actions/auth";
 import { greeting } from "@/app/dashboard/_homes/greeting";
+import { getPublicConfig } from "@/lib/viewer";
 import { allItems, navFor, type NavIcon } from "@/components/dashboard/nav-config";
 import { Avatar } from "@/components/ui/avatar";
 import { siteAccount } from "@/components/site/account";
@@ -65,20 +66,20 @@ function statusLine(viewer: Viewer, g: Glance): string {
   const waiting = [g.action && `${plural(g.action, "lesson")} waiting on you`, g.unread && plural(g.unread, "unread message")].filter(Boolean);
   if (waiting.length) return `You have ${waiting.join(" and ")}.`;
   if (g.next) return `Your next lesson is ${startsIn(g.next.start_at)} — ${formatWhen(g.next.start_at)}.`;
-  if (viewer.role === "tutor") return "You’re all caught up. See which students are looking for someone who plays your instrument.";
+  if (viewer.role === "tutor") return "You’re all caught up. Your students, lessons and hours are one tap away.";
   if (viewer.role === "reviewer") return "This week’s confirmed lessons are ready for you to verify.";
   if (viewer.role === "admin") return "Everything happening across the program is in the admin console.";
   return viewer.profile.account_kind === "student"
-    ? "You’re all caught up. Find a tutor who plays your instrument whenever you’re ready."
-    : "You’re all caught up. Find a tutor or check on your student’s lessons any time.";
+    ? "You’re all caught up. Your tutor, lessons and practice are one tap away."
+    : "You’re all caught up. Check on your student’s lessons any time.";
 }
 
 /** The landing page's top for someone already signed in: their name, what's waiting, and one tap back to their account. */
 export async function WelcomeHero({ viewer }: { viewer: Viewer }) {
   const account = siteAccount(viewer);
-  const g = await getGlance(viewer);
+  const [g, config] = await Promise.all([getGlance(viewer), getPublicConfig()]);
   const links = viewer.onboarded
-    ? allItems(navFor(viewer.role, { action: g.action, unread: g.unread }, viewer.profile.account_kind))
+    ? allItems(navFor(viewer.role, { action: g.action, unread: g.unread }, viewer.profile.account_kind, config?.self_matching))
         // The status line above already says what's waiting, so Updates doesn't take one of the four spots.
         .filter((i) => i.href !== "/dashboard" && i.href !== "/dashboard/updates" && i.tone !== "danger")
         .slice(0, 4)

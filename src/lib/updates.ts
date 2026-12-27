@@ -199,12 +199,21 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
           ? { title: "Lesson time stays the same", detail: joinDot(subject, s(p.from) ? `Still ${s(p.from)}` : ""), href: lessonHref(p), cta: "See lesson", icon: "calendar", tone: "neutral" }
           : { title: `Lesson moved to ${when}`, detail: joinDot(subject, s(p.from) ? `Was ${s(p.from)}` : ""), href: lessonHref(p), cta: "See lesson", icon: "check", tone: "good" };
     }
+    case "match_made":
+      return {
+        title: viewer.role === "tutor" ? `You have a new student: ${student}` : `${viewer.isStudent ? "You have" : `${student} has`} a tutor: ${other}`,
+        detail: joinDot(subject, viewer.role === "tutor" ? "Say hello and propose a first lesson" : "Pick a time for the first lesson"),
+        href: viewer.role === "tutor" ? (s(p.thread_id) ? `/dashboard/messages/${s(p.thread_id)}` : "/dashboard/my-students") : `/dashboard/tutors/${s(p.tutor_id)}?student=${s(p.student_id)}&subject=${s(p.subject_id)}`,
+        cta: viewer.role === "tutor" ? "Say hello" : "Book",
+        icon: "check",
+        tone: "action",
+      };
     case "teachership_ended":
       return {
-        title: viewer.role === "tutor" ? `Lessons with ${student} stopped` : `${other || "Your tutor"} stopped lessons`,
+        title: s(p.by) === "program" ? `Your match with ${viewer.role === "tutor" ? student : other || "your tutor"} ended` : viewer.role === "tutor" ? `Lessons with ${student} stopped` : `${other || "Your tutor"} stopped lessons`,
         detail: joinDot(n(p.cancelled) ? `${plural(n(p.cancelled), "upcoming lesson")} cancelled` : "", s(p.reason) ? `“${s(p.reason)}”` : ""),
         href: viewer.role === "tutor" ? "/dashboard/my-students" : "/dashboard/tutors",
-        cta: viewer.role === "tutor" ? "My students" : "Find a tutor",
+        cta: viewer.role === "tutor" ? "My students" : "My tutor",
         icon: "x",
         tone: "neutral",
       };
@@ -220,7 +229,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
     case "session_declined":
       return {
         title: `${other || "The tutor"} couldn’t take that time`,
-        detail: joinDot(subject, when, s(p.reason) ? `“${s(p.reason)}”` : "Try another time or another tutor"),
+        detail: joinDot(subject, when, s(p.reason) ? `“${s(p.reason)}”` : "Try another time"),
         href: "/dashboard/tutors",
         cta: "Find a time",
         icon: "x",
@@ -292,7 +301,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
     case "waitlist_match":
       return {
         title: `A ${subject} tutor just joined`,
-        detail: `You asked us to tell you. Tutors fill up fast.`,
+        detail: `You asked us to tell you. `,
         href: id(p.student_id) ? `/dashboard/tutors?student=${id(p.student_id)}` : "/dashboard/tutors",
         cta: "See tutors",
         icon: "spark",
@@ -310,9 +319,9 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
     case "guardian_approved":
       return {
         title: "Your parent approved your account",
-        detail: "You can message tutors and request lessons now.",
+        detail: "The program team will match you with a tutor and let you know.",
         href: "/dashboard/tutors",
-        cta: "Find tutors",
+        cta: "Open Home",
         icon: "check",
         tone: "good",
       };

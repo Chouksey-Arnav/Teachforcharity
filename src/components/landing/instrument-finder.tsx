@@ -159,7 +159,7 @@ export function InstrumentFinder({ supply }: { supply: InstrumentSupply[] | null
                 </span>
                 <span>
                   <b className="font-semibold">{tutors(picked.open)}</b> who {picked.open === 1 ? "teaches" : "teach"} {picked.name.toLowerCase()} {picked.open === 1 ? "is" : "are"} taking new students.
-                  <span className="mt-1 block text-[14px] text-muted">Once a parent approves, your best matches appear right away.</span>
+                  <span className="mt-1 block text-[14px] text-muted">Once a parent approves, the program team matches you with a tutor.</span>
                 </span>
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">

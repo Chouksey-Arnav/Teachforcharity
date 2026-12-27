@@ -5,6 +5,7 @@ Drive the real site in Chromium against the **local** Supabase stack (they read 
 | Test | Covers |
 |---|---|
 | `admin-signin.mjs` | admin sign-in: right-click on empty space opens it, a non-admin email is refused, wrong password refused, the password opens the console and it connects live |
+| `admin-matching.mjs` | the admin does the matching: a family waiting on a phone, one-tap approval (refused without the parent's), remind a parent, match in two taps, message one tutor and every family, a reply, and ending the match closes the conversation |
 | `account-switch.mjs` | one person who is both tutor and admin: prove both once, then one tap each way (sidebar, phone header, links into the other account); signing out, a lost console cookie and "sign out everywhere" all end it |
 | `admin-live.mjs` | no browser needed (needs `NEXT_PUBLIC_SUPABASE_ANON_KEY`): only a two-factor admin can join the console's live channel, a family account and a password-only admin are refused, and a change reaches the admin in under a second with no row data |
 | `student-signup.mjs` | a sixth grader on a 375 px phone: the register buttons, sign-up with a code, locked until the parent's one tap (opening the link or pressing it as the student approves nothing), grade and instrument, one matching question at a time, signing back in with a code |

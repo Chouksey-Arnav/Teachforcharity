@@ -18,6 +18,7 @@ The migrations in `migrations/` are the source of truth for the production proje
 - `…20261223120000_easy_signup` — students register themselves but stay locked and empty until a parent approves (`student_data_needs_consent`), one-tap approvals, code sign-in, tutors live only with free times and a Meet link, `sync_terms_version`. Covered by `tests/v13_easy_signup_test.sql`
 - `…20261224180000_codes_and_attendance_record` — asking for a sign-in code right after a sign-up code no longer makes people wait, and reviewers and admins see who opened each lesson and when (`lesson_attendance`, `review_queue`, `admin_list_sessions`). Covered by `tests/v14_codes_and_attendance_test.sql`
 - `20261223015500_overview_open_spots` — in the overview, an instrument is covered only when a tutor has an open spot, and only needs a tutor when a student is waiting for one
+- `20261228000100_admin_matching` — the admin matches students with tutors (`/admin/match`); families and tutors can't find each other themselves, and program messages reach tutors too. The matching algorithm (`src/lib/matching/`) and its pages are kept but off. To turn them back on: `update public.app_settings set self_matching = true;`. Covered by `tests/v17_admin_matching_test.sql`
 
 ## Seeing everything in one place
 

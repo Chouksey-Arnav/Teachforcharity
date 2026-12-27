@@ -46,7 +46,7 @@ export default function FaqPage() {
             A parent says yes, <em>then the music starts.</em>
           </>
         }
-        lead="Register, get a parent’s yes, and pick a tutor. It takes a couple of minutes."
+        lead="Register, get a parent’s yes, and we match you with a tutor. Signing up takes a couple of minutes."
         micro="Free · Online · Never recorded"
       >
         <Link href="/signup?role=family" className="lm-btn lm-btn-ink">

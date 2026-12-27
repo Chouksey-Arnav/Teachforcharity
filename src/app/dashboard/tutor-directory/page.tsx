@@ -45,7 +45,7 @@ export default async function TutorDirectoryPage({ searchParams }: PageProps<"/d
       <PageHeader
         eyebrow="Tutor community"
         title="Fellow tutors"
-        description="Every live tutor in the program and what they teach. Useful when a student asks about an instrument you don’t play — point them to Find tutors. Contact details are never shared between tutors."
+        description="Every live tutor in the program and what they teach. Contact details are never shared between tutors."
       />
       <form className="mb-6 flex flex-col gap-3 sm:flex-row" action="/dashboard/tutor-directory" role="search">
         <label className="relative flex-1">

@@ -27,11 +27,13 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
   const supabase = await createClient();
   const [tutor, family] = await Promise.all([
     getTutor(supabase, id),
-    getPublicConfig().then((config) => getFamilyStudents(supabase, viewer.id, config)),
+    getPublicConfig().then(async (config) => ({ config, students: await getFamilyStudents(supabase, viewer.id, config) })),
   ]);
   if (!tutor) notFound();
+  // The match score belongs to the algorithm, which is off while the admin matches.
+  const showScore = family.config?.self_matching ?? false;
 
-  const students = family.filter((s) => s.subjects.length);
+  const students = family.students.filter((s) => s.subjects.length);
   const student = students.find((s) => s.id === sp.student) ?? students[0];
   const from = new Date();
   // Past the two weeks shown, so a weekly request can check its later weeks too (the database allows up to 31 days).
@@ -100,7 +102,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
               <Avatar name={tutor.displayName} path={tutor.avatarPath} size={64} className="sm:hidden" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  {match && <Badge tone={match.tier === "ideal" ? "pine" : match.tier === "full" ? "neutral" : "brass"}>{statusBadge ?? TIER_LABEL[match.tier]}</Badge>}
+                  {showScore && match && <Badge tone={match.tier === "ideal" ? "pine" : match.tier === "full" ? "neutral" : "brass"}>{statusBadge ?? TIER_LABEL[match.tier]}</Badge>}
                   {!tutor.acceptingStudents && <Badge tone="brass">Not taking new students</Badge>}
                 </div>
                 <h1 className="display mt-1.5 text-4xl sm:text-5xl">{tutor.displayName}</h1>
@@ -116,7 +118,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
                   )}
                 </p>
               </div>
-              {match && !match.basic && (
+              {showScore && match && !match.basic && (
                 <div className="hidden flex-col items-center gap-1 sm:flex">
                   <MatchScore score={match.score} tier={match.tier} size={60} />
                   <span className="text-[11px] text-muted">match</span>
@@ -219,7 +221,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
             </section>
           )}
 
-          {match && student && (
+          {showScore && match && student && (
             <Card>
               <CardHeader title={`Why ${first} fits ${isStudent ? "you" : student.first_name}`} description={match.basic ? "Same instrument, and room for a new student" : "How the match score is calculated"} />
               <div className="grid gap-6 p-5 sm:grid-cols-2 sm:p-6">

@@ -45,6 +45,7 @@ export function Conversation({
   templates,
   termsAccepted,
   paused,
+  ended = false,
   studentAccount,
 }: {
   threadId: string;
@@ -57,6 +58,8 @@ export function Conversation({
   templates: { key: string; label: string; body: string }[];
   termsAccepted: boolean;
   paused: boolean;
+  /** The match ended: the conversation can be read but not added to. */
+  ended?: boolean;
   studentAccount?: boolean;
 }) {
   const [messages, setMessages] = useState<Msg[]>(initial);
@@ -237,7 +240,7 @@ export function Conversation({
 
       <div className="border-t border-line bg-card px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-5">
         {paused ? (
-          <Notice tone="warning">Messaging is paused for this conversation.</Notice>
+          <Notice tone="warning">{ended ? "This conversation is closed because you’re no longer matched. You can still read it." : "Messaging is paused for this conversation."}</Notice>
         ) : (
           <div className="mx-auto max-w-2xl">
             {tray && templates.length > 0 && (

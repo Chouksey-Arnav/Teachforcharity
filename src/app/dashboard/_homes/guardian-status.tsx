@@ -33,8 +33,8 @@ export function GuardianStatus({ guardian, deleteOn }: { guardian: { name: strin
           <p className="mt-1 text-sm leading-relaxed text-ink-2">
             {guardian ? (
               <>
-                We emailed <strong className="break-all">{guardian.email}</strong> {formatRelative(guardian.last_invited_at)}. Once they approve, you can
-                message tutors and book lessons. Look around and find tutors you like in the meantime.
+                We emailed <strong className="break-all">{guardian.email}</strong> {formatRelative(guardian.last_invited_at)}. Once they approve, we’ll
+                match you with a tutor and you can message them and book lessons.
               </>
             ) : (
               "Add your parent or guardian’s email so they can approve your account."

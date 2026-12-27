@@ -60,12 +60,12 @@ export function AccountCheckPanel({
     return (
       <Panel tone="live" eyebrow="Account check passed" title={<>You’re <em>live</em></>}>
         <p className="text-sm leading-relaxed text-ink-2">
-          Every check passed {formatRelative(checkedAt)}. Families matched to your instruments can see you and request lessons now.
+          Every check passed {formatRelative(checkedAt)}. The program team can match you with a student now, and we’ll email you when they do.
         </p>
         <Stages state="done" />
         <div className="mt-5">
-          <Link href="/dashboard/find-students" className="text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
-            See students who fit you →
+          <Link href="/dashboard/my-students" className="text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
+            My students →
           </Link>
         </div>
       </Panel>

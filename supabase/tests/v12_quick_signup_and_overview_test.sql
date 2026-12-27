@@ -8,6 +8,8 @@ declare
   d3 timestamptz := ((current_date + 3)::timestamp + time '17:00') at time zone 'America/New_York';
   d4 timestamptz := ((current_date + 4)::timestamp + time '17:00') at time zone 'America/New_York';
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   select id into clar from public.subjects where slug = 'clarinet';
   select id into sax from public.subjects where slug = 'alto-saxophone';
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values

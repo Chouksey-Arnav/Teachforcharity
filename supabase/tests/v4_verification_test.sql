@@ -80,6 +80,8 @@ declare
   stu uuid; stu2 uuid; clar uuid; flute uuid; a uuid; b uuid; c uuid; fut uuid; p1 uuid; m1 uuid; m2 uuid; th uuid;
   j jsonb; n int; log text := ''; h text;
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   select id into clar from public.subjects where slug = 'clarinet';
   select id into flute from public.subjects where slug = 'flute';
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values

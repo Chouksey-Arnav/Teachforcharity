@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Clock3, Hourglass, PauseCircle, Users } from "lucide-react";
-import type { Viewer } from "@/lib/viewer";
+import { getPublicConfig, type Viewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { getMyPractice, getMySessions, getMyStudents, getMyUpdates } from "@/lib/data";
 import { practiceByStudent } from "@/lib/practice";
@@ -34,7 +34,7 @@ const hrs = (m: number) => (m / 60).toFixed(1).replace(/\.0$/, "");
 
 export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: Viewer; passwordUpdated?: boolean; welcome?: boolean }) {
   const supabase = await createClient();
-  const [action, upcoming, all, { data: checkData }, updates, roster, practice] = await Promise.all([
+  const [action, upcoming, all, { data: checkData }, updates, roster, practice, config] = await Promise.all([
     getMySessions(supabase, "action"),
     getMySessions(supabase, "upcoming", 5),
     getMySessions(supabase, "all", 500),
@@ -42,7 +42,10 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
     getMyUpdates(supabase, { role: "tutor", isStudent: false }, 20),
     getMyStudents(supabase),
     getMyPractice(supabase),
+    getPublicConfig(),
   ]);
+  // Off: the admin matches students with tutors.
+  const selfMatching = config?.self_matching ?? false;
   const byStudent = practiceByStudent(practice);
   const practiceRows = roster
     .filter((r) => r.teachership_status === "active")
@@ -94,7 +97,8 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       detail: t.status === "active" ? "You’ve paused new students. Turn “Taking new students” back on so matched families can find you." : "We’ll email you the moment families matched to your instruments can see you.",
       done: t.status === "active" && t.accepting_students,
     },
-    { label: "First lesson", detail: "Offer to teach a matched student, or accept a request under Lessons. Log it truthfully once it’s over.", done: has(["completed", "confirmed", "verified", "disputed", "rejected"]), href: "/dashboard/find-students", cta: "Find students" },
+    ...(selfMatching ? [] : [{ label: "Get a student", detail: "The program team matches you with a student who plays your instrument, and emails you.", done: roster.some((r) => r.teachership_status === "active") }]),
+    { label: "First lesson", detail: !selfMatching ? "Propose a time to your student, or accept their request under Lessons. Log it truthfully once it’s over." : "Offer to teach a matched student, or accept a request under Lessons. Log it truthfully once it’s over.", done: has(["completed", "confirmed", "verified", "disputed", "rejected"]), ...(selfMatching ? { href: "/dashboard/find-students", cta: "Find students" } : { href: "/dashboard/my-students", cta: "My students" }) },
     { label: "Hours verified", detail: "Your student confirms you were there, then the partner nonprofit reviews the hours each week.", done: has(["confirmed", "verified"]), href: "/dashboard/hours", cta: "See hours" },
   ];
 
@@ -111,7 +115,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       {welcome && (
         <Notice tone="success" className="mb-6 animate-rise" title={t.status === "active" ? "You’re live!" : "You’re all set up!"}>
           {t.status === "active"
-            ? "Families can now find you. When someone requests a lesson, you’ll get an email and see it here and in Updates."
+            ? "The program team can now match you with a student. You’ll get an email when they do."
             : t.guardian_approved_at && !ready
               ? "Your parent already approved you. One thing left: finish your setup below, and families will be able to find you."
               : t.guardian_approved_at
@@ -167,7 +171,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
 
       <PracticeOverview students={practiceRows} />
 
-      {t.status === "active" && (
+      {selfMatching && t.status === "active" && (
         <section className="mb-10 flex flex-col gap-4 rounded-2xl border border-pine-200 bg-pine-50 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-semibold text-pine-900">Find students who fit you</p>

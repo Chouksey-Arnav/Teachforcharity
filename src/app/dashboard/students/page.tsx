@@ -38,7 +38,7 @@ export default async function StudentsPage() {
       />
       {students.length === 0 ? (
         <Empty title="No students yet" action={<LinkButton href="/dashboard/students/new">Add a student</LinkButton>}>
-          Add your middle schooler to see their tutor matches.
+          Add your middle schooler and we’ll match them with a tutor.
         </Empty>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">

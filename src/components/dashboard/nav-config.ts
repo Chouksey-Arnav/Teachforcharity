@@ -38,7 +38,23 @@ const REPORT: NavItem = { href: "/dashboard/report", label: "Report a concern", 
  * phones (bottom tabs + "More" sheet), so nothing is only reachable from a link
  * buried on another page.
  */
-export function navFor(role: Role, counts: { action: number; unread: number; updates?: number }, kind?: string | null): Nav {
+/** `selfMatching` is app_settings.self_matching. While it's off the admin does the matching, so nobody gets a "Find…" page. */
+export function navFor(role: Role, counts: { action: number; unread: number; updates?: number }, kind?: string | null, selfMatching = false): Nav {
+  const nav = fullNav(role, counts, kind);
+  if (selfMatching) return nav;
+  return {
+    ...nav,
+    groups: nav.groups.map((g) => ({
+      ...g,
+      items: g.items
+        .filter((i) => i.href !== "/dashboard/tutors" && i.href !== "/dashboard/find-students")
+        // Practice takes the phone tab Find tutors had.
+        .map((i) => (i.href === "/dashboard/practice" ? { ...i, tab: true } : i)),
+    })),
+  };
+}
+
+function fullNav(role: Role, counts: { action: number; unread: number; updates?: number }, kind?: string | null): Nav {
   const updates: NavItem = { href: "/dashboard/updates", label: "Updates", icon: "updates", badge: counts.updates, hint: "Everything new: messages, lessons, practice" };
   const lessons: NavItem = { href: "/dashboard/lessons", label: "Lessons", icon: "calendar", badge: counts.action, tab: true, hint: "Requests, booked lessons and confirmations" };
   const messages: NavItem = {

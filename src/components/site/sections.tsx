@@ -95,11 +95,11 @@ export const STEPS = [
   },
   {
     title: "Get matched",
-    body: "Same instrument, always. Then level, schedule, goals, learning style, and the music you love. A beginner gets a tutor who wants to teach beginners — not whoever has played the longest.",
+    body: "Same instrument, always. Then level, schedule, goals, learning style, and the music you love. A person on the program team picks your tutor, so a beginner gets someone who wants to teach beginners.",
   },
   {
     title: "Request a time",
-    body: "Pick a day and time, or accept a tutor's offer. The tutor confirms, and everyone gets an email and a calendar invite. Choose weekly to book the same time every week.",
+    body: "Pick a day and time, or accept one your tutor suggests. The tutor confirms, and everyone gets an email and a calendar invite. Choose weekly to book the same time every week.",
   },
   {
     title: "Learn on Google Meet",

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, PencilLine, Sparkles, UsersRound } from "lucide-react";
 import { requireViewer, getPublicConfig } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -9,6 +10,7 @@ import {
   getCurrentTutorIds,
   getFamilyStudents,
   getMySessions,
+  getMyTeacherships,
   getKeptTutorIds,
   getOpenSlotsByTutor,
   searchTutors,
@@ -40,6 +42,14 @@ export default async function TutorsPage({ searchParams }: PageProps<"/dashboard
   const sp = await searchParams;
   const supabase = await createClient();
   const config = await getPublicConfig();
+  // The admin does the matching, so this page only leads to the tutors a family already has.
+  // Everything below, and the algorithm it uses, comes back when app_settings.self_matching is on.
+  if (!config?.self_matching) {
+    const mine = await getMyTeacherships(supabase);
+    if (sp.welcome === "1") redirect("/dashboard?welcome=1");
+    const only = mine.length === 1 ? mine[0] : mine.filter((t) => t.student_id === sp.student).length === 1 ? mine.find((t) => t.student_id === sp.student) : null;
+    redirect(only ? `/dashboard/tutors/${only.tutor_id}?student=${only.student_id}&subject=${only.subject_id}` : "/dashboard#your-tutors");
+  }
   const [students, { data: subjects }] = await Promise.all([
     getFamilyStudents(supabase, viewer.id, config),
     supabase.from("subjects").select("id, slug, name, family").eq("is_active", true).order("name"),

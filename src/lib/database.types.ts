@@ -152,7 +152,7 @@ export type Database = {
           family_id: string
           family_read_at: string | null
           id: string
-          student_id: string
+          student_id: string | null
         }
         Insert: {
           admin_read_at?: string | null
@@ -160,7 +160,7 @@ export type Database = {
           family_id: string
           family_read_at?: string | null
           id?: string
-          student_id: string
+          student_id?: string | null
         }
         Update: {
           admin_read_at?: string | null
@@ -168,7 +168,7 @@ export type Database = {
           family_id?: string
           family_read_at?: string | null
           id?: string
-          student_id?: string
+          student_id?: string | null
         }
         Relationships: [
           {
@@ -194,6 +194,7 @@ export type Database = {
           id: boolean
           messaging_terms_version: string
           require_tutor_approval: boolean
+          self_matching: boolean
           terms_version: string
           tutor_agreement_version: string
           updated_at: string
@@ -204,6 +205,7 @@ export type Database = {
           id?: boolean
           messaging_terms_version?: string
           require_tutor_approval?: boolean
+          self_matching?: boolean
           terms_version?: string
           tutor_agreement_version?: string
           updated_at?: string
@@ -214,6 +216,7 @@ export type Database = {
           id?: boolean
           messaging_terms_version?: string
           require_tutor_approval?: boolean
+          self_matching?: boolean
           terms_version?: string
           tutor_agreement_version?: string
           updated_at?: string
@@ -2368,9 +2371,14 @@ export type Database = {
         Args: { p_search?: string; p_limit?: number; p_offset?: number }
         Returns: { student_id: string; student_name: string; family_id: string; family_name: string; family_email: string; grade: number; school: string | null; is_active: boolean; consent_ok: boolean; total_count: number }[]
       }
+      admin_match: { Args: { p_student: string; p_tutor: string; p_subject: string }; Returns: string }
+      admin_match_board: { Args: never; Returns: Json }
+      admin_message_send: { Args: { p_audience: string; p_id: string | null; p_body: string }; Returns: number }
+      admin_remind_tutor_parent: { Args: { p_tutor: string }; Returns: undefined }
+      admin_unmatch: { Args: { p_id: string; p_reason: string }; Returns: number }
       admin_comms_threads: {
         Args: { p_limit?: number; p_offset?: number }
-        Returns: { thread_id: string; student_id: string; student_name: string; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; total_count: number }[]
+        Returns: { thread_id: string; student_id: string | null; student_name: string | null; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; total_count: number }[]
       }
       admin_comms_student_threads: {
         Args: { p_students: string[] }
@@ -2378,7 +2386,7 @@ export type Database = {
       }
       admin_comms_thread: {
         Args: { p_thread: string }
-        Returns: { thread_id: string; student_id: string; student_name: string; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; can_reply: boolean }[]
+        Returns: { thread_id: string; student_id: string | null; student_name: string | null; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; can_reply: boolean }[]
       }
       guardian_comms: {
         Args: { p_token: string }
@@ -2405,7 +2413,7 @@ export type Database = {
       admin_comms_mark_read: { Args: { p_thread: string }; Returns: undefined }
       family_comms_threads: {
         Args: Record<PropertyKey, never>
-        Returns: { thread_id: string; student_name: string; last_message_at: string; last_body: string; unread: boolean }[]
+        Returns: { thread_id: string; student_name: string | null; last_message_at: string; last_body: string; unread: boolean }[]
       }
       family_comms_messages: {
         Args: { p_thread: string }

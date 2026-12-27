@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { LogOut, Send } from "lucide-react";
-import { LinkButton } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { AdminMobileBar, AdminSideNav, PeopleSearch } from "@/components/admin/nav";
 import { AdminLiveProvider, LiveStatus } from "@/components/admin/live";
@@ -8,6 +7,7 @@ import { adminDb, requireAdmin } from "@/lib/admin/session";
 import { AccountSwitch } from "@/components/account-switch";
 import { canSwitchFrom } from "@/lib/admin/switch";
 import { adminLogout } from "@/app/actions/admin";
+import { adminTodo } from "@/lib/admin/board";
 import { missingAdminDbUpdates } from "@/lib/admin/setup";
 import { Notice } from "@/components/ui/notice";
 
@@ -17,14 +17,15 @@ export const metadata: Metadata = { title: { default: "Admin", template: "%s · 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireAdmin();
   const db = await adminDb();
-  const [r, f, c, missingUpdates, linked] = await Promise.all([
+  const [r, f, c, missingUpdates, linked, todo] = await Promise.all([
     db.from("incidents").select("id", { count: "exact", head: true }).neq("status", "resolved"),
     db.from("moderation_flags").select("id", { count: "exact", head: true }).eq("status", "open").in("severity", ["high", "critical"]),
     db.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new"),
     db.auth.getSession().then(({ data }) => missingAdminDbUpdates(data.session?.access_token)),
     canSwitchFrom(me.userId!, "admin"),
+    adminTodo(),
   ]);
-  const counts = { reports: r.count ?? 0, flags: f.count ?? 0, inbox: c.count ?? 0 };
+  const counts = { reports: r.count ?? 0, flags: f.count ?? 0, inbox: c.count ?? 0, match: todo.match + todo.approve, unread: todo.unread };
 
   return (
     <AdminLiveProvider>
@@ -35,10 +36,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-line bg-paper-2 px-2.5 py-4 lg:flex">
         <Logo href="/admin" className="px-2" />
         <AccountSwitch here="admin" linked={linked} className="mx-1 mt-4" />
-        <LinkButton href="/admin/outreach#compose" size="sm" className="mx-1 mt-3 shrink-0">
-          <Send className="size-3.5" /> Write an email
-        </LinkButton>
-        <PeopleSearch className="mx-1 mt-2" />
+        <PeopleSearch className="mx-1 mt-3" />
         <div className="mt-4 flex-1">
           <AdminSideNav counts={counts} />
         </div>
