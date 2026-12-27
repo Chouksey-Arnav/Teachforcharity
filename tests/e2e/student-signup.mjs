@@ -1,7 +1,7 @@
 // A sixth grader registers themselves on a phone; everything stays locked until their parent taps one button in the
 // email; the student's screen moves on by itself; grade + instrument; then one matching question at a time on Home.
 // Also: their own inbox can't be the "parent", opening the parent's link approves nothing, and a tutor can too.
-import { BASE, browser, clearInbox, codeIn, inbox, shot, sql, step, waitForEmail } from "./common.mjs";
+import { BASE, browser, clearInbox, closeAskParent, codeIn, inbox, shot, sql, step, waitForEmail } from "./common.mjs";
 
 const b = await browser();
 const expect = (cond, msg) => {
@@ -19,6 +19,7 @@ try {
   const ctx = await b.newContext(PHONE);
   const kid = await ctx.newPage();
   kid.on("pageerror", (e) => console.log("  [pageerror]", e.message));
+  await closeAskParent(kid);
 
   // ---- The three buttons at the top ----
   await kid.goto(BASE);
@@ -48,7 +49,7 @@ try {
   await kid.getByLabel("Verification code").fill(codeIn(await waitForEmail(kidMail, /is your .* code/)));
   await kid.waitForURL("**/onboarding", { timeout: 20000 });
   await kid.getByRole("heading", { name: /One yes to go/ }).waitFor();
-  await kid.getByText(mom).waitFor();
+  await kid.getByRole("status").getByText(mom).waitFor();
   await fits(kid, "waiting screen");
   await shot(kid, "student-03-waiting");
   step("student registers in one screen and a code; their own inbox can't be the parent");

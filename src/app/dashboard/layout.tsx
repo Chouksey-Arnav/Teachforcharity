@@ -10,6 +10,7 @@ import { MobileChrome, SidebarNav } from "@/components/dashboard/nav";
 import { navFor } from "@/components/dashboard/nav-config";
 import { NavTrail } from "@/components/dashboard/back-link";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
+import { AskParentPopup } from "@/components/ask-parent-popup";
 import { AccountSwitch } from "@/components/account-switch";
 import { canSwitchFrom } from "@/lib/admin/switch";
 import { signOut } from "@/app/actions/auth";
@@ -51,6 +52,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const termsOutdated =
     (viewer.role === "family" || viewer.role === "tutor") && !!viewer.profile.terms_version && !!config?.terms_version && viewer.profile.terms_version !== config.terms_version;
   const alsoAdmin = viewer.role === "tutor" && (await canSwitchFrom(viewer.id, "tutor"));
+  // A tutor nobody can see until their parent answers: the pop-up says to go and ask.
+  const t = viewer.tutor;
+  const askParent = t && t.status === "pending" && !t.guardian_approved_at && t.guardian_email && t.guardian_last_invited_at ? { name: t.guardian_name ?? "", email: t.guardian_email, sentAt: t.guardian_last_invited_at } : null;
   const nav = navFor(viewer.role, counts, viewer.profile.account_kind, config?.self_matching);
   const name = viewer.profile.full_name || viewer.email;
   const account = {
@@ -102,6 +106,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </main>
       </div>
       <AttendanceCheckIn prompts={prompts} isStudent={viewer.profile.account_kind === "student"} />
+      {askParent && <AskParentPopup who="tutor" parentName={askParent.name} parentEmail={askParent.email} sentAt={askParent.sentAt} />}
       <LiveRefresh userId={viewer.id} />
       <NavTrail />
     </div>

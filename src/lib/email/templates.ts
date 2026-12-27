@@ -560,7 +560,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         heading: "One yes to go",
         paragraphs: [
           hi(p),
-          `Families can’t see you until ${esc(parent)} says yes. We just sent the approval email to <strong>${esc(p.guardian_email)}</strong> again. Ask them to open it and tap the button. It takes a minute.`,
+          `Families can’t see you until ${esc(parent)} says yes. ${p.resent ? `We sent the approval email to <strong>${esc(p.guardian_email)}</strong> again.` : `The approval email is in the inbox of <strong>${esc(p.guardian_email)}</strong>.`} Go ask them now: they open it and tap the button. It takes a minute.`,
           "Can’t find it? Check the spam folder, and use the newest email: older links stop working. Wrong address? You can fix it from your dashboard.",
           ...(Number(p.reminders_left) > 0 ? [] : ["This is the last reminder we’ll send on our own. You can still send it again from your dashboard whenever you’re ready."]),
         ],
@@ -888,7 +888,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         heading: "One yes to go",
         paragraphs: [
           hi(p),
-          `Your lessons unlock as soon as ${esc(parent)} says yes. ${p.resent ? `We just sent the approval email to <strong>${esc(to)}</strong> again.` : `The approval email is in the inbox of <strong>${esc(to)}</strong>.`} Ask them to open it and tap the button. It takes a minute.`,
+          `Your lessons unlock as soon as ${esc(parent)} says yes. ${p.resent ? `We sent the approval email to <strong>${esc(to)}</strong> again.` : `The approval email is in the inbox of <strong>${esc(to)}</strong>.`} Go ask them now: they open it and tap the button. It takes a minute.`,
           "Can’t find it? Check the spam folder. Wrong address? You can fix it or send it once more from your page.",
           deadline,
         ],

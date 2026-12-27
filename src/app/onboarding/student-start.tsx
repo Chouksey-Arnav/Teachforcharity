@@ -12,6 +12,7 @@ import { LegalLink } from "@/components/forms/consent-form";
 import { finishStudentOnboarding, resendGuardianInvite, saveStudentInstruments, startStudent } from "@/app/actions/onboarding";
 import { formatRelative } from "@/lib/time";
 import { SITE } from "@/lib/site";
+import { AskParentPopup } from "@/components/ask-parent-popup";
 import { WizardShell } from "./wizard-shell";
 
 const FAILED = "Something went wrong. Check your connection and try again.";
@@ -99,6 +100,7 @@ export function StudentWaiting({ guardian, deleteOn }: { guardian: { name: strin
 
   return (
     <div className="mx-auto max-w-lg animate-rise text-center">
+      <AskParentPopup who="student" parentName={guardian.name} parentEmail={guardian.email} sentAt={guardian.last_invited_at} />
       <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-pine-50 text-pine-700">
         <MailCheck className="size-7" aria-hidden />
       </span>
