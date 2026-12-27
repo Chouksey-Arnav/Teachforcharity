@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { makePageToken } from "@/lib/auth/form-guard";
 import { LoginForm } from "./form";
 import { Notice } from "@/components/ui/notice";
 
@@ -37,7 +38,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           Sign in with your new password.
         </Notice>
       )}
-      <LoginForm next={next} addingTutor={addingTutor} />
+      <LoginForm next={next} addingTutor={addingTutor} token={makePageToken()} />
       <p className="mt-8 text-center text-sm text-muted">
         New here?{" "}
         <Link href="/signup" className="font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">

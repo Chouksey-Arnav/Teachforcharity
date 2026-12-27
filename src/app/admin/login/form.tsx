@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
 import { adminRegister, adminRegisterVerify, adminUnlock } from "@/app/actions/admin";
+import { useFormGuard } from "@/components/auth/form-guard";
 import { CodeStep } from "@/components/auth/code-step";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -9,9 +10,9 @@ import { Submit } from "@/components/ui/submit";
 import { Notice } from "@/components/ui/notice";
 
 /** Open the console with the admin password, or create your own admin account with it. The password is only ever checked on the server. */
-export function AdminDoor({ next }: { next: string }) {
+export function AdminDoor({ next, token }: { next: string; token: string }) {
   const [creating, setCreating] = useState(false);
-  return creating ? <AdminRegister next={next} onBack={() => setCreating(false)} /> : <AdminSignIn next={next} onCreate={() => setCreating(true)} />;
+  return creating ? <AdminRegister next={next} token={token} onBack={() => setCreating(false)} /> : <AdminSignIn next={next} onCreate={() => setCreating(true)} />;
 }
 
 function AdminSignIn({ next, onCreate }: { next: string; onCreate: () => void }) {
@@ -41,7 +42,9 @@ function AdminSignIn({ next, onCreate }: { next: string; onCreate: () => void })
   );
 }
 
-function AdminRegister({ next, onBack }: { next: string; onBack: () => void }) {
+function AdminRegister({ next, token, onBack }: { next: string; token: string; onBack: () => void }) {
+  // The admin password already keeps bots out of step 1; "Send a new code" needs the token.
+  const { withToken } = useFormGuard(token);
   const [state, action] = useActionState(adminRegister, null);
   const [verifyState, verify] = useActionState(adminRegisterVerify, null);
   // Carried from step 1 to step 2, where the server checks all of it again.
@@ -59,7 +62,7 @@ function AdminRegister({ next, onBack }: { next: string; onBack: () => void }) {
           <input key={k} type="hidden" name={k} value={v} />
         ))}
         <h1 className="lm-h3 mb-5 mt-5">Check your email</h1>
-        <CodeStep email={details.email} purpose="signin" error={verifyState && !verifyState.ok ? verifyState.error.message : null} onBack={() => setStep("details")}>
+        <CodeStep email={details.email} purpose="signin" withToken={withToken} error={verifyState && !verifyState.ok ? verifyState.error.message : null} onBack={() => setStep("details")}>
           <Submit className="w-full" pendingText="Opening…">
             Open the console
           </Submit>

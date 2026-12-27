@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { getAdminSession } from "@/lib/admin/session";
 import { canSwitchFrom, consoleStillUnlocked } from "@/lib/admin/switch";
 import { SwitchAndOpen } from "@/components/account-switch";
+import { makePageToken } from "@/lib/auth/form-guard";
 import { safeNext } from "@/lib/redirect";
 import { AdminDoor } from "./form";
 
@@ -44,7 +45,7 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
                 You’re signed in as {session.email}, which isn’t an admin account. Continuing here switches to an admin account.
               </p>
             )}
-            {!oneTap && <AdminDoor next={next} />}
+            {!oneTap && <AdminDoor next={next} token={makePageToken()} />}
           </div>
         </div>
       </div>

@@ -70,6 +70,8 @@ Requires `SUPABASE_SERVICE_ROLE_KEY` plus the email provider variables above. If
 either is missing, sign-up shows "Email sign-up isn’t available right now" and
 the server log says exactly which variable is missing.
 
+**Bots.** The forms that email a code (`/login`, `/signup`, `/forgot-password`, "Send a new code") ignore submissions that look automated (`src/lib/auth/form-guard.ts`): a hidden box filled in, no signed token from a page we made, or a page nobody touched. The bot sees the usual "Check your email", and **Admin → Activity** shows "Bot stopped from emailing a stranger" with the reason. IP addresses play no part, because a school can share one. Anyone refused by mistake gets a code from "Send a new code".
+
 ### Password & security
 - **Turn off public sign-ups:** Authentication → Sign In / Providers → **Allow new users to sign up: OFF**. The site creates every account itself after the emailed code (with the service-role key, which isn't affected by this switch). Leaving it on lets anyone with the public key create accounts directly through the API, skipping the emailed code and the breached-password check. **Don't** turn off the **Email** provider itself (Authentication → Sign In / Providers → Email). That switch also disables password sign-in and would lock everyone out.
 - Authentication → Providers → Email: keep **Confirm email** ON. Minimum password length 8.
