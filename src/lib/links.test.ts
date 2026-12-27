@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { signLessonToken, verifyLessonToken } from "./links";
+import { signLessonToken, signRequestToken, verifyLessonToken, verifyRequestToken } from "./links";
 
 const id = "0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a";
 
@@ -36,5 +36,16 @@ describe("lesson links", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
     expect(signLessonToken(id)).toBeNull();
     expect(verifyLessonToken(t).ok).toBe(false);
+  });
+});
+
+describe("tutor request links", () => {
+  it("round-trips, lasts 14 days, and is never interchangeable with a lesson link", () => {
+    const now = Date.UTC(2026, 11, 1);
+    const t = signRequestToken(id, now)!;
+    expect(verifyRequestToken(t, now + 13 * 86400000)).toEqual({ ok: true, id });
+    expect(verifyRequestToken(t, now + 15 * 86400000)).toEqual({ ok: false, reason: "expired" });
+    expect(verifyLessonToken(t, now).ok).toBe(false);
+    expect(verifyRequestToken(signLessonToken(id, now)!, now).ok).toBe(false);
   });
 });

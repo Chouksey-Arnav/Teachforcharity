@@ -38,8 +38,11 @@ const REPORT: NavItem = { href: "/dashboard/report", label: "Report a concern", 
  * phones (bottom tabs + "More" sheet), so nothing is only reachable from a link
  * buried on another page.
  */
-/** `selfMatching` is app_settings.self_matching. While it's off the admin does the matching, so nobody gets a "Find…" page. */
-export function navFor(role: Role, counts: { action: number; unread: number; updates?: number }, kind?: string | null, selfMatching = false): Nav {
+/**
+ * `selfMatching` is app_settings.self_matching: off, families don't browse tutors. `tutorRequests` is
+ * app_settings.tutor_requests: on, tutors get the "Get a student" page either way.
+ */
+export function navFor(role: Role, counts: { action: number; unread: number; updates?: number }, kind?: string | null, selfMatching = false, tutorRequests = false): Nav {
   const nav = fullNav(role, counts, kind);
   if (selfMatching) return nav;
   return {
@@ -47,7 +50,7 @@ export function navFor(role: Role, counts: { action: number; unread: number; upd
     groups: nav.groups.map((g) => ({
       ...g,
       items: g.items
-        .filter((i) => i.href !== "/dashboard/tutors" && i.href !== "/dashboard/find-students")
+        .filter((i) => i.href !== "/dashboard/tutors" && (tutorRequests || i.href !== "/dashboard/find-students"))
         // Practice takes the phone tab Find tutors had.
         .map((i) => (i.href === "/dashboard/practice" ? { ...i, tab: true } : i)),
     })),
@@ -125,7 +128,7 @@ function fullNav(role: Role, counts: { action: number; unread: number; updates?:
             { href: "/dashboard/my-students", label: "My students", short: "Students", icon: "students", tab: true, hint: "Practice, next lessons and messages per student" },
             lessons,
             messages,
-            { href: "/dashboard/find-students", label: "Find students", icon: "discover", hint: "Students who fit your instruments" },
+            { href: "/dashboard/find-students", label: "Get a student", icon: "discover", hint: "Everyone who plays your instruments" },
           ],
         },
         {

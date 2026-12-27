@@ -1,6 +1,6 @@
 import { SITE } from "../site";
 import { buildIcs } from "./ics";
-import { signLessonToken } from "../links";
+import { signLessonToken, signRequestToken } from "../links";
 import { personalize } from "../outreach/csv";
 
 export interface RenderedEmail {
@@ -310,15 +310,18 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
       });
     }
 
-    // The program team matched a student with a tutor. Sent to the tutor, the family, and a student's own parent.
+    // The program team matched a student with a tutor, or the student said yes to a tutor's request (by: "request"). Sent to the tutor, the family, and a student's own parent.
     case "match_made": {
       const role = str(p.role);
+      const asked = str(p.by) === "request";
       if (role === "tutor")
         return make(`You have a new student: ${str(p.student_name)}`, {
           heading: `Meet ${str(p.student_name)}`,
           paragraphs: [
             hi(p),
-            `The program team matched you with <strong>${esc(p.student_name)}</strong> for ${esc(p.subject)} lessons.`,
+            asked
+              ? `<strong>${esc(p.student_name)}</strong> said yes to your request for ${esc(p.subject)} lessons.`
+              : `The program team matched you with <strong>${esc(p.student_name)}</strong> for ${esc(p.subject)} lessons.`,
             "Say hello, then propose a time for the first lesson. They can book your open times too.",
           ],
           cta: { label: "Say hello", href: link(p.thread_id ? `/dashboard/messages/${encodeURIComponent(str(p.thread_id))}` : "/dashboard/my-students") },
@@ -328,14 +331,14 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           heading: `${str(p.student_name)} has a tutor`,
           paragraphs: [
             hi(p),
-            `For your records: the program team matched ${esc(p.student_name)} with volunteer tutor <strong>${esc(p.other_name)}</strong> for ${esc(p.subject)}. You can read their messages on your private parent page.`,
+            `For your records: ${asked ? `${esc(p.student_name)} said yes to` : `the program team matched ${esc(p.student_name)} with`} volunteer tutor <strong>${esc(p.other_name)}</strong> for ${esc(p.subject)}. You can read their messages on your private parent page.`,
           ],
         });
       return make(`${str(p.student_name)} has a ${str(p.subject)} tutor: ${str(p.other_name)}`, {
         heading: `Meet ${str(p.other_name)}`,
         paragraphs: [
           hi(p),
-          `The program team matched ${esc(p.student_name)} with <strong>${esc(p.other_name)}</strong> for ${esc(p.subject)} lessons.`,
+          `${asked ? `You said yes, so ${esc(p.student_name)} now has` : `The program team matched ${esc(p.student_name)} with`} <strong>${esc(p.other_name)}</strong> for ${esc(p.subject)} lessons.`,
           "Pick a time for the first lesson, or say hello first.",
         ],
         cta: {
@@ -916,6 +919,32 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         ],
         cta: { label: "Sign up again", href: link("/signup?role=student") },
       });
+
+    // A tutor asked to teach a student. The link is this student's own; a student's parent gets a copy without it.
+    case "tutor_request": {
+      const tutor = str(p.tutor_name);
+      const note = p.note ? [`Their note: “${esc(p.note)}”`] : [];
+      if (p.guardian)
+        return make(`${tutor} asked to teach ${str(p.student_name)} ${str(p.subject)}`, {
+          heading: `A tutor asked to teach ${str(p.student_name)}`,
+          paragraphs: [
+            hi(p),
+            `For your records: volunteer tutor <strong>${esc(tutor)}</strong> asked to teach ${esc(p.student_name)} ${esc(p.subject)}. Nothing is set up unless ${esc(p.student_name)} says yes, from the email we sent them. We’ll tell you if they do.`,
+            ...note,
+          ],
+        });
+      const token = signRequestToken(str(p.request_id));
+      return make(`${tutor} would like to teach ${p.self ? "you" : str(p.student_name)} ${str(p.subject)}`, {
+        heading: `${tutor} would like to teach ${p.self ? "you" : str(p.student_name)}`,
+        paragraphs: [
+          hi(p),
+          `<strong>${esc(tutor)}</strong> is a volunteer ${esc(p.subject)} tutor and asked to give ${p.self ? "you" : esc(p.student_name)} free online lessons.`,
+          ...note,
+          "Open your own link to see who they are, then say yes or not now. It works for 14 days, no sign-in needed. Please don’t forward it.",
+        ],
+        cta: { label: "See who’s asking", href: link(token ? `/request/${encodeURIComponent(token)}` : "/dashboard#requests") },
+      });
+    }
 
     case "tutor_offer":
       return make(`${str(p.tutor_name)} offered to teach ${str(p.student_name)} ${str(p.subject)}`, {

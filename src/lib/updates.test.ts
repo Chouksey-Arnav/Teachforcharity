@@ -14,7 +14,7 @@ const tutor = { role: "tutor", isStudent: false };
 const KINDS = [
   "message", "practice", "lesson_confirmed", "lesson_disputed", "session_proposed", "session_requested", "session_countered",
   "session_booked", "session_reminder", "session_declined", "session_cancelled", "session_confirm_request", "confirm_reminder",
-  "log_reminder", "hours_verified", "hours_rejected", "tutor_offer", "waitlist_match", "consent_receipt", "guardian_approved",
+  "log_reminder", "hours_verified", "hours_rejected", "tutor_offer", "tutor_request", "waitlist_match", "consent_receipt", "guardian_approved",
   "tutor_guardian_approved", "tutor_status_changed", "incident_received",
 ];
 

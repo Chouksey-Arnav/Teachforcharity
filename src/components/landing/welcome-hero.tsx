@@ -79,7 +79,7 @@ export async function WelcomeHero({ viewer }: { viewer: Viewer }) {
   const account = siteAccount(viewer);
   const [g, config] = await Promise.all([getGlance(viewer), getPublicConfig()]);
   const links = viewer.onboarded
-    ? allItems(navFor(viewer.role, { action: g.action, unread: g.unread }, viewer.profile.account_kind, config?.self_matching))
+    ? allItems(navFor(viewer.role, { action: g.action, unread: g.unread }, viewer.profile.account_kind, config?.self_matching, config?.tutor_requests))
         // The status line above already says what's waiting, so Updates doesn't take one of the four spots.
         .filter((i) => i.href !== "/dashboard" && i.href !== "/dashboard/updates" && i.tone !== "danger")
         .slice(0, 4)

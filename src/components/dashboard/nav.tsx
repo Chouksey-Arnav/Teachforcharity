@@ -200,7 +200,8 @@ export function MobileChrome({ nav, account, alsoAdmin = false }: { nav: Nav; ac
             <Flag className="size-3.5" /> {!alsoAdmin && "Report"}
           </Link>
         )}
-        <button type="button" onClick={() => setOpen(true)} className="-mr-1 shrink-0 rounded-full p-1 hover:bg-paper-2" aria-label="Open menu" aria-haspopup="dialog">
+        <button type="button" onClick={() => setOpen(true)} className="-mr-1 shrink-0 rounded-full p-1 hover:bg-paper-2" aria-haspopup="dialog">
+          <span className="sr-only">Open menu</span>
           <Avatar name={account.name} path={account.avatarPath} size={30} />
         </button>
       </header>

@@ -197,6 +197,7 @@ export type Database = {
           self_matching: boolean
           terms_version: string
           tutor_agreement_version: string
+          tutor_requests: boolean
           updated_at: string
         }
         Insert: {
@@ -208,6 +209,7 @@ export type Database = {
           self_matching?: boolean
           terms_version?: string
           tutor_agreement_version?: string
+          tutor_requests?: boolean
           updated_at?: string
         }
         Update: {
@@ -219,6 +221,7 @@ export type Database = {
           self_matching?: boolean
           terms_version?: string
           tutor_agreement_version?: string
+          tutor_requests?: boolean
           updated_at?: string
         }
         Relationships: []
@@ -1891,25 +1894,31 @@ export type Database = {
       }
       tutor_offers: {
         Row: {
+          answered_at: string | null
           created_at: string
           id: string
           note: string | null
+          status: string
           student_id: string
           subject_id: string
           tutor_id: string
         }
         Insert: {
+          answered_at?: string | null
           created_at?: string
           id?: string
           note?: string | null
+          status?: string
           student_id: string
           subject_id: string
           tutor_id: string
         }
         Update: {
+          answered_at?: string | null
           created_at?: string
           id?: string
           note?: string | null
+          status?: string
           student_id?: string
           subject_id?: string
           tutor_id?: string
@@ -2424,6 +2433,10 @@ export type Database = {
       answer_move: {
         Args: { p_accept: boolean; p_session: string }
         Returns: string
+      }
+      answer_tutor_request: {
+        Args: { p_accept: boolean; p_request: string }
+        Returns: undefined
       }
       book_lesson: {
         Args: {
@@ -3255,6 +3268,15 @@ export type Database = {
         Args: { p_id: string }
         Returns: undefined
       }
+      push_devices_for_email: {
+        Args: { p_email: string }
+        Returns: {
+          auth: string
+          endpoint: string
+          id: string
+          p256dh: string
+        }[]
+      }
       report_incident: {
         Args: {
           p_category: string
@@ -3476,6 +3498,11 @@ export type Database = {
         Args: { p_note?: string; p_student: string; p_subject: string }
         Returns: string
       }
+      tutor_request: {
+        Args: { p_note?: string; p_student: string; p_subject: string }
+        Returns: string
+      }
+      tutor_request_for_link: { Args: { p_request: string }; Returns: Json }
       tutor_propose_session: {
         Args: {
           p_attest?: boolean

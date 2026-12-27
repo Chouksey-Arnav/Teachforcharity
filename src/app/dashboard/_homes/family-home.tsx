@@ -22,6 +22,9 @@ import { Empty } from "@/components/ui/empty";
 import { LinkButton } from "@/components/ui/button";
 import { greeting } from "./greeting";
 import { SetupSteps, type SetupStep } from "@/components/dashboard/setup-steps";
+import { AnswerRequest } from "@/components/dashboard/answer-request";
+import { PushCard } from "@/components/dashboard/push-toggle";
+import { signRequestToken } from "@/lib/links";
 import { GuardianStatus } from "./guardian-status";
 import { Avatar } from "@/components/ui/avatar";
 import { formatDate, formatRelative } from "@/lib/time";
@@ -74,7 +77,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
       }),
   );
   // Approved, with an instrument, and nobody to teach it yet: the program team is on it.
-  const waiting = selfMatching ? [] : students.filter((s) => s.consent && s.subjects.length && !teacherships.some((t) => t.student_id === s.id));
+  const waiting = selfMatching ? [] : students.filter((s) => s.consent && s.subjects.length && !offers.some((o) => o.student_id === s.id) && !teacherships.some((t) => t.student_id === s.id));
   const matched = teacherships.length > 0;
   const needsConsent = isStudent ? [] : students.filter((s) => !s.consent);
   const awaitingParent = isStudent && students.some((s) => !s.consent);
@@ -133,7 +136,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         ...(selfMatching
           ? [{ label: "Request a lesson", detail: "Pick a tutor you like and ask for a time.", done: requested, href: "/dashboard/tutors", cta: "Find tutors" }]
           : [
-              { label: "Get your tutor", detail: "The program team matches you with someone who teaches your instrument, and emails you.", done: matched || requested },
+              { label: "Get your tutor", detail: "Say yes when a tutor asks to teach you, or the program team matches you. You’ll get an email.", done: matched || requested, ...(offers.length ? { href: "#requests", cta: "Answer" } : matched ? { href: "/dashboard/tutors" } : {}) },
               { label: "Book a lesson", detail: "Open your tutor and tap a time that works.", done: requested, ...(matched ? { href: "/dashboard/tutors", cta: "Pick a time" } : {}) },
             ]),
         { label: "Have your first lesson", detail: "Join from Lessons when it’s time. Afterward, we’ll ask you here if your tutor was there.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
@@ -144,7 +147,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         ...(selfMatching
           ? [{ label: "Request a lesson", detail: "Open a matched tutor and pick a time — they’re emailed right away.", done: requested, href: "/dashboard/tutors", cta: "Find tutors" }]
           : [
-              { label: "Get a tutor", detail: "The program team matches your student with someone who teaches their instrument, and emails you.", done: matched || requested },
+              { label: "Get a tutor", detail: "Say yes when a tutor asks to teach your student, or the program team matches them. You’ll get an email.", done: matched || requested, ...(offers.length ? { href: "#requests", cta: "Answer" } : matched ? { href: "/dashboard/tutors" } : {}) },
               { label: "Book a lesson", detail: "Open the tutor and tap a time. They’re emailed right away.", done: requested, ...(matched ? { href: "/dashboard/tutors", cta: "Pick a time" } : {}) },
             ]),
         { label: "First lesson", detail: "After the lesson, the site asks whether the tutor was there — your answer is how their hours count.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
@@ -168,42 +171,51 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
 
       <SetupSteps title={isStudent ? "Getting started" : "Getting your student started"} steps={steps} />
 
+      <PushCard publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />
+
       {awaitingParent && <GuardianStatus guardian={guardian} deleteOn={deleteOn} />}
 
       {waiting.length > 0 && (
         <Notice tone="info" className="mb-6" title={isStudent ? "We’re finding you a tutor" : `We’re finding ${waiting.map((s) => s.first_name).join(" and ")} a tutor`}>
-          The program team picks someone who teaches {isStudent ? "your" : "the same"} instrument and has room. You’ll get an email as soon as you’re matched.
+          {config?.tutor_requests
+            ? `Tutors who play ${isStudent ? "your" : "the same"} instrument can ask to teach ${isStudent ? "you" : "them"}, and the program team can match you too. You’ll get an email either way.`
+            : `The program team picks someone who teaches ${isStudent ? "your" : "the same"} instrument and has room. You’ll get an email as soon as you’re matched.`}
         </Notice>
       )}
 
-      {selfMatching && offers.length > 0 && (
-        <section className="mb-10">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-            <HandHeart className="size-5 text-pine-700" /> Tutors who want to teach {isStudent ? "you" : "your student"}
+      {offers.length > 0 && (
+        <section id="requests" className="mb-10 scroll-mt-20" aria-labelledby="requests-title">
+          <h2 id="requests-title" className="mb-3 flex items-center gap-2 text-lg font-semibold">
+            <HandHeart className="size-5 text-pine-700" aria-hidden /> {offers.length === 1 ? "A tutor wants" : "Tutors who want"} to teach {isStudent ? "you" : "your student"}
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
-            {offers.slice(0, 4).map((o) => (
-              <article key={o.id} className="flex gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
-                <Avatar name={o.tutor_name} path={o.tutor_avatar} size={44} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">
-                    <strong>{o.tutor_name}</strong> offered to teach {isStudent ? "you" : o.student_name} {o.subject_name}
-                  </p>
-                  {o.note && <p className="mt-1 line-clamp-2 text-[13px] text-muted">“{o.note}”</p>}
-                  <p className="mt-1 text-xs text-faint">{formatRelative(o.created_at)}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <LinkButton href={`/dashboard/tutors/${o.tutor_id}?student=${o.student_id}&subject=${o.subject_id}`} size="sm">
-                      View & request
-                    </LinkButton>
-                    {o.thread_id && (
-                      <LinkButton href={`/dashboard/messages/${o.thread_id}`} size="sm" variant="secondary">
-                        Message
-                      </LinkButton>
-                    )}
+            {offers.map((o) => {
+              // The same link their email has: one page and one way to answer.
+              const token = signRequestToken(o.id);
+              return (
+                <article key={o.id} className="flex gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+                  <Avatar name={o.tutor_name} path={o.tutor_avatar} size={44} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">
+                      <strong>{o.tutor_name}</strong> would like to teach {isStudent ? "you" : o.student_name} {o.subject_name}
+                    </p>
+                    {o.note && <p className="mt-1 line-clamp-2 text-[13px] text-muted">“{o.note}”</p>}
+                    <p className="mb-3 mt-1 text-xs text-faint">
+                      {formatRelative(o.created_at)}
+                      {token && (
+                        <>
+                          {" · "}
+                          <Link href={`/request/${encodeURIComponent(token)}`} className="underline underline-offset-2">
+                            See who they are
+                          </Link>
+                        </>
+                      )}
+                    </p>
+                    {token && <AnswerRequest token={token} tutorName={o.tutor_name} />}
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         </section>
       )}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ListChecks, MessageCircle, Users, Zap } from "lucide-react";
-import { requireViewer } from "@/lib/viewer";
+import { getPublicConfig, requireViewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { getMyPractice, getMySessions, getMyStudents, type MyStudent } from "@/lib/data";
 import { practiceByStudent } from "@/lib/practice";
@@ -20,7 +20,8 @@ export const metadata: Metadata = { title: "My students" };
 export default async function MyStudentsPage() {
   const viewer = await requireViewer(["tutor"]);
   const supabase = await createClient();
-  const [all, action, practice] = await Promise.all([getMyStudents(supabase), getMySessions(supabase, "action"), getMyPractice(supabase)]);
+  const [all, action, practice, config] = await Promise.all([getMyStudents(supabase), getMySessions(supabase, "action"), getMyPractice(supabase), getPublicConfig()]);
+  const canRequest = Boolean(config?.tutor_requests || config?.self_matching);
   const byStudent = practiceByStudent(practice);
   const students = all.filter((s) => s.teachership_status === "active");
   const past = all.filter((s) => s.teachership_status !== "active");
@@ -38,6 +39,7 @@ export default async function MyStudentsPage() {
           </>
         }
         description="Everyone you teach: the next lesson, lessons to log, and how they’ve practised each day this week."
+        actions={canRequest && students.length > 0 ? <LinkButton href="/dashboard/find-students" size="sm" variant="secondary">Get a new student</LinkButton> : undefined}
       />
       {requests > 0 && (
         <Link href="/dashboard/lessons?tab=action" className="mb-6 flex animate-rise items-center gap-3 rounded-2xl border border-brass-300 bg-brass-100/50 px-4 py-3 text-[14px] font-medium hover:shadow-card">
@@ -47,8 +49,8 @@ export default async function MyStudentsPage() {
         </Link>
       )}
       {students.length === 0 ? (
-        <Empty icon={<Users className="size-5" />} title="No students yet">
-          The program team matches you with students. They show up here, and we email you.
+        <Empty icon={<Users className="size-5" />} title="No students yet" action={canRequest ? <LinkButton href="/dashboard/find-students">Get a student</LinkButton> : undefined}>
+          {canRequest ? "See everyone who plays your instrument and ask to teach one. They show up here as soon as they say yes." : "The program team matches you with students. They show up here, and we email you."}
         </Empty>
       ) : (
         <>

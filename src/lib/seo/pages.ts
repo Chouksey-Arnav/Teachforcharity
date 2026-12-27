@@ -34,4 +34,4 @@ export const PUBLIC_PAGES: PublicPage[] = [
 ];
 
 /** Paths crawlers should never fetch: signed-in areas, APIs and one-time token links. */
-export const PRIVATE_PATHS = ["/dashboard/", "/admin/", "/onboarding/", "/api/", "/auth/", "/invite/", "/confirm/", "/verify/", "/guardian/", "/waitlist/leave/"];
+export const PRIVATE_PATHS = ["/dashboard/", "/admin/", "/onboarding/", "/api/", "/auth/", "/invite/", "/confirm/", "/request/", "/verify/", "/guardian/", "/waitlist/leave/"];

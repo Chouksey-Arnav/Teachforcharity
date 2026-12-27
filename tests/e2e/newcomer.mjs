@@ -72,14 +72,12 @@ try {
   await shot(page, "newcomer-04-matches");
   step("matches straight after signing; the deeper questions are optional");
 
-  // ---- A tutor proposes to a student they've never met (used to fail with "Student not found") ----
+  // ---- A tutor sees the brand-new student right away (tutor-request.mjs covers asking) ----
   const { ctx: tctx, page: tutor } = await login(b, "e2e-tutor@tfac-e2e.test");
   await tutor.goto(`${BASE}/dashboard/find-students`);
-  const card = tutor.locator("article", { hasText: "Nia" }).first();
-  await card.getByRole("button", { name: "Propose a time" }).click();
-  await card.getByRole("radiogroup", { name: /^Start times/ }).getByRole("radio").first().waitFor();
-  await shot(tutor, "newcomer-05-tutor-proposes");
-  step("a tutor sees open times for a brand-new student");
+  await tutor.locator("article", { hasText: "Nia" }).getByRole("button", { name: "Request Nia" }).waitFor();
+  await shot(tutor, "newcomer-05-tutor-sees-student");
+  step("a tutor can request a brand-new student");
 
   // ---- Booking: someone else takes the time while the page is open ----
   await page.getByRole("link", { name: "Maya R.", exact: true }).first().click();

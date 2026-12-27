@@ -65,6 +65,8 @@ export interface PublicConfig {
   require_tutor_approval: boolean;
   /** Off: the admin matches students with tutors. On: families and tutors find each other (the matching algorithm). */
   self_matching?: boolean;
+  /** On: tutors see approved students and can ask to teach one who plays their instrument. */
+  tutor_requests?: boolean;
   partner: {
     id: string;
     name: string;

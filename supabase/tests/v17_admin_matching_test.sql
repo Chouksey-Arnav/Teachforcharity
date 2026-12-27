@@ -20,6 +20,7 @@ declare
   d3 timestamptz := ((current_date + 3)::timestamp + time '17:00') at time zone 'America/New_York';
 begin
   if (select self_matching from public.app_settings) then raise exception 'FAIL self-matching is on by default'; end if;
+  update public.app_settings set tutor_requests = false;  -- v19 covers tutors asking for students
   select id into clar from public.subjects where slug = 'clarinet';
   select id into flute from public.subjects where slug = 'flute';
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values

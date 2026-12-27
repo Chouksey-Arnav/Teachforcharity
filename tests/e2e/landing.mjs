@@ -113,7 +113,7 @@ try {
   {
     const { ctx, page } = await login(b, "e2e-tutor@tfac-e2e.test", SIZES[3]);
     await page.goto(BASE + "/");
-    await page.getByRole("link", { name: /Find students/ }).waitFor();
+    await page.getByRole("link", { name: /Get a student/ }).waitFor();
     await page.getByRole("button", { name: "Open menu" }).click();
     const menu = page.locator("#site-menu");
     await menu.getByRole("link", { name: /Go to your dashboard/ }).waitFor();

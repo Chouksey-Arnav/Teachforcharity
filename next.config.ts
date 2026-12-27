@@ -10,7 +10,7 @@ const securityHeaders = [
 
 // Signed-in areas and one-time token links must never be indexed, even if a crawler finds a link to them.
 const noIndex = [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }];
-const PRIVATE_SOURCES = ["/dashboard/:path*", "/admin/:path*", "/onboarding/:path*", "/api/:path*", "/auth/:path*", "/invite/:path*", "/confirm/:path*", "/verify/:path*", "/guardian/:path*"];
+const PRIVATE_SOURCES = ["/dashboard/:path*", "/admin/:path*", "/onboarding/:path*", "/api/:path*", "/auth/:path*", "/invite/:path*", "/confirm/:path*", "/request/:path*", "/verify/:path*", "/guardian/:path*"];
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.fixa.run"],

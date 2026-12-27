@@ -12,15 +12,29 @@ self.addEventListener("push", (event) => {
   }
   const title = typeof data.title === "string" && data.title ? data.title : "Teach for a Cause";
   const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/dashboard";
+  const tag = typeof data.tag === "string" && data.tag ? data.tag : undefined;
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: typeof data.body === "string" ? data.body : "",
-      icon: "/icon-192.png",
-      badge: "/badge-96.png",
-      tag: typeof data.tag === "string" ? data.tag : undefined,
-      renotify: Boolean(data.tag),
-      data: { url },
-    }),
+    (async () => {
+      let shown = true;
+      try {
+        // Safari ignores `renotify`: a notification replacing one with the same tag would land with no
+        // banner and no sound. Closing the old one first makes every browser announce the new one.
+        if (tag) for (const old of await self.registration.getNotifications({ tag })) old.close();
+        await self.registration.showNotification(title, {
+          body: typeof data.body === "string" ? data.body : "",
+          icon: "/icon-192.png",
+          badge: "/badge-96.png",
+          tag,
+          renotify: Boolean(tag),
+          data: { url },
+        });
+      } catch {
+        shown = false;
+      }
+      // A test: tell the open page what really happened on this device.
+      if (typeof data.ack === "string")
+        for (const w of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) w.postMessage({ type: "push-shown", id: data.ack, shown });
+    })(),
   );
 });
 

@@ -18,7 +18,7 @@ const NEED = [
 
 const PERKS: [string, string][] = [
   ["You choose who you teach", "Pick the instruments you play and the levels you want to teach — beginners, advanced players, or both. You set how many students you take (1–8) and when you’re free."],
-  ["You stay in control of your time", "The program team matches you with students who play your instrument. Accept, decline, or suggest a different lesson time, and cancel from your dashboard if something comes up."],
+  ["You stay in control of your time", "See students who play your instrument and ask to teach one. They say yes or no. Accept, decline, or suggest a different lesson time, and cancel from your dashboard if something comes up."],
   ["Your hours are verified", "Log each lesson after it happens. Once the student’s side confirms it, our nonprofit partner verifies your hours weekly, and you can print your record anytime."],
 ];
 
