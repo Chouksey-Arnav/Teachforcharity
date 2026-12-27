@@ -3462,7 +3462,7 @@ export type Database = {
           p_ip_hash?: string
           p_message: string
           p_name: string
-          p_role?: string
+          p_role: string | null
           p_topic: string
           p_user?: string
         }
