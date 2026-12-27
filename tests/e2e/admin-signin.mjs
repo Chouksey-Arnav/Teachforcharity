@@ -2,7 +2,7 @@
 // The app server must run with ADMIN_EMAIL=e2e-admin@tfac-e2e.test and ADMIN_PASSWORD set to
 // ADMIN_PW (see common.mjs). The password lock and outreach are also covered, without a browser,
 // by src/app/actions/admin-console.integration.test.ts against the same local stack.
-import { ADMIN_PW, BASE, browser, shot, step } from "./common.mjs";
+import { ADMIN_PW, BASE, browser, codeIn, shot, sql, step, waitForEmail } from "./common.mjs";
 
 const b = await browser();
 const expect = (cond, msg) => {
@@ -52,6 +52,33 @@ try {
   await page.locator("li", { hasText: "Admin signed in" }).first().waitFor();
   step("sign-in recorded in the activity log");
   await ctx.close();
+
+  // ---- Create your own admin account, on a phone ----
+  const mine = `e2e-new-admin-${Date.now()}@tfac-e2e.test`;
+  const phone = await b.newContext({ viewport: { width: 375, height: 812 } });
+  const p = await phone.newPage();
+  p.on("pageerror", (e) => console.log("  [pageerror]", e.message));
+  await p.goto(`${BASE}/admin/login`);
+  await shot(p, "admin-03-door");
+  await p.getByRole("button", { name: "Create an admin account" }).click();
+  await p.getByLabel("Your full name").fill("Nora Lead");
+  await p.getByLabel("Your email").fill(mine);
+  await p.getByLabel("Admin password").fill("wrong-password-2");
+  await p.getByRole("button", { name: "Continue" }).click();
+  await p.getByText("That password isn’t right").waitFor();
+  expect((await p.getByLabel("Your email").inputValue()) === mine, "a wrong password wiped the form");
+  await p.getByLabel("Admin password").fill(ADMIN_PW);
+  await shot(p, "admin-04-create");
+  await p.getByRole("button", { name: "Continue" }).click();
+  await p.getByRole("heading", { name: "Check your email" }).waitFor();
+  await shot(p, "admin-05-code");
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scrolls sideways at 375px");
+  await p.getByLabel("Verification code").fill(codeIn(await waitForEmail(mine, /is your .* code/)));
+  await p.waitForURL((u) => u.pathname === "/admin", { timeout: 20000 });
+  await p.getByRole("heading", { name: "Home" }).waitFor();
+  expect((await sql(`select role || '/' || full_name from profiles where email = '${mine}'`)) === "admin/Nora Lead", "not an admin");
+  step("a new admin registers with the admin password and an emailed code, and lands in the console");
+  await phone.close();
   console.log("ADMIN SIGN-IN E2E PASSED");
 } finally {
   await b.close();

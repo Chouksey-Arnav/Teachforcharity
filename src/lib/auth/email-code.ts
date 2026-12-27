@@ -64,14 +64,20 @@ export function serviceOrNull() {
 
 /**
  * Issues a code and emails it. When `deliver` is false the code is issued
- * (so rate limits behave identically) but nothing is sent — used for sign-ins and
+ * (so rate limits behave identically) but nothing is sent — used for
  * password resets on emails with no account, so responses don't reveal who has one.
+ *
+ * Signing in and signing up always send a real code, whichever one the person
+ * should have picked. The page looks the same either way; `mixup` only changes
+ * the email, so just the inbox owner learns whether there's an account.
  */
 export async function sendEmailCode(opts: {
   email: string;
   purpose: CodePurpose;
   name?: string | null;
   deliver?: boolean;
+  /** "new_here": signing in with no account yet. "has_account": signing up with one already. */
+  mixup?: "new_here" | "has_account" | null;
 }): Promise<{ ok: true } | { ok: false; error: ActionError }> {
   const supabase = serviceOrNull();
   const provider = emailProvider();
@@ -94,6 +100,7 @@ export async function sendEmailCode(opts: {
   const rendered = renderEmail("verification_code", {
     code,
     purpose: opts.purpose,
+    mixup: opts.mixup ?? null,
     minutes: CODE_TTL_MINUTES,
     recipient_first: opts.name?.trim().split(/\s+/)[0] ?? "",
   });
@@ -141,37 +148,6 @@ export function sendFailure(e: unknown, provider: Pick<EmailProvider, "name">): 
   if (status === 429) return { message: "Lots of emails are going out right now. Please try again in a minute.", code: "SEND_BUSY" };
   if (status === 400) return { message: "We couldn’t send to that address. Please check it and try again.", code: "SEND_FAILED" };
   return { message: "We couldn’t send the email just now. Please try again in a minute.", code: "SEND_FAILED" };
-}
-
-/**
- * Sign-up with an email that already has an account: behave exactly like a
- * normal sign-up (a code is issued under the same rate limits, and the page
- * moves on to "check your email") so the response doesn't reveal that the
- * account exists. The inbox owner gets a "you already have an account" email
- * instead of a code, so the code step can never succeed.
- */
-export async function sendAccountExistsNotice(email: string): Promise<{ ok: true } | { ok: false; error: ActionError }> {
-  const issued = await sendEmailCode({ email, purpose: "signup", deliver: false });
-  if (!issued.ok) return issued;
-  const rendered = renderEmail("account_exists", { recipient_first: "" });
-  const sent = await sendWithBackup({ to: email.trim().toLowerCase(), toName: null, email: rendered! }, { duplicateOk: true });
-  if (!sent.ok) console.error("[auth] could not send account-exists notice:", sent.error instanceof Error ? sent.error.message : sent.error);
-  return { ok: true };
-}
-
-/**
- * Signing in with an email that has no account: the page behaves the same (a code is
- * issued under the same limits, and nothing says the account is missing), and the inbox
- * owner is told there's no account yet and how to register, so nobody waits for a code
- * that isn't coming.
- */
-export async function sendNoAccountNotice(email: string): Promise<{ ok: true } | { ok: false; error: ActionError }> {
-  const issued = await sendEmailCode({ email, purpose: "signin", deliver: false });
-  if (!issued.ok) return issued;
-  const rendered = renderEmail("no_account", { recipient_first: "" });
-  const sent = await sendWithBackup({ to: email.trim().toLowerCase(), toName: null, email: rendered! }, { duplicateOk: true });
-  if (!sent.ok) console.error("[auth] could not send no-account notice:", sent.error instanceof Error ? sent.error.message : sent.error);
-  return { ok: true };
 }
 
 export async function checkEmailCode(email: string, purpose: CodePurpose, code: string): Promise<CodeCheck | "error"> {

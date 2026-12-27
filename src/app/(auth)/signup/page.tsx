@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { pageSeo } from "@/lib/seo/meta";
 import Link from "next/link";
+import { useAnotherEmail } from "@/app/actions/auth";
+import { Notice } from "@/components/ui/notice";
+import { verifiedEmail } from "@/lib/auth/verified-email";
 import { RoleDoors, SignupForm, type Role } from "./form";
 
 export const metadata: Metadata = pageSeo(
@@ -20,11 +23,24 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
   // From a parent invitation email: pre-fill the parent's email and remember which child asked.
   const invitedEmail = typeof sp.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(sp.email) ? sp.email.slice(0, 200) : undefined;
   const invitedChild = typeof sp.child === "string" && /^[^0-9@/:<>]{1,40}$/.test(sp.child.trim()) ? sp.child.trim() : undefined;
+  // They typed a code on the sign-in page but had no account: the email is already confirmed.
+  const confirmed = await verifiedEmail();
+  const confirmedEmail = confirmed && (!invitedEmail || invitedEmail.toLowerCase() === confirmed) ? confirmed : undefined;
   return (
     <>
       <h1 className="display text-5xl">{role ? COPY[role].title : <>Who’s <em>registering?</em></>}</h1>
       <p className="mt-3 text-muted">{role ? COPY[role].lead : "Everything here is free. Pick one to start."}</p>
-      {role ? <SignupForm key={role} role={role} invitedEmail={invitedEmail} invitedChild={invitedChild} /> : <RoleDoors />}
+      {confirmedEmail && (
+        <Notice tone="success" className="mt-6 animate-rise" title="Your email is confirmed">
+          <p>
+            <strong className="break-all font-semibold text-ink">{confirmedEmail}</strong> doesn’t have an account yet. {role ? "Fill this in and you’re in: no more codes." : "Tell us who you are to create one."}
+          </p>
+          <form action={useAnotherEmail}>
+            <button className="mt-1 py-1 font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">Use a different email</button>
+          </form>
+        </Notice>
+      )}
+      {role ? <SignupForm key={role} role={role} invitedEmail={invitedEmail} invitedChild={invitedChild} confirmedEmail={confirmedEmail} /> : <RoleDoors />}
       <div className="mt-8 space-y-2 text-center text-sm text-muted">
         {role && (
           <p>

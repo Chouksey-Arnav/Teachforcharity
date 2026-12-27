@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import type { ActionState } from "@/lib/errors";
+import type { ActionError, ActionState } from "@/lib/errors";
 import { kickEmails } from "@/lib/email/kick";
 import { syncTermsVersion } from "@/lib/legal-version";
 import { safeNext } from "@/lib/redirect";
@@ -16,12 +16,11 @@ import {
   clearEmailCode,
   findAuthUser,
   normalizeCode,
-  sendAccountExistsNotice,
-  sendNoAccountNotice,
   type CodePurpose,
   sendEmailCode,
   serviceOrNull,
 } from "@/lib/auth/email-code";
+import { forgetVerifiedEmail, rememberVerifiedEmail, verifiedEmail } from "@/lib/auth/verified-email";
 import { LEAKED_PASSWORD_MESSAGE, isLeakedPassword } from "@/lib/auth/pwned";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { logAppEvent } from "@/lib/audit";
@@ -109,8 +108,9 @@ const codeOnItsWay = (sent: Sent): sent is Extract<Sent, { ok: true }> => sent.o
 
 /**
  * Step 1 of sign-up: validate the details and email a 6-digit code. No account is created yet.
- * An email that already has an account gets the same response (and a "you already have an
- * account" email instead of a code), so this form can't be used to find out who's signed up.
+ * An email that already has an account gets the same response and a code that signs them in
+ * to it, so this form can't be used to find out who's signed up. Someone who came from
+ * "Sign in" has already typed a code for this address, so they aren't asked for another.
  */
 export async function signUp(_: ActionState<{ email: string }>, form: FormData): Promise<ActionState<{ email: string }>> {
   const parsed = signUpSchema.safeParse(Object.fromEntries(form));
@@ -120,21 +120,20 @@ export async function signUp(_: ActionState<{ email: string }>, form: FormData):
   const { email, fullName } = parsed.data;
   const problem = crossFieldProblem(parsed.data);
   if (problem) return { ok: false, error: { message: "Please fix the highlighted fields." }, fieldErrors: problem };
+  if ((await verifiedEmail()) === email) return finishSignUp(parsed.data);
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
-  if (existing?.confirmed) {
-    const notice = await sendAccountExistsNotice(email);
-    return codeOnItsWay(notice) ? { ok: true, data: { email } } : { ok: false, error: notice.error };
-  }
 
-  const sent = await sendEmailCode({ email, purpose: "signup", name: fullName });
+  // An existing account's owner isn't greeted by a name a stranger may have typed.
+  const sent = await sendEmailCode({ email, purpose: "signup", name: existing?.confirmed ? null : fullName, mixup: existing?.confirmed ? "has_account" : null });
   return codeOnItsWay(sent) ? { ok: true, data: { email } } : { ok: false, error: sent.error };
 }
 
 /**
  * Step 2 of sign-up: check the code, then create the account (already
  * confirmed), sign in and record the agreement. The role comes from THIS request,
- * so only the person holding the inbox decides it.
+ * so only the person holding the inbox decides it. If they already have an
+ * account, the same code signs them in to it, unchanged.
  */
 export async function verifySignup(_: ActionState, form: FormData): Promise<ActionState> {
   const parsed = signUpSchema.safeParse(Object.fromEntries(form));
@@ -142,17 +141,28 @@ export async function verifySignup(_: ActionState, form: FormData): Promise<Acti
   const code = normalizeCode(form.get("code"));
   if (!code) return { ok: false, error: { message: `Enter the ${CODE_LENGTH}-digit code from the email.` } };
   const d = parsed.data;
-  const { role, fullName, email } = d;
   if (crossFieldProblem(d)) return { ok: false, error: { message: "Something in your details changed. Go back and check them." } };
 
-  const check = await checkEmailCode(email, "signup", code);
+  const check = await checkEmailCode(d.email, "signup", code);
   if (check === "error") return { ok: false, error: SETUP_ERROR };
   if (check !== "ok") return { ok: false, error: { message: CODE_MESSAGES[check], code: check.toUpperCase() } };
+  return finishSignUp(d);
+}
 
+/** Creates the account and signs in. Only call once this person has proven they hold the inbox. */
+async function finishSignUp(d: SignUp): Promise<{ ok: false; error: ActionError }> {
+  const { role, fullName, email } = d;
   const admin = serviceOrNull();
   const existing = await findAuthUser(email);
   if (!admin || existing === "error") return { ok: false, error: SETUP_ERROR };
-  if (existing?.confirmed) return { ok: false, error: { message: EXISTS } };
+  if (existing?.confirmed) {
+    // They signed up again instead of signing in. The inbox is proven, so let them in; nothing about the account changes.
+    await clearEmailCode(email, "signup");
+    await forgetVerifiedEmail();
+    if (!(await startSession(email))) return { ok: false, error: { message: "We couldn’t sign you in just now. Please ask for a new code." } };
+    await logAppEvent(existing.id, "auth.sign_in", "profile", existing.id, { method: "code" });
+    redirect("/dashboard");
+  }
   if (existing) {
     // A leftover never-verified account (from the old link flow). Nobody could
     // ever sign in to it, so replace it with the one this person just verified.
@@ -174,6 +184,7 @@ export async function verifySignup(_: ActionState, form: FormData): Promise<Acti
     return { ok: false, error: { message: msg } };
   }
   await clearEmailCode(email, "signup");
+  await forgetVerifiedEmail();
 
   const supabase = await startSession(email);
   if (!supabase) redirect("/login?created=1");
@@ -223,6 +234,12 @@ async function startSession(email: string) {
   return supabase;
 }
 
+/** "Use a different email" for someone who already typed a code for this one. */
+export async function useAnotherEmail() {
+  await forgetVerifiedEmail();
+  redirect("/signup");
+}
+
 /** "Send a new code" on step 2 of sign-up, sign-in or password reset. */
 export async function resendCode(input: { email: string; purpose: CodePurpose; name?: string }): Promise<ActionState> {
   const email = String(input.email ?? "").trim().toLowerCase();
@@ -230,33 +247,29 @@ export async function resendCode(input: { email: string; purpose: CodePurpose; n
   const purpose: CodePurpose = input.purpose === "reset" || input.purpose === "signin" ? input.purpose : "signup";
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
-  if (purpose === "signup" && existing?.confirmed) {
-    const notice = await sendAccountExistsNotice(email);
-    return notice.ok ? { ok: true, message: "A new code is on its way." } : { ok: false, error: notice.error };
-  }
-  if (purpose === "signin" && !existing) {
-    const notice = await sendNoAccountNotice(email);
-    return notice.ok ? { ok: true, message: "A new code is on its way." } : { ok: false, error: notice.error };
-  }
-
+  const mixup = purpose === "signup" && existing?.confirmed ? "has_account" : purpose === "signin" && !existing ? "new_here" : null;
   const sent = await sendEmailCode({
     email,
     purpose,
-    name: purpose === "signup" ? input.name : null,
-    deliver: purpose === "signup" || Boolean(existing),
+    name: purpose === "signup" && !mixup ? input.name : null,
+    deliver: purpose !== "reset" || Boolean(existing),
+    mixup,
   });
   if (!sent.ok) return { ok: false, error: sent.error };
   return { ok: true, message: "A new code is on its way." };
 }
 
-/** Sign in, step 1: email a code. Responds the same whether or not the account exists. */
+/**
+ * Sign in, step 1: email a code. Always a working one: someone new who picked "Sign in"
+ * by mistake goes on to create their account. The page responds the same either way.
+ */
 export async function requestSignInCode(_: ActionState<{ email: string }>, form: FormData): Promise<ActionState<{ email: string }>> {
   const parsed = emailAddress.safeParse(form.get("email") ?? "");
   if (!parsed.success) return { ok: false, error: { message: "Please enter a valid email address." }, data: { email: String(form.get("email") ?? "") } };
   const email = parsed.data;
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR, data: { email } };
-  const sent = existing ? await sendEmailCode({ email, purpose: "signin" }) : await sendNoAccountNotice(email);
+  const sent = await sendEmailCode({ email, purpose: "signin", mixup: existing ? null : "new_here" });
   return codeOnItsWay(sent) ? { ok: true, data: { email } } : { ok: false, error: sent.error, data: { email } };
 }
 
@@ -274,9 +287,13 @@ export async function signInWithCode(_: ActionState, form: FormData): Promise<Ac
   const admin = serviceOrNull();
   const user = await findAuthUser(email);
   if (!admin || user === "error") return { ok: false, error: SETUP_ERROR };
-  if (!user) return { ok: false, error: { message: CODE_MESSAGES.invalid, code: "INVALID" } };
   // Spent before the session starts, so one code is one sign-in.
   await clearEmailCode(email, "signin");
+  if (!user) {
+    // New here. Their inbox is proven, so all that's left is who they are: no second code.
+    await rememberVerifiedEmail(email);
+    redirect(form.get("add") === "tutor" ? "/signup?role=tutor&add=tutor" : "/signup");
+  }
   // The code proves the inbox, which also confirms any old never-verified account.
   if (!user.confirmed) await admin.auth.admin.updateUserById(user.id, { email_confirm: true });
   const supabase = await startSession(email);
@@ -298,7 +315,7 @@ export async function signIn(_: ActionState<{ email: string }>, form: FormData):
       ? "This email was never verified. Sign up again with the same email to get a code."
       : /rate limit/i.test(error.message)
         ? "Too many attempts. Please wait a few minutes."
-        : "That email and password don’t match. If you never set a password, use a code instead.";
+        : "That email and password don’t match. If you’re new or never set a password, use a code instead.";
     return { ok: false, error: { message: msg }, data: { email } };
   }
   if (adminHere) await rememberTutor(adminHere, signedIn.user.id);

@@ -43,9 +43,9 @@ export function CodeStep({
           <MailCheck className="size-5" />
         </span>
         <p className="text-[14.5px] leading-relaxed text-muted">
-          {purpose === "signup" ? "We sent a 6-digit code to " : "If an account exists for "}
+          {purpose !== "reset" ? "We sent a 6-digit code to " : "If an account exists for "}
           <strong className="text-ink">{email}</strong>
-          {purpose === "signup" ? "." : ", we sent it a 6-digit code."} It expires in 10 minutes — check spam if you don’t see it.
+          {purpose !== "reset" ? "." : ", we sent it a 6-digit code."} It expires in 10 minutes — check spam if you don’t see it.
         </p>
       </div>
 

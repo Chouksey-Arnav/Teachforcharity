@@ -787,12 +787,21 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
       const code = str(p.code).replace(/\D/g, "");
       const reset = p.purpose === "reset";
       const signin = p.purpose === "signin";
+      // Signed in without an account, or signed up with one: the code works either way, so just say what happens next.
+      const mixup =
+        p.mixup === "new_here"
+          ? "There’s no account with this email yet. This code confirms it’s yours, and then you can create one."
+          : p.mixup === "has_account"
+          ? "You already have an account with this email. This code signs you in to it."
+          : null;
       return make(`${code} is your ${SITE.name} code`, {
-        heading: reset ? "Reset your password" : signin ? "Sign in" : "Confirm your email",
+        heading: reset ? "Reset your password" : p.mixup === "new_here" ? "Confirm your email" : p.mixup === "has_account" ? "Welcome back" : signin ? "Sign in" : "Confirm your email",
         paragraphs: [
           hi(p),
           reset
             ? "Enter this code on the password reset page to choose a new password:"
+            : mixup
+            ? mixup
             : signin
             ? `Enter this code to sign in to ${esc(SITE.name)}:`
             : `Enter this code on the sign-up page to finish creating your ${esc(SITE.name)} account:`,
@@ -802,40 +811,17 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         textLines: [
           hiText(p),
           "",
-          reset ? "Your password reset code is:" : `Your ${SITE.name} ${signin ? "sign-in" : "sign-up"} code is:`,
+          reset ? "Your password reset code is:" : `Your ${SITE.name} ${(signin && !mixup) || p.mixup === "has_account" ? "sign-in" : mixup ? "confirmation" : "sign-up"} code is:`,
           "",
           `    ${code}`,
           "",
+          ...(mixup ? [mixup, ""] : []),
           `It expires in ${str(p.minutes ?? 10)} minutes. Don’t share it with anyone.`,
           "If you didn’t ask for this, you can ignore this email.",
         ],
         footer: `You’re getting this because this email address was entered on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. If that wasn’t you, ignore this email — nothing will happen${reset ? " and your password stays the same" : ""}.`,
       });
     }
-
-    case "account_exists":
-      return make(`You already have a ${SITE.name} account`, {
-        heading: "You already have an account",
-        paragraphs: [
-          hi(p),
-          `Someone (hopefully you) just tried to create a new ${esc(SITE.name)} account with this email address. You already have one, so we didn’t create another.`,
-          "To sign in, enter this email on the sign-in page and we’ll send you a code. No password needed.",
-        ],
-        cta: { label: "Sign in", href: link("/login") },
-        footer: `You’re getting this because this email address was entered on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. If that wasn’t you, you can ignore this email — nothing about your account changed.`,
-      });
-
-    case "no_account":
-      return make(`No ${SITE.name} account uses this email`, {
-        heading: "We couldn’t find an account",
-        paragraphs: [
-          hi(p),
-          `Someone (hopefully you) tried to sign in to ${esc(SITE.name)} with this email address, but no account uses it.`,
-          "You may have registered with a different email. If you’re new, you can register in a couple of minutes.",
-        ],
-        cta: { label: "Register", href: link("/signup") },
-        footer: `You’re getting this because this email address was entered on ${esc(SITE.url.replace(/^https?:\/\//, ""))}. If that wasn’t you, you can ignore this email.`,
-      });
 
     case "new_sign_in":
       return make(`New sign-in to your ${SITE.name} account`, {

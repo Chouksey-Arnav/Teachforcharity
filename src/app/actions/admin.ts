@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { toActionError, type ActionState } from "@/lib/errors";
+import { toActionError, type ActionError, type ActionState } from "@/lib/errors";
 import { kickEmails } from "@/lib/email/kick";
 import { drainOutbox } from "@/lib/email/worker";
 import { emailProvider } from "@/lib/email/provider";
@@ -16,7 +16,7 @@ import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { safeNext } from "@/lib/redirect";
 import { adminEmails } from "@/lib/admin/state";
 import { ADMIN_COOKIE, adminCookieKey, adminCookieOptions, checkAdminPassword, makeAdminCookie } from "@/lib/admin/gate";
-import { findAuthUser, serviceOrNull } from "@/lib/auth/email-code";
+import { CODE_LENGTH, CODE_MESSAGES, SETUP_ERROR, checkEmailCode, clearEmailCode, findAuthUser, normalizeCode, sendEmailCode, serviceOrNull } from "@/lib/auth/email-code";
 import { forgetSwitch, rememberTutor, signedInUserId } from "@/lib/admin/switch";
 import { ADMIN_SETUP, isMissingFunction } from "@/lib/admin/setup";
 import { runSafetyScan } from "@/lib/safety/scanner";
@@ -39,8 +39,9 @@ function ok(message?: string): ActionState {
 // ---------------------------------------------------------------------------
 // Sign in / out: one admin password, checked on the server against a hash
 // (src/lib/admin/gate.ts). A correct password signs in the program's admin
-// account and sets a signed, httpOnly console cookie. The database throttles
-// wrong guesses for everyone, and logs every try.
+// account (or, with an emailed code, creates your own) and sets a signed,
+// httpOnly console cookie. The database throttles wrong guesses for everyone,
+// and logs every try.
 // ---------------------------------------------------------------------------
 const WRONG_PASSWORD = "That password isn’t right.";
 const TOO_MANY = "Too many wrong tries. Please wait 15 minutes and try again.";
@@ -52,7 +53,10 @@ async function callerKey(): Promise<string> {
   return `admin-gate:${ip}`;
 }
 
-export async function adminUnlock(_: ActionState, form: FormData): Promise<ActionState> {
+type Gate = { ok: true; svc: NonNullable<ReturnType<typeof serviceOrNull>>; key: Buffer } | { ok: false; error: ActionError };
+
+/** The one check of the admin password, throttled and logged. Signing in and creating an account both go through it. */
+async function passGate(form: FormData): Promise<Gate> {
   const password = String(form.get("password") ?? "");
   if (!password) return { ok: false, error: { message: "Enter the admin password." } };
   const svc = serviceOrNull();
@@ -71,7 +75,20 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   const right = checkAdminPassword(password);
   const { error: recordErr } = await svc.rpc("admin_gate_result", { p_key: caller, p_ok: right });
   if (recordErr) console.error("[admin] admin_gate_result failed:", recordErr.message);
-  if (!right) return { ok: false, error: { message: WRONG_PASSWORD } };
+  return right ? { ok: true, svc, key } : { ok: false, error: { message: WRONG_PASSWORD } };
+}
+
+export async function adminUnlock(_: ActionState, form: FormData): Promise<ActionState> {
+  const gate = await passGate(form);
+  if (!gate.ok) return gate;
+  const { svc, key } = gate;
+
+  // Already signed in with an admin account of their own: open the console as them.
+  const me = await signedInUserId();
+  if (me) {
+    const { data: mine } = await (await createClient()).from("profiles").select("role").eq("id", me).maybeSingle();
+    if (mine?.role === "admin") return openConsole(me, key, form);
+  }
 
   // The program's admin account: created the first time, always an admin.
   const email = adminEmails()[0];
@@ -95,12 +112,93 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
   const { data: roleBefore } = await svc.rpc("admin_signin_role", { p_email: email });
   if (roleBefore === "tutor")
     return { ok: false, error: { message: `${email} is a tutor account, so it can’t also be the admin account. Set ADMIN_EMAIL to a different address: you can switch between the two with one tap.`, code: "ADMIN_IS_TUTOR" } };
+  return makeAdminAndOpen(gate, userId, email, form);
+}
+
+const adminDetails = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(3, "Enter your first and last name.")
+    .max(120)
+    .refine((s) => s.includes(" "), "Enter your first and last name."),
+  email: z.string().trim().toLowerCase().email("Enter a valid email address."),
+});
+
+/** One account is one role: turning a tutor or parent into an admin would take their dashboard away. */
+async function roleConflict(svc: NonNullable<ReturnType<typeof serviceOrNull>>, email: string): Promise<ActionError | null> {
+  const { data: role, error } = await svc.rpc("admin_signin_role", { p_email: email });
+  if (error) {
+    console.error("[admin] admin_signin_role failed:", error.message);
+    return isMissingFunction(error) ? ADMIN_SETUP.database : ADMIN_SETUP.account;
+  }
+  if (!role || role === "admin") return null;
+  return { message: `${email} already has a ${role === "family" ? "student or parent" : role} account. Use a different email for your admin account.`, code: "ADMIN_EMAIL_TAKEN" };
+}
+
+/**
+ * Create your own admin account, step 1. The admin password is what makes this safe to
+ * offer: without it, anyone could make themselves an admin and read every child's records.
+ */
+export async function adminRegister(_: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = adminDetails.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: { message: parsed.error.issues[0].message } };
+  const gate = await passGate(form);
+  if (!gate.ok) return gate;
+  const { email } = parsed.data;
+  const conflict = await roleConflict(gate.svc, email);
+  if (conflict) return { ok: false, error: conflict };
+  const existing = await findAuthUser(email);
+  if (existing === "error") return { ok: false, error: ADMIN_SETUP.account };
+  const sent = await sendEmailCode({ email, purpose: "signin", mixup: existing ? null : "new_here" });
+  // A cooldown means the code sent in the last minute still works.
+  return sent.ok || sent.error.code === "CODE_COOLDOWN" ? { ok: true } : sent;
+}
+
+/** Step 2: the password again (nothing is remembered between steps) and the emailed code. Then they're in. */
+export async function adminRegisterVerify(_: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = adminDetails.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { ok: false, error: { message: "Something in your details changed. Go back and check them." } };
+  const code = normalizeCode(form.get("code"));
+  if (!code) return { ok: false, error: { message: `Enter the ${CODE_LENGTH}-digit code from the email.` } };
+  const gate = await passGate(form);
+  if (!gate.ok) return gate;
+  const { email, fullName } = parsed.data;
+
+  const check = await checkEmailCode(email, "signin", code);
+  if (check === "error") return { ok: false, error: SETUP_ERROR };
+  if (check !== "ok") return { ok: false, error: { message: CODE_MESSAGES[check], code: check.toUpperCase() } };
+  const conflict = await roleConflict(gate.svc, email);
+  if (conflict) return { ok: false, error: conflict };
+  const existing = await findAuthUser(email);
+  if (existing === "error") return { ok: false, error: ADMIN_SETUP.account };
+  await clearEmailCode(email, "signin");
+
+  let userId = existing?.id ?? null;
+  if (existing && !existing.confirmed) await gate.svc.auth.admin.updateUserById(existing.id, { email_confirm: true });
+  if (!userId) {
+    const { data, error } = await gate.svc.auth.admin.createUser({ email, email_confirm: true, user_metadata: { role: "family", full_name: fullName } });
+    if (error || !data.user) {
+      console.error("[admin] could not create an admin account:", error?.message);
+      return { ok: false, error: { message: "We couldn’t create your admin account. Please ask for a new code and try again." } };
+    }
+    userId = data.user.id;
+  }
+  return makeAdminAndOpen(gate, userId, email, form, !existing);
+}
+
+/** Gives an account the admin role, signs it in on this browser and opens the console. */
+async function makeAdminAndOpen({ svc, key }: Extract<Gate, { ok: true }>, userId: string, email: string, form: FormData, justRegistered = false): Promise<ActionState> {
   const { error: promoteErr } = await svc.rpc("admin_signin_promote", { p_user: userId });
   if (promoteErr) {
     console.error("[admin] could not switch on admin access:", promoteErr.message);
+    // Don't leave a parent account behind: it would block this email from trying again.
+    if (justRegistered) await svc.auth.admin.deleteUser(userId);
     if (isMissingFunction(promoteErr)) return { ok: false, error: ADMIN_SETUP.database };
     return { ok: false, error: { message: "The password is right, but we couldn’t switch on admin access. Please try again." } };
   }
+
+  if (justRegistered) await logAppEvent(userId, "admin.registered", "admin", userId);
 
   // Sign that account in on this browser without emailing anything: the server
   // makes a one-time sign-in token and redeems it straight away.
@@ -118,11 +216,16 @@ export async function adminUnlock(_: ActionState, form: FormData): Promise<Actio
     return { ok: false, error: ADMIN_SETUP.auth };
   }
 
-  (await cookies()).set(ADMIN_COOKIE, makeAdminCookie(userId, key), adminCookieOptions());
   // Opened from a tutor's own session: from now on, one tap switches between the two.
   await rememberTutor(userId, wasSignedInAs);
-  await logAppEvent(userId, "admin.login", "admin", userId);
   await recordSignInDevice(userId);
+  return openConsole(userId, key, form);
+}
+
+/** The signed-in admin account gets the console cookie, and goes where they were headed. */
+async function openConsole(userId: string, key: Buffer, form: FormData): Promise<never> {
+  (await cookies()).set(ADMIN_COOKIE, makeAdminCookie(userId, key), adminCookieOptions());
+  await logAppEvent(userId, "admin.login", "admin", userId);
   redirect(adminNext(form.get("next")) ?? "/admin");
 }
 

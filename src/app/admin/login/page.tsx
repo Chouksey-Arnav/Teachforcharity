@@ -6,7 +6,7 @@ import { getAdminSession } from "@/lib/admin/session";
 import { canSwitchFrom, consoleStillUnlocked } from "@/lib/admin/switch";
 import { SwitchAndOpen } from "@/components/account-switch";
 import { safeNext } from "@/lib/redirect";
-import { AdminSignIn } from "./form";
+import { AdminDoor } from "./form";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin sign-in", robots: { index: false, follow: false } };
@@ -41,10 +41,10 @@ export default async function AdminLoginPage({ searchParams }: PageProps<"/admin
             )}
             {!oneTap && session.state === "not_admin" && (
               <p className="mt-4 rounded-2xl bg-white/70 px-3.5 py-2.5 text-[13px] text-ink-2">
-                You’re signed in as {session.email}, which isn’t an admin account. Entering the admin password switches to the admin account.
+                You’re signed in as {session.email}, which isn’t an admin account. Continuing here switches to an admin account.
               </p>
             )}
-            {!oneTap && <AdminSignIn next={next} />}
+            {!oneTap && <AdminDoor next={next} />}
           </div>
         </div>
       </div>
