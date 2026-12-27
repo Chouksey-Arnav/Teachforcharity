@@ -34,6 +34,16 @@ describe("pushContent", () => {
     expect(c.body).toContain("Thursdays at 5:00 PM ET");
   });
 
+  it("covers the request and proposal steps, and never buzzes for a parent's copy", () => {
+    const ask = pushContent("tutor_request", { tutor_name: "Maya R.", student_name: "Leo", self: true, subject: "Clarinet", request_id: sid, note: "hi there" })!;
+    expect(ask.title).toBe("Maya R. wants to teach you");
+    expect(JSON.stringify(ask)).not.toContain("hi there");
+    expect(pushContent("tutor_request", { tutor_name: "Maya R.", guardian: true })).toBeNull();
+    expect(pushContent("match_made", { role: "tutor", student_name: "Leo", subject: "Clarinet", thread_id: sid })!.url).toBe(`/dashboard/messages/${sid}`);
+    expect(pushContent("match_made", { role: "guardian" })).toBeNull();
+    expect(pushContent("session_proposed", { subject: "Clarinet", tutor_name: "Maya R.", when: "Thu" })!).toMatchObject({ title: "Clarinet lesson proposed", body: "Maya R. · Thu. Tap to accept or suggest a time." });
+  });
+
   it("skips emails that aren't for the device's owner, and non-urgent ones", () => {
     expect(pushContent("session_booked", { role: "guardian", subject: "Flute" })).toBeNull();
     expect(pushContent("weekly_digest", {})).toBeNull();

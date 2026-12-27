@@ -7,7 +7,7 @@ export interface SetupStep {
   /** What to do, shown only for the current step. */
   detail: string;
   done: boolean;
-  /** Where the current step's button goes. Omit when the step is waiting on someone else. */
+  /** Where tapping the step (and the current step's button) goes. Omit when there's nothing for this person to open. */
   href?: string;
   cta?: string;
 }
@@ -35,12 +35,8 @@ export function SetupSteps({ title, steps }: { title: string; steps: SetupStep[]
       <ol className="grid sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]" style={{ "--n": steps.length } as React.CSSProperties}>
         {steps.map((s, i) => {
           const isCurrent = i === current;
-          return (
-            <li
-              key={s.label}
-              aria-current={isCurrent ? "step" : undefined}
-              className={cn("flex items-center gap-3 border-b border-line px-5 py-3 last:border-0 sm:border-b-0 sm:border-r sm:last:border-r-0", isCurrent && "bg-brass-50/70")}
-            >
+          const body = (
+            <>
               <span
                 className={cn(
                   "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
@@ -49,9 +45,25 @@ export function SetupSteps({ title, steps }: { title: string; steps: SetupStep[]
               >
                 {s.done ? <Check className="size-4" strokeWidth={2.6} aria-label="Done" /> : i + 1}
               </span>
-              <span className={cn("text-[13.5px] leading-snug", s.done ? "text-muted line-through decoration-line-2" : isCurrent ? "font-semibold text-ink" : "text-ink-2")}>
+              <span className={cn("text-[13.5px] leading-snug", s.done ? "text-muted line-through decoration-line-2" : isCurrent ? "font-semibold text-ink" : "text-ink-2", s.href && "group-hover:underline group-hover:underline-offset-4")}>
                 {s.label}
               </span>
+            </>
+          );
+          const row = "flex h-full items-center gap-3 px-5 py-3";
+          return (
+            <li
+              key={s.label}
+              aria-current={isCurrent ? "step" : undefined}
+              className={cn("border-b border-line last:border-0 sm:border-b-0 sm:border-r sm:last:border-r-0", isCurrent && "bg-brass-50/70")}
+            >
+              {s.href ? (
+                <Link href={s.href} className={cn(row, "group transition-colors hover:bg-paper-2/70")}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={row}>{body}</div>
+              )}
             </li>
           );
         })}

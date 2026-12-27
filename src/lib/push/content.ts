@@ -11,6 +11,8 @@ export interface PushContent {
   url: string;
   /** Replaces an earlier notification with the same tag instead of stacking. */
   tag: string;
+  /** Tests only: the service worker reports this back to the open page once the notification is shown. */
+  ack?: string;
 }
 
 type Payload = Record<string, unknown>;
@@ -22,7 +24,7 @@ const weekly = (p: Payload) => Number(p.weeks) > 1;
 
 export function pushContent(template: string, p: Payload): PushContent | null {
   // Emails to a parent's own inbox about a student account (role "guardian") are not for this device's user.
-  if (p.role === "guardian") return null;
+  if (p.role === "guardian" || p.guardian === true) return null;
   switch (template) {
     case "new_message": {
       // One notification for the whole bundle (see private.run_update_emails), replacing the last one.
@@ -47,6 +49,29 @@ export function pushContent(template: string, p: Payload): PushContent | null {
         url: "/dashboard/practice",
         tag: "practice",
       };
+    case "tutor_request":
+      return {
+        title: `${s(p.tutor_name) || "A tutor"} wants to teach ${p.self ? "you" : s(p.student_name)}`,
+        body: `${s(p.subject)}. Tap to see who they are and answer.`,
+        url: "/dashboard#requests",
+        tag: `ask:${s(p.request_id)}`,
+      };
+    case "match_made":
+      return p.role === "tutor"
+        ? {
+            title: `You have a new student: ${s(p.student_name)}`,
+            body: `${s(p.subject)}. Tap to say hello.`,
+            url: uuid.test(s(p.thread_id)) ? `/dashboard/messages/${s(p.thread_id)}` : "/dashboard/my-students",
+            tag: `match:${s(p.student_id)}`,
+          }
+        : { title: `${s(p.other_name)} is ${s(p.student_name)}’s tutor`, body: `${s(p.subject)}. Tap to pick a first lesson time.`, url: "/dashboard/tutors", tag: `match:${s(p.tutor_id)}` };
+    case "session_proposed":
+      return {
+        title: weekly(p) ? `Weekly ${s(p.subject)} lessons proposed` : `${s(p.subject)} lesson proposed`,
+        body: `${s(p.tutor_name)} · ${weekly(p) ? s(p.weekly) : s(p.when)}. Tap to accept or suggest a time.`,
+        url: LESSONS_ACTION,
+        tag: `request:${s(p.session_id) || s(p.when)}`,
+      };
     case "session_requested":
       return {
         title: weekly(p) ? `Weekly ${s(p.subject)} lessons requested` : `${s(p.subject)} lesson requested`,
@@ -68,6 +93,16 @@ export function pushContent(template: string, p: Payload): PushContent | null {
         url: lessonUrl(p),
         tag: `request:${s(p.session_id) || s(p.when)}`,
       };
+    case "session_moved": {
+      const asked = p.outcome === "requested";
+      const same = p.outcome === "declined" || p.outcome === "expired";
+      return {
+        title: asked ? `${s(p.other_name) || "They"} asked to move a lesson` : same ? "Lesson time stays the same" : "Lesson moved",
+        body: asked || !same ? `${s(p.subject)} · ${asked ? "to " : "now "}${s(p.when)}` : `${s(p.subject)}${s(p.from) ? ` · still ${s(p.from)}` : ""}`,
+        url: asked ? LESSONS_ACTION : lessonUrl(p),
+        tag: `lesson:${s(p.session_id) || s(p.when)}`,
+      };
+    }
     case "session_declined":
       return { title: "Lesson request declined", body: `${s(p.subject)} · ${s(p.when)}`, url: "/dashboard/lessons", tag: `request:${s(p.session_id) || s(p.when)}` };
     case "session_cancelled":

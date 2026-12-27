@@ -253,24 +253,6 @@ export async function proposeLesson(input: z.input<typeof proposeSchema>): Promi
   };
 }
 
-export async function offerToTeach(input: { studentId: string; subjectId: string; note?: string }): Promise<ActionState<{ threadId: string }>> {
-  const p = z
-    .object({ studentId: z.string().uuid(), subjectId: z.string().uuid(), note: z.string().trim().max(300).optional() })
-    .safeParse(input);
-  if (!p.success) return { ok: false, error: { message: p.error.issues[0]?.message ?? "Please check the form." } };
-  if (p.data.note) {
-    const v = messageViolation(p.data.note);
-    if (v) return { ok: false, error: { message: `Your note can't include ${v}.` } };
-  }
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("tutor_offer", { p_student: p.data.studentId, p_subject: p.data.subjectId, p_note: p.data.note || undefined });
-  if (error) return { ok: false, error: toActionError(error) };
-  kickEmails();
-  // The offer opens a conversation, so the thread list and unread badges change too.
-  revalidatePath("/dashboard", "layout");
-  return { ok: true, data: { threadId: data as string } };
-}
-
 /** "Email me when a tutor for this instrument joins" (or stop). */
 export async function setWaitlist(input: { studentId: string; subjectId: string; on: boolean }): Promise<ActionState> {
   if (!uuid.safeParse(input.studentId).success || !uuid.safeParse(input.subjectId).success) return { ok: false, error: { message: "Invalid request." } };
@@ -432,7 +414,7 @@ export async function getProposeSlots(input: { studentId: string }): Promise<Act
     supabase.rpc("my_booking_room"),
   ]);
   if (!tp) return { ok: false, error: { message: "Finish your tutor profile first." } };
-  // Someone they haven't met yet has no full profile to show, but is on the Find students list.
+  // Someone they haven't met yet has no full profile to show, but is on the Get a student list.
   const student = profile ?? (await supabase.rpc("list_students_for_tutor", { p_student: input.studentId, p_limit: 1 })).data?.[0];
   if (!student) return { ok: false, error: { message: "This student isn’t available any more. Refresh the page to see who is." } };
   const leadHours = th ? tp.min_notice_hours : NEW_STUDENT_NOTICE_HOURS;

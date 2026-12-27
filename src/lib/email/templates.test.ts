@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { verifyRequestToken } from "../links";
 import { renderEmail } from "./templates";
 
 const evil = `<script>alert("x")</script>`;
@@ -17,7 +18,7 @@ const TEMPLATES = [
   "tutor_pending_review", "tutor_status_changed", "hours_verified", "hours_rejected", "session_disputed",
   "incident_reported", "incident_received", "new_sign_in",
   "tutor_guardian_request", "tutor_guardian_reminder", "tutor_guardian_approved", "tutor_guardian_withdrew", "waitlist_match", "weekly_digest",
-  "practice_assigned", "session_expired", "session_nudge", "session_moved", "teachership_ended", "match_made",
+  "practice_assigned", "session_expired", "session_nudge", "session_moved", "teachership_ended", "match_made", "tutor_request",
 ];
 
 describe("renderEmail", () => {
@@ -50,6 +51,19 @@ describe("renderEmail", () => {
     expect(legacy.html).toContain("/signup?role=family&amp;email=mom%40example.test");
     const existing = renderEmail("parent_invite", { child_first: "Leo", parent_email: "mom@example.test", has_account: true })!;
     expect(existing.html).toContain("/dashboard/students/new");
+  });
+
+  it("a tutor's request gives the student their own signed link, and their parent a copy without it", () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
+    const p = { ...base, student_name: "Leo", tutor_name: "Maya R.", note: null, request_id: "00000000-0000-0000-0000-000000000009" };
+    const student = renderEmail("tutor_request", { ...p, self: true })!;
+    expect(student.subject).toBe("Maya R. would like to teach you Clarinet");
+    const token = decodeURIComponent(/\/request\/([^"\s]+)/.exec(student.html)![1]);
+    expect(verifyRequestToken(token)).toEqual({ ok: true, id: p.request_id });
+    expect(renderEmail("tutor_request", { ...p, self: false })!.subject).toContain("teach Leo Clarinet");
+    const parent = renderEmail("tutor_request", { ...p, guardian: true })!;
+    expect(parent.html + parent.text).not.toContain("/request/");
+    vi.unstubAllEnvs();
   });
 
   it("matches point the tutor at the student's messages and the family at the tutor's open times", () => {

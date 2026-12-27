@@ -289,6 +289,15 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       };
 
     // ---- Account ----
+    case "tutor_request":
+      return {
+        title: `${s(p.tutor_name) || "A tutor"} wants to teach ${viewer.isStudent ? "you" : student}`,
+        detail: joinDot(subject, s(p.note) ? `“${s(p.note)}”` : "See who they are, then say yes or not now"),
+        href: "/dashboard#requests",
+        cta: "Answer",
+        icon: "hand",
+        tone: "action",
+      };
     case "tutor_offer":
       return {
         title: `${s(p.tutor_name) || "A tutor"} wants to teach ${viewer.isStudent ? "you" : student}`,

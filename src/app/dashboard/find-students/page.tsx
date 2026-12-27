@@ -1,62 +1,79 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Compass, Search, Sparkles } from "lucide-react";
+import { Compass, Search } from "lucide-react";
 import { getPublicConfig, requireViewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getMyThreads, getTutor, listStudentsForTutor, type DirectoryStudent } from "@/lib/data";
-import { rankStudentsForTutor, type StudentMatch } from "@/lib/matching";
+import { getMyStudents, getTutor, listStudentsForTutor, type DirectoryStudent } from "@/lib/data";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { Empty } from "@/components/ui/empty";
 import { Notice } from "@/components/ui/notice";
-import { LinkButton } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
+import { Input } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
-import { StudentCard, type StudentCardData } from "./student-card";
+import { StudentCard, type RequestState, type StudentCardData } from "./student-card";
 
-export const metadata: Metadata = { title: "Find students" };
+export const metadata: Metadata = { title: "Get a student" };
 
-const TOP = 6;
 const PAGE = 30;
+/** The database's rules: a request waits 14 days for an answer, and a "not now" stands for 90. */
+const OPEN_DAYS = 14;
+const DECLINED_DAYS = 90;
 
-export default async function FindStudentsPage({ searchParams }: PageProps<"/dashboard/find-students">) {
+/** Every approved student, starting with the ones who play the tutor's instruments. No scores: the tutor picks, the student answers. */
+export default async function GetStudentPage({ searchParams }: PageProps<"/dashboard/find-students">) {
   const viewer = await requireViewer(["tutor"]);
-  // Off while the admin does the matching (app_settings.self_matching).
-  if (!(await getPublicConfig())?.self_matching) redirect("/dashboard/my-students");
+  const config = await getPublicConfig();
+  if (!config?.tutor_requests && !config?.self_matching) redirect("/dashboard/my-students");
   const sp = await searchParams;
   const t = viewer.tutor!;
   if (t.status !== "active") {
     return (
       <>
-        <PageHeader title="Find students" />
-        <Notice tone="warning" title="Your profile isn’t active right now">
+        <PageHeader title="Get a student" />
+        <Notice tone="warning" title="Your profile isn’t live yet" action={<LinkButton href="/dashboard" size="sm" variant="secondary">See what’s left</LinkButton>}>
           {t.status === "paused" ? `It’s paused${t.status_reason ? `: ${t.status_reason}` : "."} ` : ""}
-          Students become visible here once your profile is active.
+          You’ll see students here as soon as it is.
         </Notice>
       </>
     );
   }
 
   const supabase = await createClient();
-  const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
-  const instrument = typeof sp.instrument === "string" ? sp.instrument : "";
-  const page = Math.max(1, Number(sp.page) || 1);
-
-  const [me, { students }, threads] = await Promise.all([getTutor(supabase, viewer.id), listStudentsForTutor(supabase, { limit: 500 }), getMyThreads(supabase)]);
+  const [me, { students }, roster, { data: asked }] = await Promise.all([
+    getTutor(supabase, viewer.id),
+    listStudentsForTutor(supabase, { limit: 500 }),
+    getMyStudents(supabase),
+    supabase.from("tutor_offers").select("student_id, status, created_at, answered_at").eq("tutor_id", viewer.id).order("created_at", { ascending: false }),
+  ]);
   if (!me) return <Notice tone="danger">We couldn’t load your tutor profile. Refresh the page.</Notice>;
 
-  const threadByStudent = new Map(threads.map((th) => [th.student_id, th.id]));
-  const ranked = rankStudentsForTutor(me, students);
-  const matchOf = new Map<string, StudentMatch>(ranked.map((r) => [r.studentId, r]));
-  const rankOf = new Map(ranked.map((r, i) => [r.studentId, i]));
-  const open = Math.max(0, me.maxStudents - me.activeStudents);
-  const canOffer = me.acceptingStudents && open > 0;
-  const blockedReason = !me.acceptingStudents
-    ? "Turn on “Accepting new students” on your home page to send offers."
-    : "You’re at your student limit. Raise it on your profile to offer more lessons.";
+  const mine = new Set(me.subjects.map((s) => s.subjectId));
+  const plays = (s: DirectoryStudent) => s.subjects.some((x) => mine.has(x.subjectId));
+  const active = new Set(roster.filter((r) => r.teachership_status === "active").map((r) => r.student_id));
+  const daysAgo = (iso: string | null) => (iso ? (Date.now() - Date.parse(iso)) / 86400000 : Infinity);
+  const stateOf = (id: string): RequestState => {
+    if (active.has(id)) return "yours";
+    // Newest first, so the first one is what stands.
+    const last = asked?.find((a) => a.student_id === id);
+    if (last?.status === "pending" && daysAgo(last.created_at) < OPEN_DAYS) return "waiting";
+    if (last?.status === "declined" && daysAgo(last.answered_at) < DECLINED_DAYS) return "declined";
+    return "open";
+  };
 
-  const toCard = (s: DirectoryStudent): StudentCardData => {
-    const m = matchOf.get(s.id);
-    return {
+  const matching = students.filter(plays);
+  // Nobody on their instruments yet: open on everyone instead of an empty page.
+  const view = sp.show === "all" || (sp.show !== "mine" && matching.length === 0) ? "all" : "mine";
+  const q = typeof sp.q === "string" ? sp.q.slice(0, 60).trim() : "";
+  const term = q.toLowerCase();
+  const list = (view === "mine" ? matching : students)
+    .filter((s) => !term || s.firstName.toLowerCase().includes(term) || (s.county ?? "").toLowerCase().includes(term) || s.subjects.some((x) => x.name.toLowerCase().includes(term)))
+    // Theirs to teach first, then whoever has no tutor yet.
+    .sort((a, b) => Number(plays(b)) - Number(plays(a)) || Number(a.tutorCount > 0) - Number(b.tutorCount > 0) || a.firstName.localeCompare(b.firstName));
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.page)) || 1));
+  const shown = list.slice((page - 1) * PAGE, page * PAGE).map(
+    (s): StudentCardData => ({
       id: s.id,
       firstName: s.firstName,
       grade: s.grade,
@@ -64,138 +81,93 @@ export default async function FindStudentsPage({ searchParams }: PageProps<"/das
       subjects: s.subjects.map((x) => ({ subjectId: x.subjectId, name: x.name, level: x.level })),
       goals: s.goals,
       interests: s.interests ?? [],
-      tutorCount: s.tutorCount,
-      connected: s.connected,
-      offeredAt: s.offeredAt,
-      threadId: threadByStudent.get(s.id) ?? null,
-      match: m ? { tier: m.match.tier, score: m.match.score, basic: m.match.basic, subjectId: m.subject.subjectId, reasons: m.match.reasons, cautions: m.match.cautions } : null,
-      offerable: s.subjects
-        .filter((x) => me.subjects.some((ts) => ts.subjectId === x.subjectId))
-        .map((x) => ({ subjectId: x.subjectId, name: x.name })),
-    };
-  };
+      hasTutor: s.tutorCount > 0,
+      state: stateOf(s.id),
+      teachable: s.subjects.filter((x) => mine.has(x.subjectId)).map((x) => ({ subjectId: x.subjectId, name: x.name })),
+    }),
+  );
 
-  // Best matches: great/possible matches you're not already working with.
-  const byId = new Map(students.map((s) => [s.id, s]));
-  const top = ranked
-    .filter((r) => !byId.get(r.studentId)!.connected && (r.match.tier === "ideal" || r.match.tier === "stretch"))
-    .slice(0, TOP)
-    .map((r) => toCard(byId.get(r.studentId)!));
-
-  // Everyone, filtered. Matched students first (by score), then the rest.
-  const term = q.toLowerCase();
-  const filtered = students
-    .filter((s) => !instrument || s.subjects.some((x) => x.subjectId === instrument))
-    .filter(
-      (s) =>
-        !term ||
-        s.firstName.toLowerCase().includes(term) ||
-        (s.county ?? "").toLowerCase().includes(term) ||
-        s.subjects.some((x) => x.name.toLowerCase().includes(term)),
-    )
-    .sort((a, b) => (rankOf.get(a.id) ?? Infinity) - (rankOf.get(b.id) ?? Infinity) || a.firstName.localeCompare(b.firstName));
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
-  const shown = filtered.slice((page - 1) * PAGE, page * PAGE).map(toCard);
-  const instruments = [...new Map(students.flatMap((s) => s.subjects).map((x) => [x.subjectId, x.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  const qs = (patch: Record<string, string | undefined>) => {
-    const p = new URLSearchParams();
-    Object.entries({ q: q || undefined, instrument: instrument || undefined, ...patch }).forEach(([k, v]) => v && p.set(k, v));
-    const str = p.toString();
-    return `/dashboard/find-students${str ? `?${str}` : ""}#all`;
-  };
+  const spots = Math.max(0, me.maxStudents - me.activeStudents);
+  const blocked = !me.acceptingStudents
+    ? "Turn on “Taking new students” on your home page to request students."
+    : spots === 0
+      ? "You’re at your student limit. Raise it on your profile to request more."
+      : null;
+  const names = me.subjects.map((s) => s.name);
+  const instruments = names.length > 2 ? "your instruments" : names.join(" or ");
+  const href = (patch: Record<string, string>) => `/dashboard/find-students?${new URLSearchParams({ show: view, ...(q ? { q } : {}), ...patch })}`;
 
   return (
     <>
       <PageHeader
-        title="Find students"
-        description="Students whose parents have approved lessons. Your best matches are first — ranked by instrument, level, schedule, goals, and style."
+        title="Get a student"
+        description="Everyone here has a parent’s approval. Request a student and we email them their own link. When they say yes, you can message and book right away."
       />
+      {blocked && (
+        <Notice tone="warning" className="mb-6" action={<LinkButton href={me.acceptingStudents ? "/dashboard/profile" : "/dashboard"} size="sm" variant="secondary">Change it</LinkButton>}>
+          {blocked}
+        </Notice>
+      )}
 
-      <div className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-line bg-card px-5 py-4 text-sm">
-        <span>
-          <strong>{open}</strong> of {me.maxStudents} spots open
-        </span>
-        <span className="text-muted">{students.length} student{students.length === 1 ? "" : "s"} looking for lessons</span>
-        {!canOffer && <span className="text-brass-800">{blockedReason}</span>}
-        <Link href="/dashboard/profile" className="text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink sm:ml-auto">
-          Edit what you teach
-        </Link>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <nav aria-label="Which students" className="flex rounded-full border border-line bg-paper-2/70 p-0.5">
+          {(
+            [
+              ["mine", "Your instruments", matching.length],
+              ["all", "All students", students.length],
+            ] as const
+          ).map(([id, label, n]) => (
+            <Link
+              key={id}
+              href={href({ show: id })}
+              aria-current={view === id ? "page" : undefined}
+              className={cn("flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13.5px] font-medium", view === id ? "bg-card text-ink shadow-card ring-1 ring-line" : "text-muted hover:text-ink")}
+            >
+              {label} <span className="tabular-nums text-muted">{n}</span>
+            </Link>
+          ))}
+        </nav>
+        <form action="/dashboard/find-students" className="flex gap-2 sm:w-80">
+          <input type="hidden" name="show" value={view} />
+          <Input name="q" type="search" defaultValue={q} aria-label="Search students" placeholder="Name, county or instrument" />
+          <Button type="submit" variant="secondary" aria-label="Search">
+            <Search className="size-4" />
+          </Button>
+        </form>
       </div>
 
-      <section className="mb-12">
-        <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold">
-          <Sparkles className="size-5 text-brass-600" /> Your best matches
-        </h2>
-        <p className="mb-4 text-sm text-muted">Students who play your instruments at levels you teach, and aren’t working with you yet.</p>
-        {top.length ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {top.map((s) => (
-              <StudentCard key={s.id} s={s} canOffer={canOffer} blockedReason={blockedReason} durations={me.sessionMinutes} />
-            ))}
-          </div>
-        ) : (
-          <Empty icon={<Compass className="size-5" />} title="No new matches right now">
-            New students join all the time — you’ll get an email when someone requests you. You can also browse everyone below, or add more
-            instruments and levels on your profile.
-          </Empty>
-        )}
-      </section>
+      {view === "all" && matching.length === 0 && students.length > 0 && (
+        <Notice tone="info" className="mb-5" title={`Nobody who plays ${instruments} is looking yet`} action={<LinkButton href="/dashboard/profile" size="sm" variant="secondary">Edit instruments</LinkButton>}>
+          Here’s everyone else. You can request anyone who plays an instrument on your profile, so add any others you can teach.
+        </Notice>
+      )}
 
-      <section id="all" className="scroll-mt-20">
-        <h2 className="mb-4 text-lg font-semibold">All students</h2>
-        <form className="mb-5 flex flex-col gap-3 sm:flex-row" action="/dashboard/find-students#all">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-faint" />
-            <input
-              name="q"
-              defaultValue={q}
-              placeholder="Search by first name, county, or instrument"
-              className="h-11 w-full rounded-xl border border-line-2 bg-card pl-10 pr-3 text-[15px] focus:border-ink/40 focus:outline-none focus:ring-4 focus:ring-glow/50"
-            />
-          </div>
-          <select name="instrument" defaultValue={instrument} className="h-11 rounded-xl border border-line-2 bg-card px-3 text-[15px]" aria-label="Instrument">
-            <option value="">All instruments</option>
-            {instruments.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <button className="h-11 rounded-full bg-ink shadow-[0_10px_26px_-12px_rgb(22_32_28/0.55)] transition-[transform,box-shadow] hover:-translate-y-px px-5 text-sm font-semibold text-cream">Search</button>
-        </form>
-        <p className="mb-4 text-sm text-muted">
-          {filtered.length} student{filtered.length === 1 ? "" : "s"}
-          {q && ` matching “${q}”`}
-        </p>
-        {shown.length === 0 ? (
-          <Empty title="No students found">
-            {students.length === 0 ? "No students are looking for lessons yet. Check back soon!" : "Try a different search or instrument."}
-          </Empty>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {shown.map((s) => (
-              <StudentCard key={s.id} s={s} canOffer={canOffer} blockedReason={blockedReason} durations={me.sessionMinutes} />
-            ))}
-          </div>
-        )}
-        {pages > 1 && (
-          <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
-            {page > 1 && (
-              <LinkButton href={qs({ page: String(page - 1) })} variant="secondary" size="sm">
-                Previous
-              </LinkButton>
-            )}
-            <span className={cn("px-3 text-sm text-muted")}>
-              Page {page} of {pages}
-            </span>
-            {page < pages && (
-              <LinkButton href={qs({ page: String(page + 1) })} variant="secondary" size="sm">
-                Next
-              </LinkButton>
-            )}
-          </nav>
-        )}
-      </section>
+      {shown.length === 0 ? (
+        <Empty icon={<Compass className="size-5" />} title={q ? "No students found" : "No students yet"}>
+          {q ? (
+            <>
+              Nobody here matches “{q}”. <Link href={`/dashboard/find-students?show=${view}`} className="underline underline-offset-2">Clear the search</Link>
+            </>
+          ) : view === "mine" ? (
+            `Nobody who plays ${instruments} is looking yet. Look at All students, or check back soon.`
+          ) : (
+            "Students show up here as soon as their parent approves. Check back soon."
+          )}
+        </Empty>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map((s) => (
+            <StudentCard key={s.id} s={s} blocked={Boolean(blocked)} />
+          ))}
+        </div>
+      )}
+      {pages > 1 && (
+        <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
+          {page > 1 && <LinkButton href={href({ page: String(page - 1) })} variant="secondary" size="sm">Previous</LinkButton>}
+          <span className="px-3 text-sm text-muted">Page {page} of {pages}</span>
+          {page < pages && <LinkButton href={href({ page: String(page + 1) })} variant="secondary" size="sm">Next</LinkButton>}
+        </nav>
+      )}
     </>
   );
 }

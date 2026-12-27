@@ -128,7 +128,7 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "What happens after I sign up?",
-        a: "Sign-up takes about two minutes. Then add your free times and Google Meet link, your parent approves with one tap from the email we send them, our automated account check reviews your profile (usually within minutes), and the program team matches you with a student. Your dashboard shows where you are and what’s next.",
+        a: "Sign-up takes about two minutes. Then add your free times and Google Meet link, your parent approves with one tap from the email we send them, our automated account check reviews your profile (usually within minutes), and you’re live. Then pick a student who plays your instrument and ask to teach them. Your dashboard shows where you are and what’s next.",
       },
       {
         q: "Do the volunteer hours count for NHS, Tri-M or school?",

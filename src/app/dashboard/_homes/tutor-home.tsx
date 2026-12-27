@@ -14,6 +14,7 @@ import { TutorGuardianStatus } from "./tutor-guardian-status";
 import { AccountCheckPanel, type CheckStatus } from "./account-check-panel";
 import { LinkButton } from "@/components/ui/button";
 import { greeting } from "./greeting";
+import { PushCard } from "@/components/dashboard/push-toggle";
 import { SetupSteps, type SetupStep } from "@/components/dashboard/setup-steps";
 
 function Stat({ icon: Icon, label, value, hint, href }: { icon: typeof Clock3; label: string; value: string; hint?: string; href: string }) {
@@ -44,8 +45,9 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
     getMyPractice(supabase),
     getPublicConfig(),
   ]);
-  // Off: the admin matches students with tutors.
-  const selfMatching = config?.self_matching ?? false;
+  // Off: only the admin pairs students with tutors.
+  const canRequest = Boolean(config?.tutor_requests || config?.self_matching);
+  const hasStudent = roster.some((r) => r.teachership_status === "active");
   const byStudent = practiceByStudent(practice);
   const practiceRows = roster
     .filter((r) => r.teachership_status === "active")
@@ -94,11 +96,20 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
     },
     {
       label: "Visible to families",
-      detail: t.status === "active" ? "You’ve paused new students. Turn “Taking new students” back on so matched families can find you." : "We’ll email you the moment families matched to your instruments can see you.",
+      detail: t.status === "active" ? "You’ve paused new students. Turn “Taking new students” back on so you can take on a student." : "We’ll email you the moment your profile is live.",
       done: t.status === "active" && t.accepting_students,
+      href: "/dashboard/profile",
+      cta: "Tutor profile",
     },
-    ...(selfMatching ? [] : [{ label: "Get a student", detail: "The program team matches you with a student who plays your instrument, and emails you.", done: roster.some((r) => r.teachership_status === "active") }]),
-    { label: "First lesson", detail: !selfMatching ? "Propose a time to your student, or accept their request under Lessons. Log it truthfully once it’s over." : "Offer to teach a matched student, or accept a request under Lessons. Log it truthfully once it’s over.", done: has(["completed", "confirmed", "verified", "disputed", "rejected"]), ...(selfMatching ? { href: "/dashboard/find-students", cta: "Find students" } : { href: "/dashboard/my-students", cta: "My students" }) },
+    canRequest
+      ? { label: "Get a student", detail: "See every student who plays your instrument and ask to teach one. They get an email and say yes or no.", done: hasStudent, href: "/dashboard/find-students", cta: "Get a student" }
+      : { label: "Get a student", detail: "The program team matches you with a student who plays your instrument, and emails you.", done: hasStudent, href: "/dashboard/my-students", cta: "My students" },
+    {
+      label: "First lesson",
+      detail: "Propose a time to your student, or accept their request under Lessons. Log it truthfully once it’s over.",
+      done: has(["completed", "confirmed", "verified", "disputed", "rejected"]),
+      ...(hasStudent && !has(["pending", "scheduled"]) ? { href: "/dashboard/my-students", cta: "Propose a time" } : { href: "/dashboard/lessons", cta: "See lessons" }),
+    },
     { label: "Hours verified", detail: "Your student confirms you were there, then the partner nonprofit reviews the hours each week.", done: has(["confirmed", "verified"]), href: "/dashboard/hours", cta: "See hours" },
   ];
 
@@ -115,7 +126,9 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       {welcome && (
         <Notice tone="success" className="mb-6 animate-rise" title={t.status === "active" ? "You’re live!" : "You’re all set up!"}>
           {t.status === "active"
-            ? "The program team can now match you with a student. You’ll get an email when they do."
+            ? canRequest
+              ? "Next, get a student: see everyone who plays your instrument and ask to teach one."
+              : "The program team can now match you with a student. You’ll get an email when they do."
             : t.guardian_approved_at && !ready
               ? "Your parent already approved you. One thing left: finish your setup below, and families will be able to find you."
               : t.guardian_approved_at
@@ -161,6 +174,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       )}
 
       {(t.status === "active" || t.status === "pending") && <SetupSteps title="Where you are" steps={steps} />}
+      <PushCard publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />
 
       <div className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat href="/dashboard/hours" icon={Clock3} label="Student-verified hours" value={hrs(studentVerified)} hint={`${hrs(certified)} certified by the partner`} />
@@ -171,14 +185,14 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
 
       <PracticeOverview students={practiceRows} />
 
-      {selfMatching && t.status === "active" && (
+      {canRequest && t.status === "active" && (
         <section className="mb-10 flex flex-col gap-4 rounded-2xl border border-pine-200 bg-pine-50 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-semibold text-pine-900">Find students who fit you</p>
-            <p className="text-sm text-pine-800/80">See students matched to your instruments, levels, and schedule — and offer to teach them.</p>
+            <p className="font-semibold text-pine-900">{hasStudent ? "Get another student" : "Get a student"}</p>
+            <p className="text-sm text-pine-800/80">See every student who plays your instrument, and ask to teach one.</p>
           </div>
           <LinkButton href="/dashboard/find-students" size="sm">
-            Find students
+            See students
           </LinkButton>
         </section>
       )}

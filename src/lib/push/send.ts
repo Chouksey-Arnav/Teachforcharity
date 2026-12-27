@@ -11,49 +11,68 @@ export function pushConfig(): { publicKey: string; privateKey: string; subject: 
   return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
 }
 
+type Device = { id: string; endpoint: string; p256dh: string; auth: string };
+
 /**
  * Buzzes the recipient's opted-in devices for an email that was just sent.
  * Best effort: never throws, and never affects the email. Dead subscriptions
  * (the browser unsubscribed or the app was removed) are deleted.
+ *
+ * The lookup is a database function on purpose: in production the server key
+ * can't read `profiles`, and a direct read there fails without throwing.
  */
 export async function pushForEmail(db: SupabaseClient<Database>, toEmail: string, template: string, payload: Record<string, unknown>): Promise<number> {
   const content = pushConfig() ? pushContent(template, payload) : null;
   if (!content) return 0;
   try {
-    const { data: who } = await db.from("profiles").select("id").eq("email", toEmail.toLowerCase()).maybeSingle();
-    return who ? await pushToUser(db, who.id, content, template === "new_message" || template === "session_reminder" ? "high" : "normal") : 0;
+    const { data, error } = await db.rpc("push_devices_for_email", { p_email: toEmail });
+    if (error) throw new Error(error.message);
+    return (await pushToDevices(db, data ?? [], content, URGENT.has(template) ? "high" : "normal")).sent;
   } catch (e) {
-    console.error("[push] lookup failed", e instanceof Error ? e.message : e);
+    console.error("[push] lookup failed:", e instanceof Error ? e.message : e);
     return 0;
   }
 }
 
-/** Sends to every device the user turned notifications on for. Returns how many accepted it. */
-export async function pushToUser(db: SupabaseClient<Database>, userId: string, content: PushContent, urgency: "high" | "normal" = "normal"): Promise<number> {
+/** Someone is waiting on an answer, or a lesson is close. */
+const URGENT = new Set(["new_message", "session_reminder", "tutor_request", "session_requested", "session_proposed", "session_countered"]);
+
+export interface PushResult {
+  /** How many devices' push services accepted it. That isn't proof the device showed it. */
+  sent: number;
+  /** Devices that are gone for good and were forgotten. */
+  gone: number;
+}
+
+export async function pushToDevices(db: SupabaseClient<Database>, devices: Device[], content: PushContent, urgency: "high" | "normal" = "normal"): Promise<PushResult> {
   const cfg = pushConfig();
-  if (!cfg) return 0;
-  const { data: subs } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId);
-  if (!subs?.length) return 0;
+  const result: PushResult = { sent: 0, gone: 0 };
+  if (!cfg) return result;
   const body = JSON.stringify(content);
-  let sent = 0;
   await Promise.all(
-    subs.map(async (sub) => {
+    devices.map(async (d) => {
       try {
-        await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, body, {
+        await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, body, {
           vapidDetails: cfg,
           TTL: 60 * 60 * 12,
           urgency,
           topic: content.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || undefined,
           timeout: 8000,
         });
-        sent++;
-        await db.from("push_subscriptions").update({ last_sent_at: new Date().toISOString() }).eq("id", sub.id);
       } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) await db.from("push_subscriptions").delete().eq("id", sub.id);
-        else console.error("[push] a device failed:", status ?? (e instanceof Error ? e.message : e));
+        const { statusCode: status, body: reason } = e as { statusCode?: number; body?: string };
+        console.error("[push] a device failed:", status ?? (e instanceof Error ? e.message : e), (reason ?? "").slice(0, 200));
+        if (status === 404 || status === 410) {
+          result.gone++;
+          const { error } = await db.from("push_subscriptions").delete().eq("id", d.id);
+          if (error) console.error("[push] couldn't forget a device:", error.message);
+        }
+        return;
       }
+      result.sent++;
+      const { error } = await db.from("push_subscriptions").update({ last_sent_at: new Date().toISOString() }).eq("id", d.id);
+      if (error) console.error("[push] couldn't record a send:", error.message);
     }),
   );
-  return sent;
+  return result;
 }

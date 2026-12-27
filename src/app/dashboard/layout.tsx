@@ -55,7 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // A tutor nobody can see until their parent answers: the pop-up says to go and ask.
   const t = viewer.tutor;
   const askParent = t && t.status === "pending" && !t.guardian_approved_at && t.guardian_email && t.guardian_last_invited_at ? { name: t.guardian_name ?? "", email: t.guardian_email, sentAt: t.guardian_last_invited_at } : null;
-  const nav = navFor(viewer.role, counts, viewer.profile.account_kind, config?.self_matching);
+  const nav = navFor(viewer.role, counts, viewer.profile.account_kind, config?.self_matching, config?.tutor_requests);
   const name = viewer.profile.full_name || viewer.email;
   const account = {
     name,

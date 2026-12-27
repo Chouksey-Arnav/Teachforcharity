@@ -56,6 +56,8 @@ try {
 
   // ---------- Who joined ----------
   const id = await sql(`select id from sessions where ${pair} and status = 'scheduled' order by start_at limit 1`);
+  // Lessons the earlier tests put in the past can fall on the same hours, depending on the time of day.
+  await sql(`update sessions set start_at = start_at - interval '60 days', end_at = end_at - interval '60 days' where start_at < now() and end_at > now() - interval '8 hours'`);
   await sql(`update sessions set start_at = now() - interval '6 hours', end_at = now() - interval '315 minutes', duration_minutes = 45,
     tutor_join_ack_at = now() - interval '362 minutes', family_join_ack_at = now() - interval '358 minutes', tutor_verdict_seen_at = now() where id = '${id}'`);
   await page.goto(`${BASE}/dashboard/lessons/${id}`);

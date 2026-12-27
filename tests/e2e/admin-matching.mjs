@@ -11,7 +11,7 @@ const expect = (cond, msg) => {
 };
 const noSideScroll = async (page, where) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll on ${where}`);
 
-sql(`update public.app_settings set self_matching = false, require_tutor_approval = true;
+sql(`update public.app_settings set self_matching = false, tutor_requests = false, require_tutor_approval = true;
 do $$ declare fam uuid; tut uuid; tut2 uuid; clar uuid; s uuid; begin
   select id into clar from public.subjects where slug = 'clarinet';
   select id into fam from public.profiles where email = 'e2e-family@tfac-e2e.test';
@@ -134,5 +134,5 @@ try {
   step("ending a match puts the student back in line and closes the conversation");
 } finally {
   await b.close();
-  sql("update public.app_settings set require_tutor_approval = false");
+  sql("update public.app_settings set tutor_requests = true, require_tutor_approval = false");
 }
