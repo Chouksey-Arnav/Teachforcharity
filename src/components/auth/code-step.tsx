@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { MailCheck } from "lucide-react";
 import { resendCode } from "@/app/actions/auth";
 import type { CodePurpose } from "@/lib/auth/email-code";
+import type { useFormGuard } from "@/components/auth/form-guard";
 import { Field } from "@/components/ui/field";
 import { CodeInput } from "@/components/ui/secret-inputs";
 import { Notice } from "@/components/ui/notice";
@@ -14,6 +15,7 @@ export function CodeStep({
   email,
   purpose,
   name,
+  withToken,
   error,
   onBack,
   children,
@@ -21,6 +23,8 @@ export function CodeStep({
   email: string;
   purpose: CodePurpose;
   name?: string;
+  /** From useFormGuard: shows the server that "Send a new code" came from a page it made. */
+  withToken: ReturnType<typeof useFormGuard>["withToken"];
   error?: string | null;
   onBack: () => void;
   children?: ReactNode;
@@ -77,7 +81,7 @@ export function CodeStep({
           onClick={() =>
             start(async () => {
               setNote(null);
-              const r = await resendCode({ email, purpose, name });
+              const r = await withToken((pageToken) => resendCode({ email, purpose, name, pageToken }));
               if (r?.ok) {
                 setWait(RESEND_AFTER);
                 setCode("");

@@ -20,6 +20,8 @@ import {
   sendEmailCode,
   serviceOrNull,
 } from "@/lib/auth/email-code";
+import { botReason, makePageToken } from "@/lib/auth/form-guard";
+import { PAGE_TOKEN, TOO_SOON, TOUCHED, TRAP } from "@/lib/auth/form-guard-fields";
 import { forgetVerifiedEmail, rememberVerifiedEmail, verifiedEmail } from "@/lib/auth/verified-email";
 import { LEAKED_PASSWORD_MESSAGE, isLeakedPassword } from "@/lib/auth/pwned";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
@@ -107,6 +109,27 @@ type Sent = Awaited<ReturnType<typeof sendEmailCode>>;
 const codeOnItsWay = (sent: Sent): sent is Extract<Sent, { ok: true }> => sent.ok || sent.error.code === "CODE_COOLDOWN";
 
 /**
+ * Stops bots from using this form to email a stranger. Returns what to answer instead of sending, or null to go on.
+ * A bot gets `asIfSent`, exactly what a person sees. The admin's activity log gets the reason, but not the address:
+ * it belongs to someone who never came here.
+ */
+async function holdBots<S extends ActionState<unknown>>(fields: Record<string, unknown>, purpose: CodePurpose, asIfSent: S) {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // Without the key no code can be sent; let sendEmailCode say so.
+  const reason = key ? botReason(fields, key) : null;
+  if (!reason) return null;
+  // Our own page waits and tries again (useFormGuard), so nobody sees this.
+  if (reason === "too_fast") return { ok: false as const, error: { message: "Please wait a moment and try again.", code: TOO_SOON } };
+  await logAppEvent(null, "auth.bot_blocked", "email", null, { reason, purpose });
+  return asIfSent;
+}
+
+/** A new token for a tab that has been open for a long time (see useFormGuard). */
+export async function newPageToken(): Promise<string> {
+  return makePageToken();
+}
+
+/**
  * Step 1 of sign-up: validate the details and email a 6-digit code. No account is created yet.
  * An email that already has an account gets the same response and a code that signs them in
  * to it, so this form can't be used to find out who's signed up. Someone who came from
@@ -121,6 +144,8 @@ export async function signUp(_: ActionState<{ email: string }>, form: FormData):
   const problem = crossFieldProblem(parsed.data);
   if (problem) return { ok: false, error: { message: "Please fix the highlighted fields." }, fieldErrors: problem };
   if ((await verifiedEmail()) === email) return finishSignUp(parsed.data);
+  const held = await holdBots(Object.fromEntries(form), "signup", { ok: true as const, data: { email } });
+  if (held) return held;
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
 
@@ -240,11 +265,16 @@ export async function useAnotherEmail() {
   redirect("/signup");
 }
 
+const CODE_RESENT = { ok: true as const, message: "A new code is on its way." };
+
 /** "Send a new code" on step 2 of sign-up, sign-in or password reset. */
-export async function resendCode(input: { email: string; purpose: CodePurpose; name?: string }): Promise<ActionState> {
+export async function resendCode(input: { email: string; purpose: CodePurpose; name?: string; pageToken?: string }): Promise<ActionState> {
   const email = String(input.email ?? "").trim().toLowerCase();
   if (!z.string().email().safeParse(email).success) return { ok: false, error: { message: "Please enter a valid email address." } };
   const purpose: CodePurpose = input.purpose === "reset" || input.purpose === "signin" ? input.purpose : "signup";
+  // Only the token here, so someone the first form refused by mistake gets a code this way.
+  const held = await holdBots({ [PAGE_TOKEN]: input.pageToken, [TOUCHED]: "1", [TRAP]: "" }, purpose, CODE_RESENT);
+  if (held) return held;
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
   const mixup = purpose === "signup" && existing?.confirmed ? "has_account" : purpose === "signin" && !existing ? "new_here" : null;
@@ -256,7 +286,7 @@ export async function resendCode(input: { email: string; purpose: CodePurpose; n
     mixup,
   });
   if (!sent.ok) return { ok: false, error: sent.error };
-  return { ok: true, message: "A new code is on its way." };
+  return CODE_RESENT;
 }
 
 /**
@@ -267,6 +297,8 @@ export async function requestSignInCode(_: ActionState<{ email: string }>, form:
   const parsed = emailAddress.safeParse(form.get("email") ?? "");
   if (!parsed.success) return { ok: false, error: { message: "Please enter a valid email address." }, data: { email: String(form.get("email") ?? "") } };
   const email = parsed.data;
+  const held = await holdBots(Object.fromEntries(form), "signin", { ok: true as const, data: { email } });
+  if (held) return held;
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR, data: { email } };
   const sent = await sendEmailCode({ email, purpose: "signin", mixup: existing ? null : "new_here" });
@@ -327,6 +359,8 @@ export async function signIn(_: ActionState<{ email: string }>, form: FormData):
 export async function requestPasswordReset(_: ActionState<{ email: string }>, form: FormData): Promise<ActionState<{ email: string }>> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!z.string().email().safeParse(email).success) return { ok: false, error: { message: "Please enter a valid email address." } };
+  const held = await holdBots(Object.fromEntries(form), "reset", { ok: true as const, data: { email } });
+  if (held) return held;
   const existing = await findAuthUser(email);
   if (existing === "error") return { ok: false, error: SETUP_ERROR };
   // A code is issued either way so rate limits (and timing of errors) don't reveal who has an account.

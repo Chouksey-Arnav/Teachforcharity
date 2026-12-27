@@ -3,6 +3,7 @@ import { pageSeo } from "@/lib/seo/meta";
 import Link from "next/link";
 import { useAnotherEmail } from "@/app/actions/auth";
 import { Notice } from "@/components/ui/notice";
+import { makePageToken } from "@/lib/auth/form-guard";
 import { verifiedEmail } from "@/lib/auth/verified-email";
 import { RoleDoors, SignupForm, type Role } from "./form";
 
@@ -40,7 +41,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
           </form>
         </Notice>
       )}
-      {role ? <SignupForm key={role} role={role} invitedEmail={invitedEmail} invitedChild={invitedChild} confirmedEmail={confirmedEmail} /> : <RoleDoors />}
+      {role ? <SignupForm key={role} role={role} invitedEmail={invitedEmail} invitedChild={invitedChild} confirmedEmail={confirmedEmail} token={makePageToken()} /> : <RoleDoors />}
       <div className="mt-8 space-y-2 text-center text-sm text-muted">
         {role && (
           <p>

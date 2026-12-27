@@ -17,6 +17,7 @@ const ACTIONS: Record<string, string> = {
   "admin.password_ok": "Admin password entered correctly",
   "admin.password_failed": "Wrong admin password entered",
   "admin.waitlist_remove": "Removed from the waitlist",
+  "auth.bot_blocked": "Bot stopped from emailing a stranger",
   "auth.new_device": "Signed in on a new device",
   "auth.password_reset": "Password reset",
   "auth.sign_in": "Signed in",

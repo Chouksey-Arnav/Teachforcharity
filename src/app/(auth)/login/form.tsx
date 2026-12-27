@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { requestSignInCode, signIn, signInWithCode } from "@/app/actions/auth";
+import { HiddenBox, useFormGuard } from "@/components/auth/form-guard";
 import { CodeStep } from "@/components/auth/code-step";
 import { Field, Input } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/secret-inputs";
@@ -11,10 +12,11 @@ import { FormMessage } from "@/components/ui/notice";
 const linkClass = "text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink";
 
 /** Email, then the code we send. Anyone who set a password can use it instead. */
-export function LoginForm({ next, addingTutor }: { next: string; addingTutor?: boolean }) {
+export function LoginForm({ next, addingTutor, token }: { next: string; addingTutor?: boolean; token: string }) {
   const [mode, setMode] = useState<"email" | "code" | "password">("email");
   const [email, setEmail] = useState("");
-  const [sendState, send] = useActionState(requestSignInCode, null);
+  const { guarded, withToken } = useFormGuard(token);
+  const [sendState, send] = useActionState(guarded(requestSignInCode), null);
   const [codeState, verify] = useActionState(signInWithCode, null);
   const [pwState, withPassword] = useActionState(signIn, null);
 
@@ -28,7 +30,7 @@ export function LoginForm({ next, addingTutor }: { next: string; addingTutor?: b
         <input type="hidden" name="next" value={next} />
         <input type="hidden" name="email" value={email.trim().toLowerCase()} />
         {addingTutor && <input type="hidden" name="add" value="tutor" />}
-        <CodeStep email={email.trim()} purpose="signin" error={codeState && !codeState.ok ? codeState.error.message : null} onBack={() => setMode("email")}>
+        <CodeStep email={email.trim()} purpose="signin" withToken={withToken} error={codeState && !codeState.ok ? codeState.error.message : null} onBack={() => setMode("email")}>
           <Submit className="w-full" size="lg" pendingText="Checking…">
             Continue
           </Submit>
@@ -40,6 +42,7 @@ export function LoginForm({ next, addingTutor }: { next: string; addingTutor?: b
   return (
     <form action={password ? withPassword : send} className="mt-8 space-y-5">
       <input type="hidden" name="next" value={next} />
+      <HiddenBox />
       <Field label="Email" htmlFor="email">
         <Input id="email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </Field>

@@ -6,6 +6,7 @@ import { signUp, verifySignup } from "@/app/actions/auth";
 import { createParentInviteLink } from "@/app/actions/public";
 import { Button } from "@/components/ui/button";
 import { ParentJourney } from "@/components/forms/parent-journey";
+import { HiddenBox, useFormGuard } from "@/components/auth/form-guard";
 import { CodeStep } from "@/components/auth/code-step";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import { Submit } from "@/components/ui/submit";
@@ -46,8 +47,10 @@ export function RoleDoors() {
 
 const FIELDS = ["role", "fullName", "email", "agree", "guardianName", "guardianEmail", "invitedChild"] as const;
 
-export function SignupForm({ role, invitedEmail, invitedChild, confirmedEmail }: { role: Role; invitedEmail?: string; invitedChild?: string; confirmedEmail?: string }) {
-  const [state, action] = useActionState(signUp, null);
+export function SignupForm({ role, invitedEmail, invitedChild, confirmedEmail, token }: { role: Role; token: string; invitedEmail?: string; invitedChild?: string; confirmedEmail?: string }) {
+  const { guarded, withToken } = useFormGuard(token);
+  // A confirmed email gets no code, so there is nothing to guard.
+  const [state, action] = useActionState(confirmedEmail ? signUp : guarded(signUp), null);
   const [verifyState, verifyAction] = useActionState(verifySignup, null);
   // What was submitted in step 1, carried into step 2 (the account is created only after the code checks out).
   const [details, setDetails] = useState<Record<string, string>>({});
@@ -71,6 +74,7 @@ export function SignupForm({ role, invitedEmail, invitedChild, confirmedEmail }:
           email={details.email}
           purpose="signup"
           name={details.fullName}
+          withToken={withToken}
           error={verifyState && !verifyState.ok ? verifyState.error.message : null}
           onBack={() => setStep("details")}
         >
@@ -95,6 +99,7 @@ export function SignupForm({ role, invitedEmail, invitedChild, confirmedEmail }:
       noValidate
     >
       <input type="hidden" name="role" value={role} />
+      <HiddenBox />
       {role === "family" && <ParentJourney screen={0} />}
       {role === "family" && invitedChild && (
         <>
