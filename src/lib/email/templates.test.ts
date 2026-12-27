@@ -328,7 +328,10 @@ describe("reminders while a student waits for a parent", () => {
     expect(e.html).toContain("/dashboard");
   });
   it("doesn't claim a resend that didn't happen, and asks for an address when there is none", () => {
-    expect(renderEmail("student_consent_reminder", { ...student, resent: false })!.text).not.toContain("just sent");
+    const first = renderEmail("student_consent_reminder", { ...student, resent: false, days_left: 14 })!.text;
+    expect(first).toContain("The approval email is in the inbox of pat@example.test");
+    expect(first).not.toContain("again.");
+    expect(first).toContain("14 days");
     const none = renderEmail("student_consent_reminder", { recipient_first: "Leo", guardian_first: null, guardian_email: null, resent: false, days_left: 1 })!;
     expect(none.subject).toBe("Reminder: add your parent’s email");
     expect(none.text).toContain("tomorrow");
@@ -341,7 +344,7 @@ describe("reminders while a student waits for a parent", () => {
 });
 
 describe("reminders while a tutor waits for a parent", () => {
-  const tutor = { recipient_first: "Maya", guardian_first: "Pat", guardian_email: "pat@example.test", reminders_left: 6 };
+  const tutor = { recipient_first: "Maya", guardian_first: "Pat", guardian_email: "pat@example.test", resent: true, reminders_left: 6 };
   it("tells the tutor we sent it again, and says so when it was the last one", () => {
     const e = renderEmail("tutor_guardian_reminder", tutor)!;
     expect(e.subject).toBe("Reminder: ask Pat to approve you as a tutor");
@@ -349,6 +352,7 @@ describe("reminders while a tutor waits for a parent", () => {
     expect(e.html).toContain("/dashboard");
     expect(e.text).not.toContain("last reminder");
     expect(renderEmail("tutor_guardian_reminder", { ...tutor, reminders_left: 0 })!.text).toContain("last reminder");
+    expect(renderEmail("tutor_guardian_reminder", { ...tutor, resent: false })!.text).toContain("The approval email is in the inbox of pat@example.test");
   });
   it("tells the parent the reminders end, but not when the tutor resent it themselves", () => {
     const parent = { recipient_first: "Pat", tutor_name: "Maya Rodriguez", tutor_first: "Maya", token: "t", reminder: true };

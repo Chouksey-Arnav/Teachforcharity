@@ -1,4 +1,4 @@
--- v16: a tutor waiting for a parent, and that parent, are reminded a day after the last email, then every other day, 7 times at most.
+-- v16: the parent of a waiting tutor is reminded a day after the last email, then every other day, 7 times at most (the tutor's own reminders: v18).
 -- Raises at the end, so everything ROLLS BACK.
 --   Success looks like:  ERROR: ALL V16 TESTS PASSED (rolled back): ...
 create or replace function pg_temp.new_tutor(p_mail text, p_guardian text, p_onboarded timestamptz, p_invited timestamptz) returns uuid language plpgsql as $$
@@ -26,25 +26,23 @@ begin
   -- Not at night, and not within a day of the first email.
   u := pg_temp.new_tutor('v16-a@example.test', 'v16-pa@example.test', noon - interval '25 hours', noon - interval '25 hours');
   perform private.send_tutor_guardian_reminders(noon + interval '15 hours');
-  if pg_temp.mails('v16-a@example.test', 'tutor_guardian_reminder') <> 0 then raise exception 'FAIL sent at 3 AM'; end if;
+  if pg_temp.mails('v16-pa@example.test', 'tutor_guardian_request') <> 0 then raise exception 'FAIL sent at 3 AM'; end if;
   perform private.send_tutor_guardian_reminders(noon - interval '2 hours');
-  if pg_temp.mails('v16-a@example.test', 'tutor_guardian_reminder') <> 0 then raise exception 'FAIL sent before a day passed'; end if;
+  if pg_temp.mails('v16-pa@example.test', 'tutor_guardian_request') <> 0 then raise exception 'FAIL sent before a day passed'; end if;
 
-  -- A day later both hear once, however often the job runs.
+  -- A day later they hear once, however often the job runs.
   perform private.send_tutor_guardian_reminders(noon);
   perform private.send_tutor_guardian_reminders(noon + interval '15 minutes');
-  if pg_temp.mails('v16-a@example.test', 'tutor_guardian_reminder') <> 1 or pg_temp.mails('v16-pa@example.test', 'tutor_guardian_request') <> 1 then raise exception 'FAIL first reminder'; end if;
+  if pg_temp.mails('v16-a@example.test', 'tutor_guardian_reminder') <> 0 or pg_temp.mails('v16-pa@example.test', 'tutor_guardian_request') <> 1 then raise exception 'FAIL first reminder'; end if;
   select payload into p from public.email_outbox where to_email = 'v16-pa@example.test';
   tok := p->>'token';
   if (private.tutor_by_guardian_token(tok)).user_id is distinct from u or not (p->>'reminder')::boolean or (p->>'reminders_left')::int <> 6 then raise exception 'FAIL parent email %', p; end if;
-  select payload into p from public.email_outbox where to_email = 'v16-a@example.test';
-  if p::text like '%' || tok || '%' then raise exception 'FAIL the approval link leaked to the tutor'; end if;
   if (select guardian_invite_count from public.tutor_profiles where user_id = u) <> 1 then raise exception 'FAIL used up a resend'; end if;
   log := log || 'first ok; ';
 
   -- Every other day, 7 in all, then it stops.
   for d in 1..40 loop perform private.send_tutor_guardian_reminders(noon + make_interval(days => d)); end loop;
-  if pg_temp.mails('v16-a@example.test', 'tutor_guardian_reminder') <> 7 or pg_temp.mails('v16-pa@example.test', 'tutor_guardian_request') <> 7 then raise exception 'FAIL cadence'; end if;
+  if pg_temp.mails('v16-pa@example.test', 'tutor_guardian_request') <> 7 then raise exception 'FAIL cadence'; end if;
   if (select guardian_last_invited_at from public.tutor_profiles where user_id = u) <> noon + interval '12 days' then raise exception 'FAIL not every other day'; end if;
   log := log || 'cadence ok; ';
 
@@ -68,7 +66,7 @@ begin
   perform public.tutor_guardian_withdraw(tok);
   update public.tutor_profiles set guardian_last_invited_at = noon - interval '9 days' where user_id = u2;
   perform private.send_tutor_guardian_reminders(noon);
-  if pg_temp.mails('v16-b@example.test', 'tutor_guardian_reminder') <> 1 then raise exception 'FAIL long wait missed'; end if;
+  if pg_temp.mails('v16-pb@example.test', 'tutor_guardian_request') <> 1 then raise exception 'FAIL long wait missed'; end if;
   if (select count(*) from public.email_outbox where template in ('tutor_guardian_reminder', 'tutor_guardian_request') and to_email ~ '^v16-p?[cdef]@') <> 0 then raise exception 'FAIL reminded someone it should not'; end if;
   log := log || 'who ok; ';
 

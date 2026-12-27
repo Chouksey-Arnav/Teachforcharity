@@ -1,4 +1,4 @@
--- v15: students waiting for a parent, and that parent, are reminded from day 1 until someone answers.
+-- v15: the parent of a waiting student is reminded from day 1 until someone answers (the student's own reminders: v18).
 -- Raises at the end, so everything ROLLS BACK.
 --   Success looks like:  ERROR: ALL V15 TESTS PASSED (rolled back): ...
 create or replace function pg_temp.new_student(p_mail text, p_age interval, p_guardian text) returns uuid language plpgsql as $$
@@ -26,30 +26,27 @@ begin
   -- Only in the daytime (Eastern).
   perform pg_temp.new_student('v15-a@example.test', interval '25 hours', 'v15-pa@example.test');
   perform private.send_consent_reminders(noon - interval '9 hours');
-  if pg_temp.mails('v15-a@example.test', 'student_consent_reminder') <> 0 then raise exception 'FAIL sent at 3 AM'; end if;
+  if pg_temp.mails('v15-pa@example.test', 'guardian_invite') <> 0 then raise exception 'FAIL sent at 3 AM'; end if;
   update public.profiles set created_at = noon - interval '25 hours' where email = 'v15-a@example.test';
   update public.guardians set last_invited_at = noon - interval '25 hours' where email = 'v15-pa@example.test';
 
-  -- Day 1: both are emailed, once, however often the job runs.
+  -- Day 1: the parent is emailed, once, however often the job runs.
   perform private.send_consent_reminders(noon);
   perform private.send_consent_reminders(noon + interval '15 minutes');
-  if pg_temp.mails('v15-a@example.test', 'student_consent_reminder') <> 1 then raise exception 'FAIL student day 1'; end if;
+  if pg_temp.mails('v15-a@example.test', 'student_consent_reminder') <> 0 then raise exception 'FAIL the student gets a second copy'; end if;
   if pg_temp.mails('v15-pa@example.test', 'guardian_invite') <> 1 then raise exception 'FAIL parent day 1'; end if;
-  -- The parent's email carries a link that works, and the student's never does.
+  -- The parent's email carries a link that works.
   select payload into p from public.email_outbox where to_email = 'v15-pa@example.test';
   tok := p->>'token';
   if (private.guardian_by_token(tok)).email is distinct from 'v15-pa@example.test' or not (p->>'reminder')::boolean then raise exception 'FAIL parent link'; end if;
-  select payload into p from public.email_outbox where to_email = 'v15-a@example.test';
-  if p::text like '%' || tok || '%' then raise exception 'FAIL the parent link leaked to the student'; end if;
-  if p->>'guardian_email' <> 'v15-pa@example.test' or (p->>'days_left')::int <> 13 or not (p->>'resent')::boolean then raise exception 'FAIL student payload %', p; end if;
   -- Reminders don't use up the student's own "send it again" tries.
   if (select invite_count from public.guardians where email = 'v15-pa@example.test') <> 1 then raise exception 'FAIL invite_count changed'; end if;
   log := log || 'day 1 ok; ';
 
   -- Every other day until the account is deleted on day 14: 1, 3, 5, 7, 9, 11, 13.
   for d in 2..13 loop perform private.send_consent_reminders(noon + make_interval(days => d - 1)); end loop;
-  if pg_temp.mails('v15-a@example.test', 'student_consent_reminder') <> 7 or pg_temp.mails('v15-pa@example.test', 'guardian_invite') <> 7 then
-    raise exception 'FAIL cadence % %', pg_temp.mails('v15-a@example.test', 'student_consent_reminder'), pg_temp.mails('v15-pa@example.test', 'guardian_invite');
+  if pg_temp.mails('v15-pa@example.test', 'guardian_invite') <> 7 then
+    raise exception 'FAIL cadence %', pg_temp.mails('v15-pa@example.test', 'guardian_invite');
   end if;
   log := log || 'cadence ok; ';
 
@@ -57,14 +54,13 @@ begin
   perform pg_temp.new_student('v15-b@example.test', interval '0', 'v15-pb@example.test');
   update public.profiles set created_at = noon - interval '23 hours' where email = 'v15-b@example.test';
   perform private.send_consent_reminders(noon);
-  if pg_temp.mails('v15-b@example.test', 'student_consent_reminder') <> 0 then raise exception 'FAIL too early'; end if;
+  if pg_temp.mails('v15-pb@example.test', 'guardian_invite') <> 0 then raise exception 'FAIL too early'; end if;
   update public.profiles set created_at = noon - interval '30 hours' where email = 'v15-b@example.test';
   update public.guardians set last_invited_at = noon - interval '1 hour' where email = 'v15-pb@example.test';
   perform private.send_consent_reminders(noon);
-  if pg_temp.mails('v15-b@example.test', 'student_consent_reminder') <> 1 or pg_temp.mails('v15-pb@example.test', 'guardian_invite') <> 0 then raise exception 'FAIL just resent'; end if;
-  if (select (payload->>'resent')::boolean from public.email_outbox where to_email = 'v15-b@example.test') then raise exception 'FAIL claimed a resend that did not happen'; end if;
+  if pg_temp.mails('v15-pb@example.test', 'guardian_invite') <> 0 then raise exception 'FAIL just resent'; end if;
 
-  -- Never gave a parent's email: only the student is reminded, to add one.
+  -- Never gave a parent's email.
   perform pg_temp.new_student('v15-c@example.test', interval '0', null);
   update public.profiles set created_at = noon - interval '30 hours' where email = 'v15-c@example.test';
   -- Approved, then withdrawn: neither is chased.
@@ -74,9 +70,7 @@ begin
   perform public.guardian_approve(private.issue_guardian_token((select id from public.guardians where account_id = u)), 'Pat Parent');
   update public.consents set revoked_at = now() where family_id = u;
   perform private.send_consent_reminders(noon);
-  if (select payload->>'guardian_email' from public.email_outbox where to_email = 'v15-c@example.test' and template = 'student_consent_reminder') is not null
-     or pg_temp.mails('v15-c@example.test', 'student_consent_reminder') <> 1 then raise exception 'FAIL no parent given'; end if;
-  if pg_temp.mails('v15-d@example.test', 'student_consent_reminder') <> 0 or pg_temp.mails('v15-pd@example.test', 'guardian_invite') <> 0 then raise exception 'FAIL chased after an answer'; end if;
+  if pg_temp.mails('v15-pd@example.test', 'guardian_invite') <> 0 then raise exception 'FAIL chased after an answer'; end if;
   log := log || 'who ok; ';
 
   -- The 15-minute job runs it, and the day-14 deletion still happens.

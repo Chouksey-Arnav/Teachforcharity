@@ -490,6 +490,7 @@ export async function resendTutorGuardianRequest(): Promise<ActionState> {
   const { error } = await supabase.rpc("resend_tutor_guardian_request");
   if (error) return { ok: false, error: toActionError(error) };
   kickEmails();
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Sent! Ask your parent to check their email (and spam folder)." };
 }
 
@@ -508,6 +509,6 @@ export async function updateTutorGuardian(input: z.input<typeof tutorGuardian>):
   kickEmails();
   const { data: me } = await supabase.auth.getUser();
   if (me.user) kickAccountCheck(me.user.id);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true, message: `Sent to ${p.data.email}.` };
 }

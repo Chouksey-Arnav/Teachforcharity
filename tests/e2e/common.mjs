@@ -13,10 +13,16 @@ export async function login(browser, email, viewport = { width: 1360, height: 90
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("  [pageerror]", e.message));
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && console.log("  [console]", m.text().slice(0, 200)));
+  await closeAskParent(page);
   await page.goto(`${BASE}/login`);
   await passwordSignIn(page, email, PW);
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 });
   return { ctx, page };
+}
+/** The "Go tell your parent right now" pop-up (ask-parent.mjs tests it) is closed whenever it gets in the way of another test. */
+export async function closeAskParent(page) {
+  const popup = page.getByRole("dialog", { name: /Go tell your parent/ });
+  await page.addLocatorHandler(popup, () => popup.getByRole("button", { name: "I’m asking them now" }).click());
 }
 /** Codes are the usual way in; tests with a set password take the "Use my password instead" door. */
 export async function passwordSignIn(page, email, password) {

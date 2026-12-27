@@ -110,7 +110,7 @@ Emails from user actions go out immediately. Reminder emails and retries are que
 
 | Job | Schedule | Calls |
 |---|---|---|
-| `tfac-maintenance` | every 15 min | database only: expires requests, queues reminders (a waiting student and their parent hear every other day from day 1; a waiting tutor and their parent the same, 7 times at most), deletes student accounts not approved in 14 days |
+| `tfac-maintenance` | every 15 min | database only: expires requests, queues reminders (a waiting student's or tutor's parent hears every other day from day 1, 7 times at most; the student or tutor is told to go and ask them after 1 and 5 hours, daily for a week, then every other day until day 13), deletes student accounts not approved in 14 days |
 | `tfac-program-jobs` | every 15 min | database only: deletes parent invitations older than 14 days, queues the Sunday parent summary (from 4 PM ET) |
 | `tfac-email-drain` | every 2 min | `/api/cron/email` |
 | `tfac-safety-scan` | hourly | `/api/cron/safety` |
