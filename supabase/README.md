@@ -1,6 +1,6 @@
 # Database
 
-All migrations in `migrations/` are **already applied** to the production project (`nkpdiglnyqgblqcqvbdp`). They are kept here as the source of truth and to rebuild the database from scratch (e.g. `supabase db push` against a new project, in filename order).
+The migrations in `migrations/` are the source of truth for the production project (`nkpdiglnyqgblqcqvbdp`), and also rebuild the database from scratch on a **new** project (`supabase db push`, in filename order). How to keep the two in sync: [`DATABASE_SYNC.md`](../DATABASE_SYNC.md).
 
 - `…0100_core_schema` — tables, enums, constraints (incl. no-double-booking exclusion constraints), indexes
 - `…0200_security` — signup hook, row-level security on every table, column-level grants
@@ -24,7 +24,7 @@ All migrations in `migrations/` are **already applied** to the production projec
 - **On the site:** Admin → **All in one place** (`/admin/program`). Names are hidden until you press *Show names*, so it is safe to screenshot.
 - **In Supabase:** Table Editor → switch the schema from `public` to **`overview`**. Five read-only views with plain-English columns and no names, emails or phone numbers: `program_totals`, `students`, `tutors`, `lessons`, `instruments`. They can't be reached through the API. Don't screenshot the `public` tables: they hold children's names and parents' contact details.
 
-Migrations after the first six are applied by hand (Supabase SQL editor, or `supabase db push`). Apply each one **before** deploying the code that uses it; the site degrades gracefully without it (no tutor counts, and the waitlist and contact forms say they aren’t available).
+To change production, follow [`DATABASE_SYNC.md`](../DATABASE_SYNC.md). **Never run `supabase db push` against production:** its history records different version numbers from these filenames, so it would try to run old migrations again.
 
 `tests/e2e_program_test.sql` exercises all of it as real roles (including attacks) and rolls back.
 
