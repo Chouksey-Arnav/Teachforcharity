@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronDown, CircleAlert, Mail, MessageSquare, QrCode, Send, Upload, UserPlus } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight, BadgeCheck, CheckCircle2, ChevronDown, CircleAlert, Link2, MessageSquare } from "lucide-react";
 import { adminDb } from "@/lib/admin/session";
-import { AdminPage, Panel, PersonLink, QuickActions, SeverityBadge, Stat, actionLabel, ago } from "@/components/admin/ui";
+import { adminTodo } from "@/lib/admin/board";
+import { AdminPage, Panel, PersonLink, SeverityBadge, Stat, actionLabel, ago } from "@/components/admin/ui";
 import { WeekBars } from "@/components/admin/week-bars";
 import { LiveFeed, TableTiles } from "@/components/admin/live";
 import { CATEGORY_LABEL } from "@/lib/safety/lexicon";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: "Home" };
 
 type Overview = {
   people: Record<string, number> | null;
@@ -34,12 +36,13 @@ type Overview = {
 
 export default async function AdminOverview() {
   const db = await adminDb();
-  const [{ data: o }, { data: flags }, { data: activity }, { data: health }, tiles] = await Promise.all([
+  const [{ data: o }, { data: flags }, { data: activity }, { data: health }, tiles, todo] = await Promise.all([
     db.rpc("admin_overview"),
     db.rpc("admin_list_flags", { p_status: "open", p_limit: 5 }),
     db.rpc("admin_activity", { p_limit: 8 }),
     db.rpc("admin_health"),
     tableCounts(db),
+    adminTodo(),
   ]);
   const ov = o as unknown as Overview;
   const h = health as unknown as { jobs: { name: string; active: boolean }[]; unscanned_messages: number; last_moderation: { started_at: string } | null };
@@ -58,17 +61,12 @@ export default async function AdminOverview() {
   if (!h.jobs.some((j) => j.name === "tfac-email-drain" && j.active)) attention.push({ text: "Email delivery job isn’t scheduled — reminders only go out once a day", href: "/admin/settings#health", tone: "warn" });
 
   return (
-    <AdminPage title="Overview" description="What needs you, your shortcuts, and the program at a glance. Updates live.">
-      <QuickActions
-        items={[
-          { href: "/admin/outreach#compose", label: "Write an email", icon: <Send />, hint: "Email Google Form sign-ups from the program’s address" },
-          { href: "/admin/outreach#add", label: "Add a person", icon: <UserPlus />, hint: "Add one form sign-up by email" },
-          { href: "/admin/outreach#import", label: "Import sign-ups", icon: <Upload />, hint: "Paste or upload Google Form responses" },
-          { href: "/admin/communications", label: "Message families", icon: <MessageSquare />, hint: "Program messages to students and parents" },
-          { href: "/admin/emails", label: "Email delivery", icon: <Mail />, hint: "Sending address, queue, failures and a test email" },
-          { href: "/admin/program#signup", label: "Sign-up link & QR", icon: <QrCode />, hint: "Share the three-minute family sign-up" },
-        ]}
-      />
+    <AdminPage title="Home" description="What needs you today. Updates live.">
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <BigStep href="/admin/match#match" icon={<Link2 />} title="Match students" n={todo.waiting} label={todo.waiting ? `waiting for a tutor${todo.match ? ` · ${todo.match} can be matched now` : ""}` : "Nobody is waiting"} />
+        <BigStep href="/admin/match#approve" icon={<BadgeCheck />} title="Approve tutors" n={todo.approve} label={todo.approve ? "ready for your approval" : todo.unapproved ? `${todo.unapproved} still finishing sign-up` : "Nobody is waiting"} />
+        <BigStep href="/admin/communications" icon={<MessageSquare />} title="Messages" n={todo.unread} label={todo.unread ? "unread" : "Write to families and tutors"} />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={<span className="flex items-center gap-2">{attention.length ? <CircleAlert className="size-4 text-clay-700" /> : <CheckCircle2 className="size-4 text-pine-700" />} To do</span>} flush>
@@ -107,7 +105,8 @@ export default async function AdminOverview() {
         </Panel>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+      <Fold title="Program numbers">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Students" value={people.student ?? 0} hint={`${ov.students_awaiting_parent} awaiting a parent`} href="/admin/people?kind=student" />
         <Stat label="Parents" value={people.parent ?? 0} hint={`${ov.students_with_consent} with consent`} href="/admin/people?kind=parent" />
         <Stat label="Active tutors" value={ov.tutors?.active ?? 0} hint={`${ov.tutors?.paused ?? 0} paused · ${ov.tutors_onboarding} signing up`} href="/admin/people?kind=tutor" />
@@ -160,12 +159,10 @@ export default async function AdminOverview() {
         </Panel>
       </div>
 
-      <details className="group mt-4 rounded-xl border border-ink/10 bg-card shadow-card">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[13.5px] font-semibold [&::-webkit-details-marker]:hidden">
-          More detail: trends, live changes and the database
-          <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="grid gap-4 border-t border-ink/[0.08] p-3.5 lg:grid-cols-2">
+      </Fold>
+
+      <Fold title="Trends, live changes and the database">
+        <div className="grid gap-4 lg:grid-cols-2">
           <div>
             <div className="grid gap-4 sm:grid-cols-2">
               <WeekBars title="Sign-ups" data={ov.weekly.map((w) => ({ week: w.week, value: w.signups }))} />
@@ -183,8 +180,37 @@ export default async function AdminOverview() {
             <TableTiles tiles={tiles} />
           </div>
         </div>
-      </details>
+      </Fold>
     </AdminPage>
+  );
+}
+
+function BigStep({ href, icon, title, n, label }: { href: string; icon: ReactNode; title: string; n: number; label: string }) {
+  return (
+    <Link href={href} className="flex items-start justify-between gap-3 rounded-xl border border-ink/10 bg-card p-4 shadow-card transition-[box-shadow,transform] hover:-translate-y-px hover:shadow-lift active:scale-[0.98]">
+      <span className="min-w-0">
+        <span className="flex items-center gap-2 text-[15px] font-semibold [&>svg]:size-4 [&>svg]:text-muted">
+          {icon} {title}
+        </span>
+        <span className="mt-1 block text-[13px] text-muted">
+          {n > 0 && <strong className="font-semibold text-ink">{n} </strong>}
+          {label}
+        </span>
+      </span>
+      <ArrowRight className="mt-0.5 size-4 shrink-0 text-muted" />
+    </Link>
+  );
+}
+
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group mt-4 rounded-xl border border-ink/10 bg-card shadow-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-[13.5px] font-semibold [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-ink/[0.08] p-3.5">{children}</div>
+    </details>
   );
 }
 
@@ -194,7 +220,7 @@ const TILES: { table: string; href?: string }[] = [
   { table: "students", href: "/admin/people?kind=student" },
   { table: "tutor_profiles", href: "/admin/people?kind=tutor" },
   { table: "consents" },
-  { table: "teacherships" },
+  { table: "teacherships", href: "/admin/match#current" },
   { table: "sessions", href: "/admin/lessons" },
   { table: "lesson_series" },
   { table: "assignments" },

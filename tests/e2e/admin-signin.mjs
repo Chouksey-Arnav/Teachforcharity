@@ -38,7 +38,7 @@ try {
   await page.getByRole("button", { name: "Open the console" }).click();
   await page.waitForURL((u) => u.pathname === "/admin/people");
   await page.goto(`${BASE}/admin`);
-  await page.getByRole("heading", { name: "Overview" }).waitFor();
+  await page.getByRole("heading", { name: "Home" }).waitFor();
   await page.getByText(/^Live/).first().waitFor({ timeout: 15000 });
   step("password opens the console where you were headed, and the console connects live");
   await shot(page, "admin-01-overview");

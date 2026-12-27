@@ -4,3 +4,4 @@ with u as (select id from public.profiles where email like '%@tfac-e2e.test')
 , e as (delete from public.email_outbox where to_email like '%tfac-e2e.test' returning 1)
 select (select count(*) from a) + (select count(*) from i) + (select count(*) from e) as removed;
 delete from auth.users where email like '%@tfac-e2e.test';
+update public.app_settings set self_matching = false; -- setup.sql turned it on

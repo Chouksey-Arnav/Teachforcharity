@@ -1,56 +1,55 @@
 "use client";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { LayoutList, Activity, BadgeCheck, BellRing, CalendarDays, Gauge, Inbox, LogOut, Mail, Menu, MessagesSquare, RotateCw, Search, Send, Settings, ShieldAlert, Siren, Users, X } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { LayoutList, Activity, BadgeCheck, BellRing, CalendarDays, ChevronDown, House, Inbox, Link2, LogOut, Mail, Menu, MessageSquare, MessagesSquare, RotateCw, Search, Send, Settings, ShieldAlert, Siren, Users, X } from "lucide-react";
 import { Spinner } from "@/components/ui/button";
 import { LogoMark } from "@/components/brand/logo";
 import { AccountSwitch, QuickSwitch } from "@/components/account-switch";
 import { adminLogout } from "@/app/actions/admin";
 import { cn } from "@/lib/cn";
 
-type Counts = { reports: number; flags: number; inbox?: number };
-type Item = { href: string; label: string; icon: typeof Gauge; exact?: boolean; badge?: keyof Counts; hint: string };
+type Counts = { reports: number; flags: number; inbox?: number; match?: number; unread?: number };
+type Item = { href: string; label: string; icon: typeof House; exact?: boolean; badge?: keyof Counts; hint: string };
 
-/** Grouped by the question an admin is asking: what's happening, who/what, is anyone unsafe, is the system OK. */
-const GROUPS: { label: string; items: Item[] }[] = [
-  {
-    label: "Program",
-    items: [
-      { href: "/admin", label: "Overview", icon: Gauge, exact: true, hint: "What needs attention right now" },
-      { href: "/admin/program", label: "All in one place", icon: LayoutList, hint: "Students, tutors, instruments and lessons on one page, plus the sign-up link" },
-      { href: "/admin/people", label: "People", icon: Users, hint: "Students, parents, tutors, reviewers" },
-      { href: "/admin/lessons", label: "Lessons", icon: CalendarDays, hint: "Every lesson, disputes, hour verification" },
-      { href: "/admin/waitlist", label: "Waitlist", icon: BellRing, hint: "Who's waiting on which instrument: the recruiting list" },
-    ],
-  },
+/** The everyday four on top. Everything else is behind "More", so the list stays short. */
+const EVERYDAY: Item[] = [
+  { href: "/admin", label: "Home", icon: House, exact: true, hint: "What needs you right now" },
+  { href: "/admin/match", label: "Match & approve", icon: Link2, badge: "match", hint: "Give students a tutor, and approve tutors" },
+  { href: "/admin/communications", label: "Messages", icon: MessageSquare, badge: "unread", hint: "Write to families and tutors" },
+  { href: "/admin/people", label: "People", icon: Users, hint: "Students, parents, tutors, reviewers" },
+];
+const MORE: { label: string; items: Item[] }[] = [
   {
     label: "Safety",
     items: [
-      { href: "/admin/checks", label: "Account checks", icon: BadgeCheck, hint: "Automated tutor checks: exceptions only" },
       { href: "/admin/reports", label: "Reports", icon: Siren, badge: "reports", hint: "Concerns people have reported" },
       { href: "/admin/safety", label: "Safety scan", icon: ShieldAlert, badge: "flags", hint: "Messages the scanner flagged" },
+      { href: "/admin/messages", label: "Tutor conversations", icon: MessagesSquare, hint: "Review tutor and family conversations" },
+      { href: "/admin/checks", label: "Account checks", icon: BadgeCheck, hint: "Automated tutor checks: exceptions only" },
     ],
   },
   {
-    label: "Communications",
+    label: "Program",
     items: [
+      { href: "/admin/lessons", label: "Lessons", icon: CalendarDays, hint: "Every lesson, disputes, hour verification" },
+      { href: "/admin/program", label: "All in one place", icon: LayoutList, hint: "Students, tutors, instruments and lessons on one page, plus the sign-up link" },
+      { href: "/admin/waitlist", label: "Waitlist", icon: BellRing, hint: "Who's waiting on which instrument: the recruiting list" },
       { href: "/admin/outreach", label: "Form sign-ups", icon: Send, hint: "Google Form sign-ups and email to them" },
-      { href: "/admin/communications", label: "Students & messaging", icon: Users, hint: "Student directory and program messages" },
-      { href: "/admin/messages", label: "Tutor conversations", icon: MessagesSquare, hint: "Review tutor and family conversations" },
       { href: "/admin/inbox", label: "Contact form inbox", icon: Inbox, badge: "inbox", hint: "Public form submissions, not a mailbox" },
-      { href: "/admin/emails", label: "Email delivery", icon: Mail, hint: "Outgoing queue, failures and retries" },
     ],
   },
   {
     label: "System",
     items: [
+      { href: "/admin/emails", label: "Email delivery", icon: Mail, hint: "Outgoing queue, failures and retries" },
       { href: "/admin/activity", label: "Activity log", icon: Activity, hint: "Everything that happened, in order" },
       { href: "/admin/settings", label: "Settings & health", icon: Settings, hint: "Partner, alerts, scheduled jobs" },
     ],
   },
 ];
-const ALL = GROUPS.flatMap((g) => g.items);
+const MORE_ITEMS = MORE.flatMap((g) => g.items);
+const ALL = [...EVERYDAY, ...MORE_ITEMS];
 
 function useIsActive() {
   const pathname = usePathname();
@@ -84,34 +83,90 @@ export function PeopleSearch({ className }: { className?: string }) {
   );
 }
 
-export function AdminSideNav({ counts }: { counts: Counts }) {
+/** "More": closed unless you're on one of its pages. Shows a count while it hides something that needs you. */
+function MoreItems({ counts, children }: { counts: Counts; children: ReactNode }) {
+  const isActive = useIsActive();
+  const here = MORE_ITEMS.some(isActive);
+  const [open, setOpen] = useState(here);
+  useEffect(() => {
+    if (here) setOpen(true);
+  }, [here]);
+  const hidden = MORE_ITEMS.reduce((n, i) => n + (i.badge ? counts[i.badge] ?? 0 : 0), 0);
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group">
+      <summary className="app-nav-item cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" />
+        <span className="flex-1">More</span>
+        {!open && <CountPill n={hidden} />}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+function SideItems({ items, counts }: { items: Item[]; counts: Counts }) {
   const isActive = useIsActive();
   return (
-    <nav className="flex flex-col gap-3.5" aria-label="Admin">
-      {GROUPS.map((g) => (
-        <div key={g.label}>
-          <p className="app-nav-label">{g.label}</p>
-          <ul className="flex flex-col gap-0.5">
-            {g.items.map((i) => {
-              const active = isActive(i);
-              return (
-                <li key={i.href}>
-                  <Link
-                    href={i.href}
-                    aria-current={active ? "page" : undefined}
-                    className="app-nav-item"
-                  >
-                    <ItemIcon icon={i.icon} active={active} />
-                    <span className="flex-1">{i.label}</span>
-                    <CountPill n={i.badge ? counts[i.badge] ?? 0 : 0} />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+    <ul className="flex flex-col gap-0.5">
+      {items.map((i) => {
+        const active = isActive(i);
+        return (
+          <li key={i.href}>
+            <Link href={i.href} aria-current={active ? "page" : undefined} className="app-nav-item">
+              <ItemIcon icon={i.icon} active={active} />
+              <span className="flex-1">{i.label}</span>
+              <CountPill n={i.badge ? counts[i.badge] ?? 0 : 0} />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function AdminSideNav({ counts }: { counts: Counts }) {
+  return (
+    <nav className="flex flex-col gap-3" aria-label="Admin">
+      <SideItems items={EVERYDAY} counts={counts} />
+      <MoreItems counts={counts}>
+        <div className="mt-2 flex flex-col gap-3">
+          {MORE.map((g) => (
+            <div key={g.label}>
+              <p className="app-nav-label">{g.label}</p>
+              <SideItems items={g.items} counts={counts} />
+            </div>
+          ))}
         </div>
-      ))}
+      </MoreItems>
     </nav>
+  );
+}
+
+function MobileItems({ items, counts, onCurrent }: { items: Item[]; counts: Counts; onCurrent: () => void }) {
+  const isActive = useIsActive();
+  return (
+    <ul className="flex flex-col gap-1">
+      {items.map((i) => {
+        const active = isActive(i);
+        return (
+          <li key={i.href}>
+            <Link
+              href={i.href}
+              aria-current={active ? "page" : undefined}
+              onClick={() => active && onCurrent()}
+              className={cn("flex items-center gap-3 rounded-2xl px-3 py-2.5", active ? "bg-white shadow-card ring-1 ring-ink/10" : "active:bg-paper-2")}
+            >
+              <ItemIcon icon={i.icon} active={active} />
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-sm", active ? "font-semibold" : "font-medium")}>{i.label}</span>
+                <span className="block truncate text-xs text-muted">{i.hint}</span>
+              </span>
+              <CountPill n={i.badge ? counts[i.badge] ?? 0 : 0} />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -168,37 +223,18 @@ export function AdminMobileBar({ counts, linked }: { counts: Counts; linked: boo
         </div>
         <div className="px-3 py-4">
           <AccountSwitch here="admin" linked={linked} className="mb-3" />
-          <Link href="/admin/outreach#compose" className="lm-btn lm-btn-ink lm-btn-sm mb-3 w-full">
-            <Send className="size-4" /> Write an email
-          </Link>
           <PeopleSearch className="mb-5" />
-          {GROUPS.map((g) => (
-            <div key={g.label} className="mb-5">
-              <p className="mb-2 px-3 font-mono text-[10.5px] uppercase tracking-[0.16em] text-faint">{g.label}</p>
-              <ul className="flex flex-col gap-1">
-                {g.items.map((i) => {
-                  const active = isActive(i);
-                  return (
-                    <li key={i.href}>
-                      <Link
-                        href={i.href}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => active && setOpen(false)}
-                        className={cn("flex items-center gap-3 rounded-2xl px-3 py-2.5", active ? "bg-white shadow-card ring-1 ring-ink/10" : "active:bg-paper-2")}
-                      >
-                        <ItemIcon icon={i.icon} active={active} />
-                        <span className="min-w-0 flex-1">
-                          <span className={cn("block text-sm", active ? "font-semibold" : "font-medium")}>{i.label}</span>
-                          <span className="block truncate text-xs text-muted">{i.hint}</span>
-                        </span>
-                        <CountPill n={i.badge ? counts[i.badge] ?? 0 : 0} />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          <MobileItems items={EVERYDAY} counts={counts} onCurrent={() => setOpen(false)} />
+          <div className="mb-5 mt-3">
+            <MoreItems counts={counts}>
+              {MORE.map((g) => (
+                <div key={g.label} className="mt-3">
+                  <p className="app-nav-label">{g.label}</p>
+                  <MobileItems items={g.items} counts={counts} onCurrent={() => setOpen(false)} />
+                </div>
+              ))}
+            </MoreItems>
+          </div>
           <form action={adminLogout} className="border-t border-ink/[0.08] pt-4">
             <button className="lm-btn lm-btn-ink lm-btn-sm w-full">
               <LogOut className="size-4" /> Sign out of admin

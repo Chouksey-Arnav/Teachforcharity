@@ -11,9 +11,9 @@ import { cn } from "@/lib/cn";
 /** Search appears once there are enough conversations to need it. */
 const SEARCH_FROM = 5;
 
-type StaffThread = { thread_id: string; student_name: string; last_message_at: string; last_body: string; unread: boolean };
+type StaffThread = { thread_id: string; student_name: string | null; last_message_at: string; last_body: string; unread: boolean };
 
-export function ThreadList({ threads, communications = [], selfManaged = [], studentAccount = false }: { threads: MyThread[]; communications?: StaffThread[]; selfManaged?: string[]; studentAccount?: boolean }) {
+export function ThreadList({ threads, communications = [], selfManaged = [], studentAccount = false, selfMatching = false }: { threads: MyThread[]; communications?: StaffThread[]; selfManaged?: string[]; studentAccount?: boolean; selfMatching?: boolean }) {
   const pathname = usePathname();
   const inThread = pathname !== "/dashboard/messages";
   const [q, setQ] = useState("");
@@ -53,13 +53,13 @@ export function ThreadList({ threads, communications = [], selfManaged = [], stu
         )}
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto">
-        {communications.filter((t) => !term || `teach for a cause ${t.student_name} ${t.last_body}`.toLowerCase().includes(term)).map((t) => (
+        {communications.filter((t) => !term || `teach for a cause ${t.student_name ?? ""} ${t.last_body}`.toLowerCase().includes(term)).map((t) => (
           <li key={t.thread_id}>
             <Link href={`/dashboard/messages/staff/${t.thread_id}`} aria-current={pathname === `/dashboard/messages/staff/${t.thread_id}` ? "page" : undefined} className="flex gap-3 border-b border-line px-4 py-3.5 hover:bg-paper/70 sm:px-5">
               <Avatar name="Teach for a Cause" size={44} />
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-[14.5px]", t.unread ? "font-semibold" : "font-medium")}>Teach for a Cause {t.unread && <span className="text-brass-800">· New</span>}</p>
-                <p className="truncate text-xs text-muted">About {t.student_name}</p>
+                <p className="truncate text-xs text-muted">{t.student_name ? `About ${t.student_name}` : "The program team"}</p>
                 <p className="mt-1 truncate text-[13px] text-muted">{t.last_body}</p>
               </div>
               <span className="shrink-0 text-[11px] text-faint">{formatRelative(t.last_message_at)}</span>
@@ -73,16 +73,16 @@ export function ThreadList({ threads, communications = [], selfManaged = [], stu
             </span>
             <p className="mt-3 text-sm font-medium">No conversations yet</p>
             <p className="mt-1 max-w-[16rem] text-[13px] text-muted">
-              {studentAccount ? "Open a tutor’s profile and tap “Message” to say hi, or book a lesson." : "They start when a lesson is requested or someone says hello."}
+              {studentAccount ? "You can message your tutor as soon as you’re matched." : "They start as soon as a student and tutor are matched."}
             </p>
-            {studentAccount && (
+            {studentAccount && selfMatching && (
               <Link href="/dashboard/tutors" className="mt-4 inline-flex h-9 items-center rounded-full bg-ink shadow-[0_10px_26px_-12px_rgb(22_32_28/0.55)] transition-[transform,box-shadow] hover:-translate-y-px px-4 text-[13px] font-semibold text-cream">
                 Find a tutor
               </Link>
             )}
           </li>
         )}
-        {term && shown.length === 0 && !communications.some((t) => `teach for a cause ${t.student_name} ${t.last_body}`.toLowerCase().includes(term)) && <li className="px-5 py-8 text-center text-sm text-muted">No conversations match “{q}”.</li>}
+        {term && shown.length === 0 && !communications.some((t) => `teach for a cause ${t.student_name ?? ""} ${t.last_body}`.toLowerCase().includes(term)) && <li className="px-5 py-8 text-center text-sm text-muted">No conversations match “{q}”.</li>}
         {shown.map(({ t, title, sub }) => {
           const active = pathname === `/dashboard/messages/${t.id}`;
           return (

@@ -76,6 +76,8 @@ declare
   stu uuid; consent_id uuid; tok text; sess uuid; clar uuid; thu timestamptz; first_id uuid; ser uuid;
   n int; j jsonb; log text := ''; v_partner uuid;
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values
     (adm, 'v3-admin@example.test', 'authenticated', 'authenticated', '{"role":"family","full_name":"Ari Admin"}'),
     (fam, 'v3-family@example.test', 'authenticated', 'authenticated', '{"role":"family","full_name":"Pat Parent"}'),

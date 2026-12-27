@@ -72,7 +72,7 @@ function isActive(pathname: string, item: NavItem) {
 }
 
 /** Pages that aren't in the menu themselves but still deserve a name in the phone header. */
-const EXTRA_TITLES: [string, string][] = [["/dashboard/my-students/", "Student"]];
+const EXTRA_TITLES: [string, string][] = [["/dashboard/my-students/", "Student"], ["/dashboard/tutors/", "Tutor"]];
 
 /** Title of the page being viewed: the longest matching nav href wins (so /dashboard/tutors beats /dashboard). */
 function useCurrentTitle(nav: Nav): string {

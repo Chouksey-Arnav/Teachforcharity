@@ -61,7 +61,7 @@ export function NextLessonSection({ upcoming, isStudent }: { upcoming: MySession
       ) : (
         <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-line-2 px-5 py-6 text-sm text-muted sm:flex-row sm:items-center">
           <CalendarDays className="size-5 shrink-0 text-faint" aria-hidden />
-          <p className="flex-1">{isStudent ? "No lessons booked yet. Pick a tutor and tap a time that works for you." : "No lessons booked yet. Tap an open time on any tutor to request it."}</p>
+          <p className="flex-1">{isStudent ? "No lessons booked yet. Open your tutor and tap a time that works for you." : "No lessons booked yet. Open your tutor and tap a time to request it."}</p>
           <Link href="/dashboard/tutors" className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-full bg-ink shadow-[0_10px_26px_-12px_rgb(22_32_28/0.55)] transition-[transform,box-shadow] hover:-translate-y-px px-4 text-[13px] font-semibold text-cream sm:self-auto">
             Find a time <ArrowRight className="size-4" aria-hidden />
           </Link>

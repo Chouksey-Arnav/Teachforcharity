@@ -7,7 +7,10 @@ URL="${LOCAL_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 case "$URL" in *127.0.0.1*|*localhost*) ;; *) echo "Refusing to run against a database that isn't local."; exit 1;; esac
 q() { psql "$URL" -qAtX -v ON_ERROR_STOP=1 "$@"; }
 TMP=$(mktemp -d)
+# Families booking by themselves is off by default (the admin matches): on for this test, put back at the end.
+WAS=$(q -c "select self_matching from public.app_settings")
 cleanup() {
+  q -c "update public.app_settings set self_matching = '$WAS'" >/dev/null 2>&1 || true
   q >/dev/null 2>&1 <<'SQL' || true
 set session_replication_role = replica;
 create temp table u as select id, email from auth.users where email like '%@v12race.test';
@@ -31,6 +34,7 @@ SQL
   rm -r "$TMP"
 }
 trap cleanup EXIT
+q -c "update public.app_settings set self_matching = true" >/dev/null
 fail() { echo "FAIL $1"; exit 1; }
 
 # One tutor with room for 2 students, free every evening, and 8 families.

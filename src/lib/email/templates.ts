@@ -303,12 +303,60 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         heading: "Lessons together have stopped",
         paragraphs: [
           hi(p),
-          `${esc(p.other_name)} stopped ${forTutor ? "lessons with you" : `${esc(p.student_name)}'s lessons`}.${n ? ` ${n} upcoming lesson${n === 1 ? " was" : "s were"} cancelled.` : ""}${p.reason ? ` Their note: “${esc(p.reason)}”` : ""}`,
-          forTutor ? "Your past lessons and hours stay on your record." : "You can book with another tutor any time.",
+          `${str(p.by) === "program" ? `The program team ended the match between ${forTutor ? `you and ${esc(p.student_name)}` : `${esc(p.student_name)} and ${esc(p.other_name)}`}.` : `${esc(p.other_name)} stopped ${forTutor ? "lessons with you" : `${esc(p.student_name)}'s lessons`}.`}${n ? ` ${n} upcoming lesson${n === 1 ? " was" : "s were"} cancelled.` : ""}${p.reason ? ` Their note: “${esc(p.reason)}”` : ""}`,
+          forTutor ? "Your past lessons and hours stay on your record." : "The program team can match you with another tutor.",
         ],
-        cta: forTutor ? { label: "Open My students", href: link("/dashboard/my-students") } : { label: "Find a tutor", href: link("/dashboard/tutors") },
+        cta: forTutor ? { label: "Open My students", href: link("/dashboard/my-students") } : { label: "Open your dashboard", href: link("/dashboard") },
       });
     }
+
+    // The program team matched a student with a tutor. Sent to the tutor, the family, and a student's own parent.
+    case "match_made": {
+      const role = str(p.role);
+      if (role === "tutor")
+        return make(`You have a new student: ${str(p.student_name)}`, {
+          heading: `Meet ${str(p.student_name)}`,
+          paragraphs: [
+            hi(p),
+            `The program team matched you with <strong>${esc(p.student_name)}</strong> for ${esc(p.subject)} lessons.`,
+            "Say hello, then propose a time for the first lesson. They can book your open times too.",
+          ],
+          cta: { label: "Say hello", href: link(p.thread_id ? `/dashboard/messages/${encodeURIComponent(str(p.thread_id))}` : "/dashboard/my-students") },
+        });
+      if (role === "guardian")
+        return make(`${str(p.student_name)} has a ${str(p.subject)} tutor`, {
+          heading: `${str(p.student_name)} has a tutor`,
+          paragraphs: [
+            hi(p),
+            `For your records: the program team matched ${esc(p.student_name)} with volunteer tutor <strong>${esc(p.other_name)}</strong> for ${esc(p.subject)}. You can read their messages on your private parent page.`,
+          ],
+        });
+      return make(`${str(p.student_name)} has a ${str(p.subject)} tutor: ${str(p.other_name)}`, {
+        heading: `Meet ${str(p.other_name)}`,
+        paragraphs: [
+          hi(p),
+          `The program team matched ${esc(p.student_name)} with <strong>${esc(p.other_name)}</strong> for ${esc(p.subject)} lessons.`,
+          "Pick a time for the first lesson, or say hello first.",
+        ],
+        cta: {
+          label: "Book the first lesson",
+          href: link(p.tutor_id ? `/dashboard/tutors/${encodeURIComponent(str(p.tutor_id))}?student=${encodeURIComponent(str(p.student_id))}&subject=${encodeURIComponent(str(p.subject_id))}` : "/dashboard"),
+        },
+      });
+    }
+
+    // The program wrote to someone. The email says so without the text; only a tutor's own parent gets a copy of it.
+    case "staff_message":
+      if (p.guardian)
+        return make(`A copy of our message to ${str(p.tutor_first)}`, {
+          heading: `We wrote to ${str(p.tutor_first)}`,
+          paragraphs: [hi(p), `For your records, this is what ${SITE.name} sent ${esc(p.tutor_first)} on the site:`, `“${esc(p.body).replace(/\n/g, "<br>")}”`],
+        });
+      return make(`New message from ${SITE.name}`, {
+        heading: "You have a message",
+        paragraphs: [hi(p), `The ${SITE.name} team wrote to you${p.student_name ? ` about ${esc(p.student_name)}` : ""}. Open it on the site to read it and answer.`],
+        cta: { label: "Read the message", href: link(p.staff_thread_id ? `/dashboard/messages/staff/${encodeURIComponent(str(p.staff_thread_id))}` : "/dashboard/messages") },
+      });
 
     case "session_reminder":
       return make(`Tomorrow: ${str(p.subject)} lesson at ${str(p.when)}`, {
@@ -333,7 +381,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           hi(p),
           `${esc(p.other_name)} couldn't take the ${esc(p.subject)} ${isSeries(p) ? `lessons ${esc(p.weekly)} from ${esc(p.when)}` : `lesson on ${esc(p.when)}`}.${p.reason ? ` Their note: “${esc(p.reason)}”` : ""}`,
-          "You can send a request for a different time, or look at other matches.",
+          "You can send a request for a different time.",
         ],
         cta: { label: "Find another time", href: link("/dashboard/tutors") },
       });
@@ -551,7 +599,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           hi(p),
           `A volunteer tutor who teaches <strong>${esc(p.subject)}</strong> just became available. You asked us to let you know.`,
-          "Tutors fill up quickly — have a look and request a time if they’re a good fit.",
+          "Have a look and request a time if they’re a good fit.",
         ],
         cta: { label: "See tutor matches", href: link(`/dashboard/tutors${p.student_id ? `?student=${encodeURIComponent(str(p.student_id))}` : ""}`) },
       });
@@ -565,7 +613,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           "Hello,",
           `You asked us to tell you when a <strong>${esc(subject)}</strong> tutor joined. One just started taking students.`,
-          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent approves, then your best matches appear right away. Tutors fill up, so it’s worth looking soon.",
+          "Lessons are free, one-on-one over Google Meet, for North Carolina middle schoolers. A parent approves, then the program team matches your child with a tutor.",
         ],
         cta: { label: "Sign up as a parent", href: link("/signup?role=family") },
         note: "This is the only email we’ll send about it. We delete your address from the waitlist within 30 days.",
@@ -867,10 +915,10 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         heading: "You're all set!",
         paragraphs: [
           hi(p),
-          `${esc(p.guardian_name) || "Your parent"} approved your account. Tell us your instrument and you’ll see your tutor matches.`,
+          `${esc(p.guardian_name) || "Your parent"} approved your account. Tell us your instrument and the program team will match you with a tutor.`,
           "Remember: lessons are online only, never recorded, and a parent stays reachable during every lesson.",
         ],
-        cta: { label: "Find my tutor", href: link("/dashboard") },
+        cta: { label: "Open my dashboard", href: link("/dashboard") },
       });
 
     case "student_account_expired":

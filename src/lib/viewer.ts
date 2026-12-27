@@ -63,6 +63,8 @@ export interface PublicConfig {
   messaging_terms_version: string;
   tutor_agreement_version: string;
   require_tutor_approval: boolean;
+  /** Off: the admin matches students with tutors. On: families and tutors find each other (the matching algorithm). */
+  self_matching?: boolean;
   partner: {
     id: string;
     name: string;

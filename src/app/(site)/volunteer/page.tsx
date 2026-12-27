@@ -13,12 +13,12 @@ const NEED = [
   "You’re in 9th–12th grade and play a band or orchestra instrument.",
   "You can make a free Google Meet link (a personal Google account works).",
   "A parent or guardian who approves — we’ll email them a link to say yes.",
-  "An hour or two a week, on your own schedule. Once your parent approves and the program team takes a quick look, families can find you."
+  "An hour or two a week, on your own schedule. Once your parent approves and the program team takes a quick look, we match you with a student."
 ];
 
 const PERKS: [string, string][] = [
   ["You choose who you teach", "Pick the instruments you play and the levels you want to teach — beginners, advanced players, or both. You set how many students you take (1–8) and when you’re free."],
-  ["You stay in control of your time", "Students send requests — or you can browse students who fit you and offer to teach. Accept, decline, or suggest a different time, and cancel from your dashboard if something comes up."],
+  ["You stay in control of your time", "The program team matches you with students who play your instrument. Accept, decline, or suggest a different lesson time, and cancel from your dashboard if something comes up."],
   ["Your hours are verified", "Log each lesson after it happens. Once the student’s side confirms it, our nonprofit partner verifies your hours weekly, and you can print your record anytime."],
 ];
 

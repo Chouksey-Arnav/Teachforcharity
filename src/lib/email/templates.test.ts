@@ -17,7 +17,7 @@ const TEMPLATES = [
   "tutor_pending_review", "tutor_status_changed", "hours_verified", "hours_rejected", "session_disputed",
   "incident_reported", "incident_received", "new_sign_in",
   "tutor_guardian_request", "tutor_guardian_reminder", "tutor_guardian_approved", "tutor_guardian_withdrew", "waitlist_match", "weekly_digest",
-  "practice_assigned", "session_expired", "session_nudge", "session_moved", "teachership_ended",
+  "practice_assigned", "session_expired", "session_nudge", "session_moved", "teachership_ended", "match_made",
 ];
 
 describe("renderEmail", () => {
@@ -50,6 +50,31 @@ describe("renderEmail", () => {
     expect(legacy.html).toContain("/signup?role=family&amp;email=mom%40example.test");
     const existing = renderEmail("parent_invite", { child_first: "Leo", parent_email: "mom@example.test", has_account: true })!;
     expect(existing.html).toContain("/dashboard/students/new");
+  });
+
+  it("matches point the tutor at the student's messages and the family at the tutor's open times", () => {
+    const tutor = renderEmail("match_made", { ...base, role: "tutor", student_name: "Leo" })!;
+    expect(tutor.subject).toBe("You have a new student: Leo");
+    expect(tutor.html).toContain("/dashboard/messages/t-1");
+    const family = renderEmail("match_made", { ...base, role: "family", student_name: "Leo", other_name: "Maya R.", tutor_id: "tu-1", student_id: "s-1", subject_id: "sub-1" })!;
+    expect(family.html).toContain("/dashboard/tutors/tu-1?student=s-1&amp;subject=sub-1");
+    const parent = renderEmail("match_made", { ...base, role: "guardian", guardian: true, student_name: "Leo", other_name: "Maya R." })!;
+    expect(parent.text).toContain("Maya R.");
+    expect(parent.html).not.toContain("/dashboard/tutors/");
+  });
+
+  it("program messages are never quoted in the email, except the copy to a tutor's parent", () => {
+    const person = renderEmail("staff_message", { recipient_first: "Pat", student_name: "Leo", staff_thread_id: "th-9", body: "secret text" })!;
+    expect(person.text).not.toContain("secret text");
+    expect(person.html).toContain("/dashboard/messages/staff/th-9");
+    const parent = renderEmail("staff_message", { recipient_first: "Gale", guardian: true, tutor_first: "Maya", body: `Line one\n${evil}` })!;
+    expect(parent.html).toContain("Line one<br>&lt;script&gt;");
+  });
+
+  it("a match the program ended doesn't blame the other person", () => {
+    const r = renderEmail("teachership_ended", { ...base, by: "program", other_name: "Maya R.", student_name: "Leo", cancelled: 2, reason: "" })!;
+    expect(r.text).toContain("The program team ended the match between Leo and Maya R.");
+    expect(r.text).not.toContain("Maya R. stopped");
   });
 
   it("consent receipts never promise a phone call", () => {

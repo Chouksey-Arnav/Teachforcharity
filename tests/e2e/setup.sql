@@ -1,6 +1,8 @@
 do $$
 declare r record;
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   for r in select * from (values
     ('e2e-family@tfac-e2e.test', '{"role":"family","full_name":"Pat Parent"}'::jsonb),
     ('e2e-tutor@tfac-e2e.test', '{"role":"tutor","full_name":"Maya Rodriguez"}'::jsonb),

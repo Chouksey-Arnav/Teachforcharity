@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Compass, Search, Sparkles } from "lucide-react";
-import { requireViewer } from "@/lib/viewer";
+import { getPublicConfig, requireViewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { getMyThreads, getTutor, listStudentsForTutor, type DirectoryStudent } from "@/lib/data";
 import { rankStudentsForTutor, type StudentMatch } from "@/lib/matching";
@@ -19,6 +20,8 @@ const PAGE = 30;
 
 export default async function FindStudentsPage({ searchParams }: PageProps<"/dashboard/find-students">) {
   const viewer = await requireViewer(["tutor"]);
+  // Off while the admin does the matching (app_settings.self_matching).
+  if (!(await getPublicConfig())?.self_matching) redirect("/dashboard/my-students");
   const sp = await searchParams;
   const t = viewer.tutor!;
   if (t.status !== "active") {

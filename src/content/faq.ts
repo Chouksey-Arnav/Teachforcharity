@@ -54,11 +54,11 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "Can we switch tutors?",
-        a: "Yes, any time. Your best matches stay on your dashboard, so you can request a lesson with someone else and cancel any upcoming lessons with your current tutor. You don’t have to explain. If something about a tutor worried you, please report it so we can look into it.",
+        a: "Yes, any time. Tell the program team and we’ll match you with someone else. You can cancel any upcoming lessons with your current tutor yourself, and you don’t have to explain. If something about a tutor worried you, please report it so we can look into it.",
       },
       {
         q: "How are students and tutors matched?",
-        a: "Same instrument first, always. Then we compare your child’s level with the levels each tutor wants to teach, when you’re both free, what your child wants to work on, and how they like to learn. We deliberately don’t favor the most experienced tutor: a patient tutor who loves teaching beginners is usually the better fit for a beginner. We also spread students across tutors so nobody gets overloaded.",
+        a: "A person on the program team makes every match. Same instrument first, always. Then we compare your child’s level with the levels each tutor wants to teach, when you’re both free, what your child wants to work on, and how they like to learn. We deliberately don’t favor the most experienced tutor: a patient tutor who loves teaching beginners is usually the better fit for a beginner. We also spread students across tutors so nobody gets overloaded.",
       },
       {
         q: "What if there’s no tutor for my child’s instrument?",
@@ -89,7 +89,7 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "Can I sign up by myself?",
-        a: "Yes, if you’re in grades 6–8. Tap “Register as a student,” type your name and email and your parent’s, and we’ll email your parent a button to say yes. Everything stays locked until they press it. Then tell us your instrument and pick a tutor.",
+        a: "Yes, if you’re in grades 6–8. Tap “Register as a student,” type your name and email and your parent’s, and we’ll email your parent a button to say yes. Everything stays locked until they press it. Then tell us your instrument and we’ll match you with a tutor.",
       },
       {
         q: "What do I need for a lesson?",
@@ -128,7 +128,7 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "What happens after I sign up?",
-        a: "Sign-up takes about two minutes. Then add your free times and Google Meet link, your parent approves with one tap from the email we send them, our automated account check reviews your profile (usually within minutes), and families who match your instruments can see you. Your dashboard shows where you are and what’s next.",
+        a: "Sign-up takes about two minutes. Then add your free times and Google Meet link, your parent approves with one tap from the email we send them, our automated account check reviews your profile (usually within minutes), and the program team matches you with a student. Your dashboard shows where you are and what’s next.",
       },
       {
         q: "Do the volunteer hours count for NHS, Tri-M or school?",

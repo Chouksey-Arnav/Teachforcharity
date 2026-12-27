@@ -16,6 +16,8 @@ declare
   wk date; log text := '';
   j jsonb; sub public.subjects;
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   -- users
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values
     (f1, 'test-f1@example.test', 'authenticated', 'authenticated', '{"role":"family","full_name":"Pat Parent"}'),

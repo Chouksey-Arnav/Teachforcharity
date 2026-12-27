@@ -147,7 +147,7 @@ export function StudentEditor({
         <StudentInstrumentsEditor subjects={subjects} items={s.instruments} onChange={(instruments) => setS({ ...s, instruments })} studentName={s.firstName} />
       </Section>
 
-      <Section id="better-matches" title="Better matches (optional)" description="Everything from here to the calendar is optional. Each answer helps us rank tutors for you.">
+      <Section id="better-matches" title="Better matches (optional)" description="Everything from here to the calendar is optional. Each answer helps us pick the right tutor.">
         <div className="space-y-7">
           <p className="-mb-5 text-sm font-medium">
             {self ? "What do you want to work on?" : `What does ${name} want to work on?`} <span className="font-normal text-muted">(up to 3)</span>

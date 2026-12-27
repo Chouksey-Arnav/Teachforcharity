@@ -51,7 +51,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const termsOutdated =
     (viewer.role === "family" || viewer.role === "tutor") && !!viewer.profile.terms_version && !!config?.terms_version && viewer.profile.terms_version !== config.terms_version;
   const alsoAdmin = viewer.role === "tutor" && (await canSwitchFrom(viewer.id, "tutor"));
-  const nav = navFor(viewer.role, counts, viewer.profile.account_kind);
+  const nav = navFor(viewer.role, counts, viewer.profile.account_kind, config?.self_matching);
   const name = viewer.profile.full_name || viewer.email;
   const account = {
     name,

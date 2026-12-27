@@ -189,7 +189,7 @@ export function FamilyWizard({
     );
 
   return (
-    <WizardShell {...shared} signing nextLabel="I approve" title="One tap to approve" description={`Then you’ll see ${name}’s tutor matches.`}>
+    <WizardShell {...shared} signing nextLabel="I approve" title="One tap to approve" description={`Then we’ll match ${name} with a tutor.`}>
       <div className="space-y-5">
         <ConsentTerms studentName={name} />
         <SigningAs id="g-name" name={guardian.fullName} onChange={(fullName) => setGuardian({ ...guardian, fullName })} />

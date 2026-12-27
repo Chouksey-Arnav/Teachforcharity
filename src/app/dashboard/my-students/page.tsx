@@ -47,8 +47,8 @@ export default async function MyStudentsPage() {
         </Link>
       )}
       {students.length === 0 ? (
-        <Empty icon={<Users className="size-5" />} title="No students yet" action={<LinkButton href="/dashboard/find-students" size="sm">Find students</LinkButton>}>
-          A student shows up here as soon as your first lesson together is booked.
+        <Empty icon={<Users className="size-5" />} title="No students yet">
+          The program team matches you with students. They show up here, and we email you.
         </Empty>
       ) : (
         <>

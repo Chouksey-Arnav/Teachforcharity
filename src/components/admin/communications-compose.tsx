@@ -1,72 +1,69 @@
 "use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { replyAdminCommunication, sendAdminCommunication } from "@/app/actions/admin-communications";
+import { useId, useState, useTransition } from "react";
+import { sendProgramMessage } from "@/app/actions/admin-match";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, Textarea } from "@/components/ui/field";
-import { Notice } from "@/components/ui/notice";
+import { Field, Select, Textarea } from "@/components/ui/field";
+import { FormMessage } from "@/components/ui/notice";
+import type { ActionState } from "@/lib/errors";
+import { MESSAGE_MAX } from "@/lib/moderation";
 
-/** Used for a student, a thread reply, or an explicitly confirmed broadcast. */
-export function CommunicationsCompose({ studentId, studentName, threadId, broadcast = false, collapsible = false }: {
-  studentId?: string;
-  studentName?: string;
-  threadId?: string;
-  broadcast?: boolean;
-  collapsible?: boolean;
-}) {
-  const router = useRouter();
-  const [open, setOpen] = useState(!collapsible);
+type Choice = { value: string; label: string };
+
+/** Write to one person or everyone. With `to` it's a reply; otherwise it asks who. */
+export function CommunicationsCompose({ to, choices, initial = "" }: { to?: string; choices?: { families: Choice[]; tutors: Choice[] }; initial?: string }) {
+  const id = useId();
+  const [target, setTarget] = useState(to ?? initial);
   const [body, setBody] = useState("");
-  const [reviewing, setReviewing] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
-  const id = broadcast ? "broadcast-message" : `message-${studentId}`;
+  const [confirming, setConfirming] = useState(false);
+  const [state, setState] = useState<ActionState>(null);
+  const [pending, start] = useTransition();
+  const everyone = target === "families" ? choices?.families.length : target === "tutors" ? choices?.tutors.length : null;
 
-  async function send() {
-    if (pending || !body.trim() || (broadcast && !confirmed)) return;
-    setPending(true);
-    setFeedback(null);
-    try {
-      const result = threadId
-        ? await replyAdminCommunication(threadId, body.trim())
-        : await sendAdminCommunication({ studentId, all: broadcast, body: body.trim() });
-      if (!result?.ok) {
-        setFeedback({ ok: false, message: result?.error.message ?? "The message could not be sent. Please try again." });
-      } else {
-        setBody("");
-        setReviewing(false);
-        setConfirmed(false);
-        setFeedback({ ok: true, message: result.message || (broadcast ? "Broadcast sent as individual messages." : "Message sent to the family account.") });
-        router.refresh();
-      }
-    } catch {
-      setFeedback({ ok: false, message: "The message could not be sent. Please try again." });
-    } finally {
-      setPending(false);
-    }
+  function send() {
+    start(async () => {
+      const r = await sendProgramMessage({ to: target, body });
+      setState(r);
+      setConfirming(false);
+      if (r?.ok) setBody("");
+    });
   }
 
-  if (!open) return <Button type="button" size="sm" variant="secondary" onClick={() => setOpen(true)}>Message family</Button>;
-
   return (
-    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (broadcast && !reviewing) { setFeedback(null); setReviewing(true); } else void send(); }}>
-      <Field htmlFor={id} label={broadcast ? "Broadcast message" : `Message${studentName ? ` about ${studentName}` : ""}`} hint={broadcast ? "Sent to family accounts as separate individual messages, not a group conversation." : "This message goes to the student's family account. Student-owned accounts can receive messages with guardian visibility."}>
-        <Textarea id={id} value={body} onChange={(event) => setBody(event.target.value)} disabled={pending || reviewing} required maxLength={800} placeholder="Write your message…" rows={3} />
-      </Field>
-      {reviewing && (
-        <div className="space-y-3 rounded-2xl border border-brass-600/30 bg-brass-50 p-4">
-          <p className="text-sm font-semibold text-ink">Confirm broadcast</p>
-          <p className="text-sm text-ink-2">This will send the message to eligible students’ family accounts as separate individual messages. It is not limited to the current search or page.</p>
-          <Checkbox checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={pending} label="I understand and want to send this broadcast." />
-        </div>
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setState(null);
+        if (everyone != null && !confirming) setConfirming(true);
+        else send();
+      }}
+    >
+      {!to && (
+        <Field htmlFor={`${id}-to`} label="To">
+          <Select id={`${id}-to`} value={target} required disabled={pending} onChange={(e) => { setTarget(e.target.value); setConfirming(false); }}>
+            <option value="">Choose who to message</option>
+            <optgroup label="Everyone">
+              <option value="families" disabled={!choices?.families.length}>All families ({choices?.families.length ?? 0})</option>
+              <option value="tutors" disabled={!choices?.tutors.length}>All tutors ({choices?.tutors.length ?? 0})</option>
+            </optgroup>
+            {!!choices?.families.length && <optgroup label="Families">{choices.families.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</optgroup>}
+            {!!choices?.tutors.length && <optgroup label="Tutors">{choices.tutors.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</optgroup>}
+          </Select>
+        </Field>
       )}
-      {feedback && <Notice tone={feedback.ok ? "success" : "danger"}>{feedback.message}</Notice>}
+      <Field htmlFor={`${id}-body`} label={to ? "Reply" : "Message"} hint="They read it on the site and get an email saying it’s there. A tutor’s parent gets a copy.">
+        <Textarea id={`${id}-body`} value={body} onChange={(e) => { setBody(e.target.value); setConfirming(false); }} disabled={pending} required maxLength={MESSAGE_MAX} rows={4} />
+      </Field>
+      <FormMessage state={state} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" size="sm" pending={pending} disabled={!body.trim() || (reviewing && !confirmed)}>{pending ? "Sending…" : reviewing ? "Send broadcast" : broadcast ? "Review broadcast" : "Send message"}</Button>
-        {reviewing && <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { setReviewing(false); setConfirmed(false); }}>Edit message</Button>}
-        {collapsible && !reviewing && <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => { setOpen(false); setFeedback(null); }}>Close</Button>}
+        <Button type="submit" pending={pending} disabled={!body.trim() || !target}>
+          {confirming ? `Yes, send to all ${everyone}` : "Send"}
+        </Button>
+        {confirming && (
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
+            Cancel
+          </Button>
+        )}
       </div>
     </form>
   );

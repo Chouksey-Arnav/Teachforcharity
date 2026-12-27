@@ -91,7 +91,7 @@ function MatchingScreen() {
     ["Finding tutors who play clarinet", 0.5],
     ["Checking which levels each tutor wants to teach", 1.2],
     ["Comparing your free times", 1.9],
-    ["Ranking by goals, learning style and fair load", 2.6],
+    ["Looking at goals, learning style and fair load", 2.6],
   ];
   return (
     <Win title="Matches">
@@ -198,7 +198,7 @@ const STEPS: { title: string; body: string; screen: ReactNode }[] = [
   },
   {
     title: "Get matched",
-    body: "Same instrument, always. Then level, schedule, goals, learning style and the music you love. You see a ranked list with the reasons behind every match.",
+    body: "Same instrument, always. Then level, schedule, goals and learning style. A person on the program team picks your tutor, and we email you both.",
     screen: <MatchingScreen />,
   },
   {

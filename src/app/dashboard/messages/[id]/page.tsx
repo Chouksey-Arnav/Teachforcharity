@@ -35,13 +35,17 @@ export default async function ThreadPage({ params }: PageProps<"/dashboard/messa
   const contact = contactLabel(meta?.student_name ?? "Student", kinds.get(thread.student_id), meta?.family_name);
   const studentAccount = viewer.profile.account_kind === "student";
   const title = side === "family" ? (meta?.tutor_name ?? "Tutor") : contact.title;
-  const paused = meta?.tutor_status !== "active";
+  // While the admin does the matching, a conversation is open only while the two are matched.
+  const ended =
+    !config?.self_matching &&
+    !(await supabase.from("teacherships").select("id").eq("tutor_id", thread.tutor_id).eq("student_id", thread.student_id).eq("status", "active").maybeSingle()).data;
+  const paused = ended || meta?.tutor_status !== "active";
   const termsOk = viewer.profile.messaging_terms_version === config?.messaging_terms_version;
   const next = upcoming.find((s) => s.tutor_id === thread.tutor_id && s.student_id === thread.student_id && s.status === "scheduled");
   const pendingReq = upcoming.find((s) => s.tutor_id === thread.tutor_id && s.student_id === thread.student_id && s.status === "pending");
   const subtitle =
     side === "family" ? (studentAccount ? "Your tutor" : `Tutor for ${meta?.student_name ?? "your student"}`) : contact.sub;
-  const profileHref = side === "family" ? `/dashboard/tutors/${thread.tutor_id}?student=${thread.student_id}` : `/dashboard/my-students/${thread.student_id}`;
+  const profileHref = side === "family" ? (ended ? "/dashboard" : `/dashboard/tutors/${thread.tutor_id}?student=${thread.student_id}`) : `/dashboard/my-students/${thread.student_id}`;
 
   return (
     <div className={PANE}>
@@ -56,13 +60,13 @@ export default async function ThreadPage({ params }: PageProps<"/dashboard/messa
             <span className="block truncate text-xs text-muted">{subtitle}</span>
           </span>
         </Link>
-        <Link
+        {!(ended && side === "family") && <Link
           href={profileHref}
           className="hidden h-9 items-center gap-1.5 rounded-full border border-line-2 px-3.5 text-[13px] font-medium hover:border-ink/30 sm:inline-flex"
         >
           <UserRound className="size-4" aria-hidden /> Profile
-        </Link>
-        {side === "family" && (
+        </Link>}
+        {side === "family" && !ended && (
           <Link
             href={`/dashboard/tutors/${thread.tutor_id}?student=${thread.student_id}#book`}
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink shadow-[0_10px_26px_-12px_rgb(22_32_28/0.55)] transition-[transform,box-shadow] hover:-translate-y-px px-3.5 text-[13px] font-semibold text-cream"
@@ -102,6 +106,7 @@ export default async function ThreadPage({ params }: PageProps<"/dashboard/messa
         templates={templates ?? []}
         termsAccepted={termsOk}
         paused={paused}
+        ended={ended}
         studentAccount={studentAccount}
       />
     </div>

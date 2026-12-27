@@ -55,6 +55,8 @@ declare
   fam uuid := gen_random_uuid(); fam2 uuid := gen_random_uuid(); tut uuid := gen_random_uuid(); tut2 uuid := gen_random_uuid();
   stu uuid; stu2 uuid; clar uuid; th uuid; th2 uuid; a uuid; m uuid; n int; j jsonb; u public.updates; log text := '';
 begin
+  -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
+  update public.app_settings set self_matching = true;
   select id into clar from public.subjects where slug = 'clarinet';
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values
     (fam, 'v6-family@example.test', 'authenticated', 'authenticated', '{"role":"family","full_name":"Pat Parent"}'),
