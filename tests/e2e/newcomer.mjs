@@ -145,7 +145,7 @@ try {
   // ---- The admin's one-page view ----
   const { ctx: actx, page: admin } = await adminLogin(b);
   await admin.goto(`${BASE}/admin/program`);
-  await admin.getByText("safe to screenshot").waitFor();
+  await admin.locator("#main").getByText("safe to screenshot").waitFor();
   const text = await admin.locator("main").innerText();
   for (const secret of ["Nia", "Theo", "Leo", "Maya", "Pat Parent", "Dana", "@"]) expect(!text.includes(secret), `the screenshot-safe page shows "${secret}"`);
   expect(/Signed/.test(text) && !/T\d\d:\d\d/.test(text), "the admin page shows raw values");

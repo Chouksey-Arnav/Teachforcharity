@@ -146,7 +146,7 @@ export function ApproveButton({ tutorId, label }: { tutorId: string; label: stri
   return <AdminButton label={label} variant="primary" run={() => setTutorStatus({ tutorId, status: "active" })} />;
 }
 export function RemindParentButton({ tutorId }: { tutorId: string }) {
-  return <AdminButton label="Remind parent" run={() => remindTutorParent(tutorId)} />;
+  return <AdminButton label="Remind parent" doneLabel="Reminder sent" run={() => remindTutorParent(tutorId)} />;
 }
 export function EndMatchButton({ id }: { id: string }) {
   return <AdminButton label="End match" variant="ghost" askReason reasonPlaceholder="Reason (only you see this)" confirmLabel="End and cancel lessons" run={(reason) => endMatch({ id, reason })} />;

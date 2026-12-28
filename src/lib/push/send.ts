@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import webpush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
@@ -37,6 +38,13 @@ export async function pushForEmail(db: SupabaseClient<Database>, toEmail: string
 /** Someone is waiting on an answer, or a lesson is close. */
 const URGENT = new Set(["new_message", "session_reminder", "tutor_request", "session_requested", "session_proposed", "session_countered"]);
 
+/**
+ * The tag as a push "topic", so a newer notification replaces an older one still waiting to be delivered.
+ * Apple decodes topics as base64 and refuses the whole notification (400 BadWebPushTopic) when that fails,
+ * which plain text of the wrong length does ("test-1a2b3c4d"). 24 hashed bytes are always 32 valid characters.
+ */
+export const pushTopic = (tag: string) => createHash("sha256").update(tag).digest().subarray(0, 24).toString("base64url");
+
 export interface PushResult {
   /** How many devices' push services accepted it. That isn't proof the device showed it. */
   sent: number;
@@ -56,7 +64,7 @@ export async function pushToDevices(db: SupabaseClient<Database>, devices: Devic
           vapidDetails: cfg,
           TTL: 60 * 60 * 12,
           urgency,
-          topic: content.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || undefined,
+          topic: pushTopic(content.tag),
           timeout: 8000,
         });
       } catch (e) {

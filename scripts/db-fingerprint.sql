@@ -46,6 +46,8 @@ with items as (
   union all
   select 'indexes', schemaname || '.' || indexname, indexdef from pg_indexes where schemaname in ('public', 'private')
   union all
+  select 'views', schemaname || '.' || viewname, regexp_replace(definition, '\s+', ' ', 'g') from pg_views where schemaname in ('public', 'private', 'overview')
+  union all
   select 'enums', t.oid::regtype::text, string_agg(e.enumlabel, ',' order by e.enumsortorder)
   from pg_type t join pg_enum e on e.enumtypid = t.oid join pg_namespace n on n.oid = t.typnamespace where n.nspname in ('public', 'private') group by t.oid
   union all

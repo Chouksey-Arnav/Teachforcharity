@@ -8,6 +8,7 @@ import { emailProvider } from "@/lib/email/provider";
 import { SITE } from "@/lib/site";
 import { adminPasswordSource } from "@/lib/admin/gate";
 import { missingAdminDbUpdates } from "@/lib/admin/setup";
+import { getDataChecks } from "@/lib/admin/data-checks";
 import { senderInfo } from "@/lib/email/sender";
 
 export const metadata: Metadata = { title: "Settings & health" };
@@ -39,12 +40,13 @@ const set = (k: string) => Boolean(process.env[k]?.trim());
 
 export default async function SettingsPage() {
   const db = await adminDb();
-  const [{ data: h }, { data: partners }, { data: reviewers }, { data: http }, missingUpdates] = await Promise.all([
+  const [{ data: h }, { data: partners }, { data: reviewers }, { data: http }, missingUpdates, checks] = await Promise.all([
     db.rpc("admin_health"),
     db.from("partners").select("*").order("created_at"),
     db.from("profiles").select("id, full_name, email, role").in("role", ["reviewer", "admin"]).order("role"),
     db.rpc("admin_cron_http"),
     db.auth.getSession().then(({ data }) => missingAdminDbUpdates(data.session?.access_token)),
+    getDataChecks(),
   ]);
   // pg_cron marks a run "succeeded" once the request is queued; this is what the app actually answered.
   const admins = (reviewers ?? []).filter((r) => r.role === "admin");
@@ -152,6 +154,19 @@ export default async function SettingsPage() {
           <p className="mt-3 text-xs text-muted">Values are never shown here — only whether each one is set. Database extensions: {health.extensions.join(", ")}.</p>
         </Panel>
       </div>
+
+      <Panel id="data" title="Data checks" className="mt-4">
+        {checks ? (
+          <ul className="divide-y divide-line">
+            {checks.map((c) => (
+              <Check key={c.key} ok={c.ok && c.key !== "test_profiles"} warn={c.key === "test_profiles"} label={c.label} detail={c.note ?? undefined} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-clay-700">The checks couldn’t run. Reload the page to try again.</p>
+        )}
+        <p className="mt-3 text-xs text-muted">Run against the live database each time this page or Home loads. If one fails, it also shows in To do on Home.</p>
+      </Panel>
 
       <Panel title="Admins" className="mt-4">
         <p className="mb-4 text-sm text-muted">

@@ -76,6 +76,15 @@ export function missing(t: BoardTutor): string[] {
   ];
 }
 
+/** Where a tutor's parent stands. "remind" is the only one an admin can email about; the database enforces the same rule. */
+export type ParentStep = "approved" | "remind" | "no_email" | "stopped";
+export function parentStep(t: Pick<BoardTutor, "status" | "parent_approved" | "parent_email">): ParentStep {
+  if (t.parent_approved) return "approved";
+  // Paused with no approval: the parent said no, or took it back. They aren't chased.
+  if (t.status !== "pending") return "stopped";
+  return t.parent_email ? "remind" : "no_email";
+}
+
 /** Tutors who aren't live, those ready to approve first. */
 export function approvals(b: Board): BoardTutor[] {
   return b.tutors.filter((t) => t.status !== "active").sort((x, y) => missing(x).length - missing(y).length || x.joined.localeCompare(y.joined));
