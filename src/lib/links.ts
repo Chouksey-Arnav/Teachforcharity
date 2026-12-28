@@ -11,7 +11,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const LESSON_LINK_DAYS = 30;
 /** As long as the database keeps a request open (private.request_open). */
 const REQUEST_LINK_DAYS = 14;
-type Purpose = "confirm" | "request";
+/** Long enough to look back at what happened; the question itself closes much sooner. */
+const ANSWER_LINK_DAYS = 14;
+/** Whose link it is. "guardian" is the parent of a student who has their own account. */
+export type AnswerSide = "family" | "tutor" | "guardian";
+const SIDES: AnswerSide[] = ["family", "tutor", "guardian"];
+type Purpose = "confirm" | "request" | `answer-${AnswerSide}`;
 
 function key(): string | null {
   const k = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -56,3 +61,18 @@ export function verifyLessonToken(token: string, now = Date.now()): LessonTokenC
 /** A token for answering one tutor's request to teach a student. */
 export const signRequestToken = (requestId: string, now = Date.now()) => sign("request", requestId, REQUEST_LINK_DAYS, now);
 export const verifyRequestToken = (token: string, now = Date.now()) => verify("request", token, now);
+
+/** A token for one side of one lesson: answer a request, or a request to move it. */
+export const signAnswerToken = (sessionId: string, side: AnswerSide, now = Date.now()) => sign(`answer-${side}`, sessionId, ANSWER_LINK_DAYS, now);
+
+export type AnswerTokenCheck = { ok: true; id: string; side: AnswerSide } | { ok: false; reason: "invalid" | "expired" };
+
+/** The side is part of the signature, so it can't be changed: only one of the three can match. */
+export function verifyAnswerToken(token: string, now = Date.now()): AnswerTokenCheck {
+  for (const side of SIDES) {
+    const c = verify(`answer-${side}`, token, now);
+    if (c.ok) return { ok: true, id: c.id, side };
+    if (c.reason === "expired") return c;
+  }
+  return { ok: false, reason: "invalid" };
+}

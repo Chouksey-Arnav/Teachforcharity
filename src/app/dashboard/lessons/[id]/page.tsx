@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowRight, CalendarDays, ListChecks } from "lucide-react";
 import { requireViewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getMyPractice, getMySessions } from "@/lib/data";
+import { getMyPractice, getMySessions, markLessonSeen } from "@/lib/data";
 import { easternDate } from "@/lib/practice";
 import { formatDate, formatTime, formatWhen } from "@/lib/time";
 import { BackLink } from "@/components/dashboard/back-link";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { LessonCard } from "@/components/dashboard/lesson-card";
+import { AnswerLesson, SuggestTime } from "@/components/dashboard/answer-lesson";
+import { LessonFacts } from "@/components/dashboard/lesson-question";
+import { LinkButton } from "@/components/ui/button";
+import { questionFromSession } from "@/lib/lesson-question";
+import { signAnswerToken } from "@/lib/links";
 import { PracticeBoard } from "@/components/dashboard/practice-board";
 import { PracticeComposer } from "@/components/dashboard/practice-fields";
 import { Card } from "@/components/ui/card";
@@ -55,9 +60,17 @@ export default async function LessonPage({ params }: PageProps<"/dashboard/lesso
     getMyPractice(supabase, { sessionId: id }),
     supabase.rpc("lesson_timeline", { p_session: id }),
     supabase.rpc("lesson_attendance", { p_session: id }),
+    // However they got here (a notification, an email), the alert about this lesson is seen.
+    markLessonSeen(supabase, id),
   ]);
   const s = all.find((x) => x.id === id);
-  if (!s) notFound();
+  if (!s) {
+    // A later week of a request that's answered as a whole: its first waiting week asks the question.
+    const { data: week } = await supabase.from("sessions").select("series_id").eq("id", id).maybeSingle();
+    const first = week?.series_id ? all.find((x) => x.series_id === week.series_id && x.status === "pending") : undefined;
+    if (first) redirect(`/dashboard/lessons/${first.id}`);
+    notFound();
+  }
   const isTutor = s.my_side === "tutor";
   const other = isTutor ? s.student_name : s.tutor_name;
   const next = all
@@ -71,6 +84,44 @@ export default async function LessonPage({ params }: PageProps<"/dashboard/lesso
     { who: isTutor ? other : "You", at: opened?.[0]?.family_joined_at },
   ].filter((j) => j.at);
   const nextDate = next ? easternDate(0, new Date(next.start_at)) : null;
+  const back = <BackLink href="/dashboard/lessons" label="Lessons" />;
+
+  // Something to answer: ask that, and only that, with the buttons right there.
+  const q = questionFromSession(s, viewer.profile.account_kind === "student");
+  const token = q && signAnswerToken(s.id, s.my_side);
+  const question = q && token && (
+    <div className="max-w-xl">
+      <LessonFacts q={q} side={s.my_side} />
+      <div className="mt-5">
+        <AnswerLesson
+          token={token}
+          question={q.question!}
+          start={q.question === "move" ? q.move_start_at! : q.start_at}
+          minutes={q.question === "move" ? (q.move_minutes ?? q.minutes) : q.minutes}
+        />
+      </div>
+    </div>
+  );
+  if (question && q.question === "lesson")
+    return (
+      <>
+        {back}
+        <PageHeader title={q.weeks > 1 ? "Confirm these lessons?" : "Confirm this lesson?"} />
+        {question}
+        <div className="max-w-xl">
+          <SuggestTime s={s} />
+        </div>
+      </>
+    );
+  // The other questions a lesson can ask are on its card; the title asks them in words.
+  const asks = question
+    ? "Move this lesson?"
+    : s.awaiting_me && ended
+      ? isTutor
+        ? `Did your lesson with ${other} happen?`
+        : `Was ${other} at the lesson?`
+      : null;
+  const retry = s.status === "declined" || s.status === "expired" || s.status === "cancelled";
 
   return (
     <>
@@ -78,14 +129,25 @@ export default async function LessonPage({ params }: PageProps<"/dashboard/lesso
       <PageHeader
         eyebrow={formatDate(s.start_at)}
         title={
-          <>
-            {s.subject_name} with <em>{isTutor ? s.student_name : s.tutor_name}</em>
-          </>
+          asks ?? (
+            <>
+              {s.subject_name} with <em>{isTutor ? s.student_name : s.tutor_name}</em>
+            </>
+          )
         }
         description={`${formatTime(s.start_at)}–${formatTime(s.end_at)} ET · ${s.duration_minutes} minutes`}
       />
 
-      <LessonCard s={s} />
+      {question && <div className="mb-8">{question}</div>}
+      <LessonCard s={s} asked={Boolean(question)} />
+      {retry && (
+        <LinkButton
+          href={isTutor ? `/dashboard/my-students/${s.student_id}` : `/dashboard/tutors/${s.tutor_id}?student=${s.student_id}&subject=${s.subject_id}#book`}
+          className="mt-4"
+        >
+          Pick another time
+        </LinkButton>
+      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.25fr]">
         <Card className="h-fit p-5 sm:p-6">

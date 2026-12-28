@@ -2821,6 +2821,10 @@ export type Database = {
         Args: { p_happened: boolean; p_note?: string; p_session: string }
         Returns: Database["public"]["Enums"]["session_status"]
       }
+      answer_lesson_by_link: {
+        Args: { p_accept: boolean; p_minutes: number; p_question: string; p_session: string; p_side: string; p_start: string }
+        Returns: string
+      }
       confirm_session_by_link: {
         Args: { p_happened: boolean; p_note?: string; p_session: string }
         Returns: Database["public"]["Enums"]["session_status"]
@@ -2910,6 +2914,7 @@ export type Database = {
       join_lesson: { Args: { p_session: string }; Returns: string }
       leave_interest_list: { Args: { p_token: string }; Returns: boolean }
       lesson_for_link: { Args: { p_session: string }; Returns: Json }
+      lesson_question: { Args: { p_session: string; p_side: string }; Returns: Json }
       lesson_attendance: {
         Args: { p_session: string }
         Returns: {

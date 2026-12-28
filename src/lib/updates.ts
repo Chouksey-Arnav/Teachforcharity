@@ -59,8 +59,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (v: unknown) => (UUID.test(s(v)) ? s(v) : "");
 const plural = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
 const weekly = (p: P) => n(p.weeks) > 1;
-const lessonHref = (p: P) => (id(p.session_id) ? `/dashboard/lessons?focus=${id(p.session_id)}` : "/dashboard/lessons");
-const ACTION = "/dashboard/lessons?tab=action";
+/** The lesson's own page, which asks the question when there's one to answer. */
+const lessonHref = (p: P, tab = "") => (id(p.session_id) ? `/dashboard/lessons/${id(p.session_id)}` : `/dashboard/lessons${tab}`);
+const answerHref = (p: P) => lessonHref(p, "?tab=action");
 const joinDot = (...parts: string[]) => parts.filter(Boolean).join(" · ");
 
 export const AREA_LABEL: Record<UpdateArea, string> = {
@@ -136,7 +137,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
           ? `${s(p.tutor_name) || "A tutor"} wants to teach you ${weekly(p) ? "every week" : "a lesson"}`
           : `${s(p.tutor_name) || "A tutor"} proposed ${weekly(p) ? "weekly lessons" : "a lesson"} for ${student}`,
         detail: joinDot(subject, when, "Nothing is booked until you say yes"),
-        href: ACTION,
+        href: answerHref(p),
         cta: "Answer",
         icon: "calendar",
         tone: "action",
@@ -145,7 +146,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: `${student} wants ${weekly(p) ? `weekly ${subject} lessons` : `a ${subject} lesson`}`,
         detail: joinDot(when, n(p.minutes) ? `${n(p.minutes)} min` : "", "Accept, suggest a time, or decline"),
-        href: ACTION,
+        href: answerHref(p),
         cta: "Answer",
         icon: "calendar",
         tone: "action",
@@ -154,7 +155,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: `${other || "They"} suggested a different time`,
         detail: joinDot(subject, when),
-        href: ACTION,
+        href: answerHref(p),
         cta: "Answer",
         icon: "calendar",
         tone: "action",
@@ -177,8 +178,8 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: p.waiting_on_you ? "A request ran out of time" : `No answer from ${other || "them"} in time`,
         detail: joinDot(subject, when, viewer.role === "tutor" ? "Nothing was booked" : "Nothing was booked. Pick another time"),
-        href: viewer.role === "tutor" ? "/dashboard/lessons?tab=history" : "/dashboard/tutors",
-        cta: viewer.role === "tutor" ? "See lessons" : "Find a time",
+        href: lessonHref(p, "?tab=history"),
+        cta: viewer.role === "tutor" ? "See lesson" : "Pick another time",
         icon: "clock",
         tone: "bad",
       };
@@ -186,7 +187,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: p.move ? `${other || "They"} asked to move a lesson` : `${other || "Someone"} is waiting for your answer`,
         detail: joinDot(subject, when, s(p.respond_by) ? `Answer by ${s(p.respond_by)}` : ""),
-        href: ACTION,
+        href: answerHref(p),
         cta: "Answer",
         icon: "clock",
         tone: "action",
@@ -194,7 +195,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
     case "session_moved": {
       const outcome = s(p.outcome);
       return outcome === "requested"
-        ? { title: `${other || "They"} asked to move a lesson`, detail: joinDot(subject, `To ${when}`, "It stays at the old time unless you say yes"), href: ACTION, cta: "Answer", icon: "calendar", tone: "action" }
+        ? { title: `${other || "They"} asked to move a lesson`, detail: joinDot(subject, `To ${when}`, "It stays at the old time unless you say yes"), href: answerHref(p), cta: "Answer", icon: "calendar", tone: "action" }
         : outcome === "declined" || outcome === "expired"
           ? { title: "Lesson time stays the same", detail: joinDot(subject, s(p.from) ? `Still ${s(p.from)}` : ""), href: lessonHref(p), cta: "See lesson", icon: "calendar", tone: "neutral" }
           : { title: `Lesson moved to ${when}`, detail: joinDot(subject, s(p.from) ? `Was ${s(p.from)}` : ""), href: lessonHref(p), cta: "See lesson", icon: "check", tone: "good" };
@@ -230,8 +231,8 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: `${other || "The tutor"} couldn’t take that time`,
         detail: joinDot(subject, when, s(p.reason) ? `“${s(p.reason)}”` : "Try another time"),
-        href: "/dashboard/tutors",
-        cta: "Find a time",
+        href: lessonHref(p, "?tab=history"),
+        cta: viewer.role === "tutor" ? "See lesson" : "Pick another time",
         icon: "x",
         tone: "bad",
       };
@@ -240,8 +241,8 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: many ? `${n(p.count)} lessons were cancelled` : "A lesson was cancelled",
         detail: joinDot(subject, when, other ? `By ${other}` : "", s(p.reason) ? `“${s(p.reason)}”` : ""),
-        href: "/dashboard/lessons",
-        cta: "See lessons",
+        href: many ? "/dashboard/lessons" : lessonHref(p),
+        cta: many ? "See lessons" : "See lesson",
         icon: "x",
         tone: "bad",
       };
@@ -251,7 +252,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: viewer.isStudent ? `Was ${other || "your tutor"} at your lesson?` : `Did ${student}’s lesson happen?`,
         detail: "One tap. It’s how the tutor’s volunteer hours count.",
-        href: ACTION,
+        href: answerHref(p),
         cta: "Answer",
         icon: "check",
         tone: "action",
@@ -260,7 +261,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: `Log your lesson with ${student}`,
         detail: joinDot(subject, when, "Hours count after you log it"),
-        href: ACTION,
+        href: answerHref(p),
         cta: "Log it",
         icon: "clock",
         tone: "action",
@@ -293,7 +294,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
       return {
         title: `${s(p.tutor_name) || "A tutor"} wants to teach ${viewer.isStudent ? "you" : student}`,
         detail: joinDot(subject, s(p.note) ? `“${s(p.note)}”` : "See who they are, then say yes or not now"),
-        href: "/dashboard#requests",
+        href: id(p.request_id) ? `/dashboard/requests/${id(p.request_id)}` : "/dashboard#requests",
         cta: "Answer",
         icon: "hand",
         tone: "action",

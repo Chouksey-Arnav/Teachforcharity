@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, Check, MessageSquareLock, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/admin";
+import { signAnswerToken } from "@/lib/links";
+import type { LessonQuestion } from "@/lib/lesson-question";
+import { LinkButton } from "@/components/ui/button";
 import { Badge, sessionTone } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
 import { goalLabel, interestLabel, LEVEL_INFO, SESSION_STATUS_LABEL, type Level } from "@/lib/constants";
@@ -69,6 +73,18 @@ export default async function GuardianPage({ params }: PageProps<"/guardian/[tok
 
   const s = d.student;
   const name = s.first_name;
+  // Lessons waiting for an answer: the parent of a student with their own account can answer too.
+  const db = createServiceClient();
+  const waiting = db
+    ? (
+        await Promise.all(
+          d.lessons
+            .filter((l) => (l.status === "pending" || l.status === "scheduled") && Date.parse(l.start_at) > Date.now())
+            .map(async (l) => (await db.rpc("lesson_question", { p_session: l.id, p_side: "guardian" })).data as unknown as LessonQuestion | null),
+        )
+      ).filter((q) => q?.question)
+    : [];
+  const asking = new Map(waiting.map((q) => [q!.id, q!]));
   const { data: staffMessages } = await supabase.rpc("guardian_comms", { p_token: token });
 
   return (
@@ -163,7 +179,13 @@ export default async function GuardianPage({ params }: PageProps<"/guardian/[tok
                         {formatWhen(l.start_at)} · {l.minutes} min
                       </p>
                     </div>
-                    <Badge tone={sessionTone(l.status)}>{SESSION_STATUS_LABEL[l.status] ?? l.status}</Badge>
+                    {asking.has(l.id) ? (
+                      <LinkButton href={`/lesson/${encodeURIComponent(signAnswerToken(l.id, "guardian") ?? "")}`} size="sm">
+                        {asking.get(l.id)!.question === "move" ? "Move or keep" : "Confirm or decline"}
+                      </LinkButton>
+                    ) : (
+                      <Badge tone={sessionTone(l.status)}>{SESSION_STATUS_LABEL[l.status] ?? l.status}</Badge>
+                    )}
                   </li>
                 ))}
               </ul>

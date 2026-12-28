@@ -9,7 +9,7 @@ import { sendMessage, markThreadRead } from "@/app/actions/messages";
 import { acceptMessagingTerms } from "@/app/actions/profile";
 import { MESSAGE_MAX, messageViolation } from "@/lib/moderation";
 import { easternDateOffset, easternParts, formatDate, formatTime } from "@/lib/time";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/cn";
@@ -20,6 +20,8 @@ interface Msg {
   kind: "template" | "custom" | "system";
   body: string;
   created_at: string;
+  /** The lesson a program line is about. */
+  session_id?: string | null;
   /** Shown right away while the server saves it. */
   sending?: boolean;
 }
@@ -47,6 +49,7 @@ export function Conversation({
   paused,
   ended = false,
   studentAccount,
+  asking = [],
 }: {
   threadId: string;
   me: string;
@@ -61,6 +64,8 @@ export function Conversation({
   /** The match ended: the conversation can be read but not added to. */
   ended?: boolean;
   studentAccount?: boolean;
+  /** Lessons waiting for this person's answer. */
+  asking?: string[];
 }) {
   const [messages, setMessages] = useState<Msg[]>(initial);
   const [shown, addSending] = useOptimistic(messages, (cur: Msg[], m: Msg) => [...cur, m]);
@@ -149,6 +154,8 @@ export function Conversation({
     });
   };
   const talked = shown.some((m) => m.kind !== "system");
+  // The newest line about a lesson carries its question; older ones just open the lesson.
+  const newestAbout = new Map(shown.map((m) => [m.session_id, m.id]));
 
   let lastDay = "";
   return (
@@ -188,7 +195,24 @@ export function Conversation({
                     <span className="h-px flex-1 bg-line" />
                   </div>
                 )}
-                {m.kind === "system" ? (
+                {m.kind === "system" && m.session_id ? (
+                  <Link
+                    href={`/dashboard/lessons/${m.session_id}`}
+                    className="group mx-auto flex max-w-md items-start gap-2 rounded-xl bg-paper-2/70 px-3 py-2 text-[12px] leading-snug text-ink-2 transition hover:bg-paper-2 sm:text-[12.5px]"
+                  >
+                    <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-pine-700" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      {/* The database's older wording sends people to a menu; the line itself is the way there now. */}
+                      {m.body.replace(/ Accept, decline or suggest another time under Lessons\.$/, "")}
+                      {asking.includes(m.session_id) && newestAbout.get(m.session_id) === m.id ? (
+                        <span className={buttonClass("primary", "sm", "mt-2 flex w-fit")}>Confirm or decline</span>
+                      ) : (
+                        <span className="ml-1 whitespace-nowrap font-semibold text-ink underline decoration-ink/25 underline-offset-2 group-hover:decoration-ink">See lesson</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-[10px] text-faint">{formatTime(m.created_at)}</span>
+                  </Link>
+                ) : m.kind === "system" ? (
                   <div className="mx-auto flex max-w-md items-start gap-2 rounded-xl bg-paper-2/70 px-3 py-2 text-[12px] leading-snug text-ink-2 sm:text-[12.5px]">
                     <CalendarDays className="mt-0.5 size-3.5 shrink-0 text-pine-700" aria-hidden />
                     <span className="flex-1">{m.body}</span>

@@ -83,6 +83,8 @@ const respondSchema = z.object({
   date: z.string().optional(),
   time: z.string().optional(),
   minutes: z.coerce.number().optional(),
+  /** Accepting: the time on the person's screen. */
+  shownStart: z.string().optional(),
   note,
 });
 
@@ -99,6 +101,14 @@ export async function respondLesson(input: z.input<typeof respondSchema>): Promi
     start = slot.iso;
   }
   const supabase = await createClient();
+  if (p.data.action === "accept" && p.data.shownStart) {
+    // Nobody confirms a time they haven't seen: a parent or another tab may have changed it since.
+    const { data: now } = await supabase.from("sessions").select("start_at").eq("id", p.data.sessionId).maybeSingle();
+    if (now && Date.parse(now.start_at) !== Date.parse(p.data.shownStart)) {
+      revalidatePath("/dashboard", "layout");
+      return { ok: false, error: { message: "The time changed since you opened this. Please check the new time, then answer.", code: "CHANGED" } };
+    }
+  }
   const { error } = await supabase.rpc("respond_session", {
     p_session: p.data.sessionId,
     p_action: p.data.action,

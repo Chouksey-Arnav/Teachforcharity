@@ -170,7 +170,7 @@ try {
   expect((await sql(`select count(*) from sessions s join profiles p on p.id = s.family_id where p.email = '${FAMILY}'`)) === "1", "a double tap booked twice");
   if ((await sql(`select status from sessions s join profiles p on p.id = s.family_id where p.email = '${FAMILY}'`)) === "pending") {
     await tut.goto(`${BASE}/dashboard/lessons?tab=action`);
-    await tut.locator("article", { hasText: "Leo" }).getByRole("button", { name: "Accept" }).click();
+    await tut.locator("article", { hasText: "Leo" }).getByRole("button", { name: "Confirm" }).click();
     await tut.getByText("Booked!").waitFor();
   }
   expect((await sql(`select status from sessions s join profiles p on p.id = s.family_id where p.email = '${FAMILY}'`)) === "scheduled", "the first lesson isn't booked");
@@ -186,7 +186,7 @@ try {
   await tut.getByRole("button", { name: "Send proposal" }).click();
   await waitForEmail(FAMILY, /Maya R\. proposed/);
   await phone.goto(`${BASE}/dashboard/lessons?tab=action`);
-  await phone.locator("article", { hasText: "suggested this time" }).getByRole("button", { name: "Accept" }).click();
+  await phone.locator("article", { hasText: "suggested this time" }).getByRole("button", { name: "Confirm" }).click();
   await phone.getByText("Booked!").waitFor();
   expect((await sql(`select count(*) from sessions s join profiles p on p.id = s.family_id where p.email = '${FAMILY}' and s.status = 'scheduled'`)) === "2", "the proposal isn't booked");
   step("the tutor proposes a second time and the family accepts it");

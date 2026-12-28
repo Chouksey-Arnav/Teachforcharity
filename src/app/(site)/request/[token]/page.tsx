@@ -43,7 +43,7 @@ function Shell({ title, children }: { title: ReactNode; children: ReactNode }) {
  * Opened from the "a tutor would like to teach you" email. Viewing the page
  * changes nothing (email scanners open links); answering takes a button press.
  */
-export default async function TutorRequestPage({ params }: PageProps<"/request/[token]">) {
+export default async function TutorRequestPage({ params, searchParams }: PageProps<"/request/[token]">) {
   const token = decodeURIComponent((await params).token);
   const check = verifyRequestToken(token);
   const db = createServiceClient();
@@ -58,13 +58,16 @@ export default async function TutorRequestPage({ params }: PageProps<"/request/[
       </Shell>
     );
 
-  const who = r.self ? "you" : r.student_name;
+  // Wording only: the parent of a student with their own account gets the same link and buttons.
+  const parent = r.self && (await searchParams).for === "parent";
+  const self = r.self && !parent;
+  const who = self ? "you" : r.student_name;
   return (
     <Shell
       title={
         r.state === "accepted" ? (
           <>
-            {r.tutor_name} is {r.self ? "your" : `${r.student_name}’s`} <em>tutor</em>
+            {r.tutor_name} is {self ? "your" : `${r.student_name}’s`} <em>tutor</em>
           </>
         ) : (
           <>
@@ -99,11 +102,13 @@ export default async function TutorRequestPage({ params }: PageProps<"/request/[
       ) : r.state === "accepted" ? (
         <>
           <Notice tone="success" className="mt-6" title="You’re all set">
-            Pick a time that works for the first lesson, or say hello first. {r.tutor_name} knows you said yes.
+            {parent ? `${r.student_name} can pick a first lesson time now.` : "Pick a time that works for the first lesson, or say hello first."} {r.tutor_name} knows the answer is yes.
           </Notice>
-          <LinkButton href={`/dashboard/tutors/${r.tutor_id}?student=${r.student_id}&subject=${r.subject_id}`} size="lg" className="mt-5">
-            Pick a first lesson time
-          </LinkButton>
+          {!parent && (
+            <LinkButton href={`/dashboard/tutors/${r.tutor_id}?student=${r.student_id}&subject=${r.subject_id}`} size="lg" className="mt-5">
+              Pick a first lesson time
+            </LinkButton>
+          )}
         </>
       ) : (
         <Notice tone="info" className="mt-6" title={r.state === "declined" ? "You said not now" : "This request is closed"}>

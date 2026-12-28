@@ -31,7 +31,8 @@ function useNow(intervalMs = 30000) {
   return now;
 }
 
-export function LessonCard({ s, focus }: { s: MySession; focus?: boolean }) {
+/** `asked`: the page already asks this lesson’s open question above the card, so the card doesn’t repeat it. */
+export function LessonCard({ s, focus, asked = false }: { s: MySession; focus?: boolean; asked?: boolean }) {
   const now = useNow();
   const [panel, setPanel] = useState<Panel>(null);
   const [note, setNote] = useState("");
@@ -87,6 +88,7 @@ export function LessonCard({ s, focus }: { s: MySession; focus?: boolean }) {
   }
   const moveAsked = s.status === "scheduled" && Boolean(s.move_start_at);
   const moveForMe = moveAsked && s.move_proposed_by !== s.my_side;
+  const showMove = moveAsked && !(moveForMe && asked);
   // Moving is for lessons at least 2 hours away (after that, a message or cancelling is clearer).
   const canMove = s.status === "scheduled" && start_ - now > 2 * 3600000;
   const badge = lessonBadge(s, now);
@@ -137,7 +139,7 @@ export function LessonCard({ s, focus }: { s: MySession; focus?: boolean }) {
             </p>
           )}
           {statusLine && <p className="mt-2 text-[13.5px] text-ink-2">{statusLine}</p>}
-          {moveAsked && s.move_start_at && (
+          {showMove && s.move_start_at && (
             <p className={cn("mt-2 flex items-start gap-1.5 rounded-lg px-3 py-2 text-[13.5px]", moveForMe ? "bg-brass-100/70 text-ink" : "bg-paper-2 text-ink-2")}>
               <CalendarClock className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
@@ -198,7 +200,7 @@ export function LessonCard({ s, focus }: { s: MySession; focus?: boolean }) {
               pending={pending && panel === null}
               onClick={() =>
                 run(async () => {
-                  const r = await respondLesson({ sessionId: s.id, action: "accept" });
+                  const r = await respondLesson({ sessionId: s.id, action: "accept", shownStart: s.start_at });
                   // Accepting moves the lesson out of "Needs you", which unmounts this card and its message,
                   // so Lessons shows "Booked!" instead (and the card doesn't repeat it if it survives).
                   if (!r?.ok) return r;
@@ -207,7 +209,7 @@ export function LessonCard({ s, focus }: { s: MySession; focus?: boolean }) {
                 })
               }
             >
-              <CheckCircle2 className="size-4" /> Accept
+              <CheckCircle2 className="size-4" /> Confirm
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setPanel(panel === "counter" ? null : "counter")}>
               <ArrowRightLeft className="size-4" /> Suggest another time
@@ -222,7 +224,7 @@ export function LessonCard({ s, focus }: { s: MySession; focus?: boolean }) {
             Withdraw request
           </Button>
         )}
-        {moveForMe && (
+        {moveForMe && !asked && (
           <>
             {/* Answering moves the lesson out of "Needs you", unmounting this card, so the confirmation shows at the top of Lessons. */}
             <Button
@@ -461,7 +463,7 @@ export function LessonCard({ s, focus }: { s: MySession; focus?: boolean }) {
  * times, nothing that clashes, enough notice), says before you tap whether it
  * happens straight away or gets asked, and keeps "any time" as a fallback.
  */
-function NewTimePanel({
+export function NewTimePanel({
   s,
   purpose,
   isWeekly,

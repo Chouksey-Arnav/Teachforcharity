@@ -41,7 +41,13 @@ describe("pushContent", () => {
     expect(pushContent("tutor_request", { tutor_name: "Maya R.", guardian: true })).toBeNull();
     expect(pushContent("match_made", { role: "tutor", student_name: "Leo", subject: "Clarinet", thread_id: sid })!.url).toBe(`/dashboard/messages/${sid}`);
     expect(pushContent("match_made", { role: "guardian" })).toBeNull();
-    expect(pushContent("session_proposed", { subject: "Clarinet", tutor_name: "Maya R.", when: "Thu" })!).toMatchObject({ title: "Clarinet lesson proposed", body: "Maya R. · Thu. Tap to accept or suggest a time." });
+    expect(pushContent("session_proposed", { subject: "Clarinet", tutor_name: "Maya R.", when: "Thu" })!).toMatchObject({ title: "Clarinet lesson proposed", body: "Maya R. · Thu. Tap to confirm or decline." });
+    expect(ask.url).toBe(`/dashboard/requests/${sid}`);
+  });
+
+  it("opens the exact lesson, never a list to search", () => {
+    for (const t of ["session_proposed", "session_requested", "session_countered", "session_booked", "session_moved", "session_declined", "session_cancelled", "session_reminder", "session_confirm_request", "log_reminder"])
+      expect(pushContent(t, { session_id: sid })!.url, t).toBe(`/dashboard/lessons/${sid}`);
   });
 
   it("skips emails that aren't for the device's owner, and non-urgent ones", () => {

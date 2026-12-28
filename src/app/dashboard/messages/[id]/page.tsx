@@ -9,6 +9,8 @@ import { Conversation } from "./conversation";
 import { PANE } from "./pane";
 import { contactLabel, getMySessions, getStudentKinds } from "@/lib/data";
 import { formatTime, formatWhen } from "@/lib/time";
+import { questionFromSession } from "@/lib/lesson-question";
+import { buttonClass } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Conversation" };
 
@@ -22,7 +24,7 @@ export default async function ThreadPage({ params }: PageProps<"/dashboard/messa
   const side: "family" | "tutor" = thread.tutor_id === viewer.id ? "tutor" : "family";
 
   const [{ data: messages }, { data: templates }, config, threads, kinds, upcoming] = await Promise.all([
-    supabase.from("messages").select("id, sender_id, kind, body, created_at").eq("thread_id", id).order("created_at", { ascending: true }).limit(300),
+    supabase.from("messages").select("id, sender_id, kind, body, created_at, session_id").eq("thread_id", id).order("created_at", { ascending: true }).limit(300),
     supabase.from("message_templates").select("key, label, body, audience").in("audience", [side, "both"]).order("sort_order"),
     getPublicConfig(),
     supabase.rpc("my_threads"),
@@ -43,6 +45,10 @@ export default async function ThreadPage({ params }: PageProps<"/dashboard/messa
   const termsOk = viewer.profile.messaging_terms_version === config?.messaging_terms_version;
   const next = upcoming.find((s) => s.tutor_id === thread.tutor_id && s.student_id === thread.student_id && s.status === "scheduled");
   const pendingReq = upcoming.find((s) => s.tutor_id === thread.tutor_id && s.student_id === thread.student_id && s.status === "pending");
+  // Waiting for this person comes first: a booked lesson must never hide a question.
+  const asking = upcoming.filter((s) => s.tutor_id === thread.tutor_id && s.student_id === thread.student_id && questionFromSession(s, studentAccount));
+  const ask = asking[0];
+  const about = ask ?? next ?? pendingReq;
   const subtitle =
     side === "family" ? (studentAccount ? "Your tutor" : `Tutor for ${meta?.student_name ?? "your student"}`) : contact.sub;
   const profileHref = side === "family" ? (ended ? "/dashboard" : `/dashboard/tutors/${thread.tutor_id}?student=${thread.student_id}`) : `/dashboard/my-students/${thread.student_id}`;
@@ -75,24 +81,28 @@ export default async function ThreadPage({ params }: PageProps<"/dashboard/messa
           </Link>
         )}
       </header>
-      {(next || pendingReq) && (
+      {about && (
         <Link
-          href={`/dashboard/lessons?focus=${(next ?? pendingReq)!.id}`}
+          href={`/dashboard/lessons/${about.id}`}
           className="flex items-center gap-2 border-b border-line bg-pine-50/70 px-4 py-2 text-[13px] text-pine-800 hover:bg-pine-50 sm:px-5"
         >
           <CalendarClock className="size-4 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1 truncate">
-            {next ? (
+            {ask ? (
+              <>
+                {ask.status === "scheduled" ? "Move to" : "Confirm"} <strong className="font-semibold">{formatWhen(ask.status === "scheduled" ? ask.move_start_at! : ask.start_at)}</strong>?
+              </>
+            ) : next ? (
               <>
                 Next lesson: <strong className="font-semibold">{formatWhen(next.start_at)}</strong> – {formatTime(next.end_at)} ET
               </>
             ) : (
               <>
-                Request {pendingReq!.awaiting_me ? "waiting for you" : "pending"}: <strong className="font-semibold">{formatWhen(pendingReq!.start_at)}</strong>
+                Request pending: <strong className="font-semibold">{formatWhen(pendingReq!.start_at)}</strong>
               </>
             )}
           </span>
-          <span className="shrink-0 font-medium underline-offset-2 hover:underline">View</span>
+          {ask ? <span className={buttonClass("primary", "sm")}>Answer</span> : <span className="shrink-0 font-medium underline-offset-2 hover:underline">View</span>}
         </Link>
       )}
       <Conversation
@@ -108,6 +118,7 @@ export default async function ThreadPage({ params }: PageProps<"/dashboard/messa
         paused={paused}
         ended={ended}
         studentAccount={studentAccount}
+        asking={asking.map((s) => s.id)}
       />
     </div>
   );

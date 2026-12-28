@@ -114,7 +114,7 @@ try {
 
   // ---- The other side accepts; both sides see it ----
   await tutor.goto(`${BASE}/dashboard/lessons?tab=action`);
-  await tutor.locator("article", { hasText: "Nia" }).getByRole("button", { name: "Accept" }).click();
+  await tutor.locator("article", { hasText: "Nia" }).getByRole("button", { name: "Confirm" }).click();
   await tutor.getByText("Booked!").waitFor();
   await page.goto(`${BASE}/dashboard/lessons?tab=upcoming`);
   await page.locator("article", { hasText: "Maya" }).getByText(/Join opens/).waitFor();

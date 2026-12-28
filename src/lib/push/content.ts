@@ -18,8 +18,8 @@ export interface PushContent {
 type Payload = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 80) : typeof v === "number" ? String(v) : "");
 const uuid = /^[0-9a-f-]{36}$/;
-const LESSONS_ACTION = "/dashboard/lessons?tab=action";
-const lessonUrl = (p: Payload, tab = "upcoming") => (uuid.test(s(p.session_id)) ? `/dashboard/lessons?focus=${s(p.session_id)}` : `/dashboard/lessons?tab=${tab}`);
+/** The lesson's own page, which asks the question when there's one to answer. */
+const lessonUrl = (p: Payload, tab = "upcoming") => (uuid.test(s(p.session_id)) ? `/dashboard/lessons/${s(p.session_id)}` : `/dashboard/lessons?tab=${tab}`);
 const weekly = (p: Payload) => Number(p.weeks) > 1;
 
 export function pushContent(template: string, p: Payload): PushContent | null {
@@ -53,7 +53,7 @@ export function pushContent(template: string, p: Payload): PushContent | null {
       return {
         title: `${s(p.tutor_name) || "A tutor"} wants to teach ${p.self ? "you" : s(p.student_name)}`,
         body: `${s(p.subject)}. Tap to see who they are and answer.`,
-        url: "/dashboard#requests",
+        url: uuid.test(s(p.request_id)) ? `/dashboard/requests/${s(p.request_id)}` : "/dashboard#requests",
         tag: `ask:${s(p.request_id)}`,
       };
     case "match_made":
@@ -64,26 +64,26 @@ export function pushContent(template: string, p: Payload): PushContent | null {
             url: uuid.test(s(p.thread_id)) ? `/dashboard/messages/${s(p.thread_id)}` : "/dashboard/my-students",
             tag: `match:${s(p.student_id)}`,
           }
-        : { title: `${s(p.other_name)} is ${s(p.student_name)}’s tutor`, body: `${s(p.subject)}. Tap to pick a first lesson time.`, url: "/dashboard/tutors", tag: `match:${s(p.tutor_id)}` };
+        : { title: `${s(p.other_name)} is ${s(p.student_name)}’s tutor`, body: `${s(p.subject)}. Tap to pick a first lesson time.`, url: [p.tutor_id, p.student_id, p.subject_id].every((v) => uuid.test(s(v))) ? `/dashboard/tutors/${s(p.tutor_id)}?student=${s(p.student_id)}&subject=${s(p.subject_id)}` : "/dashboard/tutors", tag: `match:${s(p.tutor_id)}` };
     case "session_proposed":
       return {
         title: weekly(p) ? `Weekly ${s(p.subject)} lessons proposed` : `${s(p.subject)} lesson proposed`,
-        body: `${s(p.tutor_name)} · ${weekly(p) ? s(p.weekly) : s(p.when)}. Tap to accept or suggest a time.`,
-        url: LESSONS_ACTION,
+        body: `${s(p.tutor_name)} · ${weekly(p) ? s(p.weekly) : s(p.when)}. Tap to confirm or decline.`,
+        url: lessonUrl(p, "action"),
         tag: `request:${s(p.session_id) || s(p.when)}`,
       };
     case "session_requested":
       return {
         title: weekly(p) ? `Weekly ${s(p.subject)} lessons requested` : `${s(p.subject)} lesson requested`,
-        body: `${s(p.student_name)} · ${weekly(p) ? s(p.weekly) : s(p.when)}. Tap to accept or suggest a time.`,
-        url: LESSONS_ACTION,
+        body: `${s(p.student_name)} · ${weekly(p) ? s(p.weekly) : s(p.when)}. Tap to confirm or decline.`,
+        url: lessonUrl(p, "action"),
         tag: `request:${s(p.session_id) || s(p.when)}`,
       };
     case "session_countered":
       return {
         title: "A new time was suggested",
         body: `${s(p.other_name)} suggested ${weekly(p) ? s(p.weekly) : s(p.when)} for ${s(p.subject)}.`,
-        url: LESSONS_ACTION,
+        url: lessonUrl(p, "action"),
         tag: `request:${s(p.session_id) || s(p.when)}`,
       };
     case "session_booked":
@@ -99,17 +99,17 @@ export function pushContent(template: string, p: Payload): PushContent | null {
       return {
         title: asked ? `${s(p.other_name) || "They"} asked to move a lesson` : same ? "Lesson time stays the same" : "Lesson moved",
         body: asked || !same ? `${s(p.subject)} · ${asked ? "to " : "now "}${s(p.when)}` : `${s(p.subject)}${s(p.from) ? ` · still ${s(p.from)}` : ""}`,
-        url: asked ? LESSONS_ACTION : lessonUrl(p),
+        url: lessonUrl(p, asked ? "action" : "upcoming"),
         tag: `lesson:${s(p.session_id) || s(p.when)}`,
       };
     }
     case "session_declined":
-      return { title: "Lesson request declined", body: `${s(p.subject)} · ${s(p.when)}`, url: "/dashboard/lessons", tag: `request:${s(p.session_id) || s(p.when)}` };
+      return { title: "Lesson request declined", body: `${s(p.subject)} · ${s(p.when)}`, url: lessonUrl(p, "history"), tag: `request:${s(p.session_id) || s(p.when)}` };
     case "session_cancelled":
       return {
         title: Number(p.count) > 1 ? `${s(p.count)} lessons cancelled` : "Lesson cancelled",
         body: `${s(p.subject)} with ${s(p.other_name)} · ${s(p.when)}`,
-        url: "/dashboard/lessons",
+        url: Number(p.count) > 1 ? "/dashboard/lessons" : lessonUrl(p, "history"),
         tag: `lesson:${s(p.session_id) || s(p.when)}`,
       };
     case "session_reminder":
@@ -121,9 +121,9 @@ export function pushContent(template: string, p: Payload): PushContent | null {
       };
     case "session_confirm_request":
     case "confirm_reminder":
-      return { title: `Did ${s(p.student_name)}’s lesson happen?`, body: "One tap to confirm, so the tutor’s hours count.", url: LESSONS_ACTION, tag: `confirm:${s(p.session_id)}` };
+      return { title: `Did ${s(p.student_name)}’s lesson happen?`, body: "One tap to confirm, so the tutor’s hours count.", url: lessonUrl(p, "action"), tag: `confirm:${s(p.session_id)}` };
     case "log_reminder":
-      return { title: `Log ${s(p.student_name)}’s lesson`, body: `${s(p.subject)} · ${s(p.when)}`, url: LESSONS_ACTION, tag: `log:${s(p.session_id) || s(p.when)}` };
+      return { title: `Log ${s(p.student_name)}’s lesson`, body: `${s(p.subject)} · ${s(p.when)}`, url: lessonUrl(p, "action"), tag: `log:${s(p.session_id) || s(p.when)}` };
     default:
       return null;
   }
