@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgeCheck, CalendarDays, CalendarPlus, Music2 } from "lucide-react";
+import { CalendarDays, CalendarPlus, Music2 } from "lucide-react";
 import { verifyLessonToken } from "@/lib/links";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { formatWhen } from "@/lib/time";
@@ -20,10 +20,15 @@ interface Lesson {
   student_name: string;
   tutor_name: string;
   practice_plan: string | null;
+  /** The family's answer, once there is one. */
+  answer?: "present" | "absent" | null;
+  /** The session is over and nobody has answered. */
+  waiting?: boolean;
 }
 
 /**
- * Opened from the "did the lesson happen?" email. Viewing the page changes
+ * Opened from the "did the lesson happen?" email, which goes out when the tutor logs the lesson, or an hour
+ * after it ended if they haven't. Viewing the page changes
  * nothing (email scanners open links); answering takes a button press.
  */
 export default async function ConfirmLessonPage({ params }: PageProps<"/confirm/[token]">) {
@@ -44,7 +49,10 @@ export default async function ConfirmLessonPage({ params }: PageProps<"/confirm/
       </div></div>
     );
 
-  const answered = lesson.status !== "completed";
+  // The answer is kept from the moment it's given, even if the tutor hasn't logged the lesson yet.
+  const waiting = lesson.waiting ?? lesson.status === "completed";
+  const saidNo = lesson.answer === "absent" || lesson.status === "disputed";
+  const saidYes = !saidNo && (lesson.answer === "present" || lesson.status === "confirmed" || lesson.status === "verified");
   return (
     <div className="lm-wash"><div className="mx-auto max-w-xl px-4 py-12 sm:px-6 sm:py-20">
       <p className="eyebrow">Lesson confirmation</p>
@@ -63,20 +71,26 @@ export default async function ConfirmLessonPage({ params }: PageProps<"/confirm/
           </div>
         )}
       </div>
-      {answered ? (
-        <Notice tone={lesson.status === "disputed" ? "warning" : "success"} className="mt-6" title={lesson.status === "disputed" ? "You reported a problem" : "Already confirmed"}>
-          {lesson.status === "disputed" ? (
-            "The program team is reviewing it. Thank you for letting us know."
-          ) : (
-            <span className="inline-flex items-center gap-1.5">
-              <BadgeCheck className="size-4" aria-hidden /> Thanks — nothing else to do.
-            </span>
-          )}
+      {waiting ? (
+        <ConfirmChoices token={decodeURIComponent(token)} tutorName={lesson.tutor_name} />
+      ) : saidYes ? (
+        <Notice tone="success" className="mt-6" title="Confirmed">
+          {lesson.status === "scheduled"
+            ? `Thanks! It counts toward ${lesson.tutor_name}’s hours as soon as they log the lesson.`
+            : lesson.status === "rejected"
+              ? "Thanks! Your answer is saved."
+              : `Thanks! It’s in ${lesson.tutor_name}’s verified hours now.`}
+        </Notice>
+      ) : saidNo ? (
+        <Notice tone="warning" className="mt-6" title="You reported a problem">
+          Thank you for letting us know. These hours won’t count unless the program team finds otherwise.
         </Notice>
       ) : (
-        <ConfirmChoices token={decodeURIComponent(token)} tutorName={lesson.tutor_name} />
+        <Notice tone="info" className="mt-6" title="Nothing to confirm">
+          {lesson.status === "scheduled" ? "This lesson hasn’t ended yet. Come back to this link afterward." : "This lesson was cancelled or didn’t take place, so there’s nothing to answer."}
+        </Notice>
       )}
-      {(lesson.status === "confirmed" || lesson.status === "verified") && (
+      {saidYes && (
         <LinkButton href="/dashboard/book" size="lg" className="mt-6">
           <CalendarPlus className="size-5" aria-hidden /> Book your next session
         </LinkButton>

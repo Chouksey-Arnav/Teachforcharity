@@ -427,7 +427,9 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           hi(p),
           reminder
             ? `We're still waiting to hear whether ${esc(whose)} ${esc(p.subject)} lesson with ${esc(p.other_name)} on ${esc(p.when)} happened.`
-            : `${esc(p.other_name)} logged ${esc(whose)} ${esc(p.subject)} lesson from ${esc(p.when)}. It takes one click to confirm whether it happened — no sign-in needed.`,
+            : p.logged === false
+              ? `${p.self ? "Your" : esc(whose)} ${esc(p.subject)} lesson with ${esc(p.other_name)} on ${esc(p.when)} is over. It takes one click to confirm whether it happened, no sign-in needed.`
+              : `${esc(p.other_name)} logged ${esc(whose)} ${esc(p.subject)} lesson from ${esc(p.when)}. It takes one click to confirm whether it happened — no sign-in needed.`,
           ...(p.practice
             ? [`<strong>What to practice</strong>, from ${esc(p.other_name)}:<br><span style="white-space:pre-line">${esc(p.practice)}</span>`]
             : []),

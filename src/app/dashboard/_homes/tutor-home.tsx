@@ -145,25 +145,6 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       {((t.status === "pending" && t.guardian_approved_at && ready) || t.status === "active") && (
         <AccountCheckPanel status={(check?.status as CheckStatus | undefined) ?? null} checkedAt={check?.checked_at ?? null} hints={hints} live={t.status === "active"} />
       )}
-      {ready && !t.teaching_style && (
-        <Notice
-          tone="info"
-          className="mb-6"
-          title="Say how you like to teach"
-          action={<LinkButton href="/dashboard/profile#teaching" size="sm" variant="secondary">Add it</LinkButton>}
-        >
-          A few taps, and students who’ll click with your style see you first.
-        </Notice>
-      )}
-      {t.status === "active" && hints.length > 0 && (
-        <Notice tone="info" className="mb-6" title="Make your profile stronger">
-          <ul className="list-disc space-y-0.5 pl-5">
-            {hints.map((h) => (
-              <li key={h}>{h}</li>
-            ))}
-          </ul>
-        </Notice>
-      )}
       {t.status === "paused" && (
         <Notice tone="warning" className="mb-6" title="Your profile is paused">
           Families can’t see you or request lessons right now{t.status_reason ? `: ${t.status_reason}` : "."} The program team will be in touch.
@@ -233,6 +214,27 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       </div>
 
       {hasStudent && setupSteps}
+
+      {/* Nice to have, so below booking and lessons. */}
+      {ready && !t.teaching_style && (
+        <Notice
+          tone="info"
+          className="mb-6"
+          title="Say how you like to teach"
+          action={<LinkButton href="/dashboard/profile#teaching" size="sm" variant="secondary">Add it</LinkButton>}
+        >
+          A few taps, and students who’ll click with your style see you first.
+        </Notice>
+      )}
+      {t.status === "active" && hints.length > 0 && (
+        <Notice tone="info" className="mb-6" title="Make your profile stronger">
+          <ul className="list-disc space-y-0.5 pl-5">
+            {hints.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
 
       <PracticeOverview students={practiceRows} />
 

@@ -47,6 +47,8 @@ export function ConfirmChoices({ token, tutorName }: { token: string; tutorName:
           </div>
         </div>
       )}
+      {/* The answer is stored as attested, so say so right by the buttons. */}
+      <p className="text-[13px] text-ink-2">By answering, you confirm it’s the truth. It goes on a volunteer’s official hours record.</p>
       {res && !res.ok && <Notice tone="danger">{res.error.message}</Notice>}
       <p className="text-xs text-muted">If something about the lesson made you uncomfortable, please also report a concern from your dashboard or parent page.</p>
     </div>

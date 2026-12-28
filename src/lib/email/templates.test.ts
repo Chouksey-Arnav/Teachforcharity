@@ -173,6 +173,11 @@ describe("renderEmail", () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const own = renderEmail("session_confirm_request", { ...base, self: true, session_id: "0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a" })!;
     expect(own.subject).toBe("Did your lesson happen?");
+    // An hour after the session, with nothing logged: don't say the tutor logged it.
+    expect(own.text).toContain("logged your");
+    const ended = renderEmail("session_confirm_request", { ...base, self: true, logged: false, session_id: "0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a" })!;
+    expect(ended.text).toContain("is over");
+    expect(ended.text).not.toContain("logged");
     const plain = renderEmail("confirm_reminder", { ...base, session_id: "0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a" })!;
     expect(plain.html).not.toContain("/confirm/");
     expect(plain.html).toContain("/dashboard/lessons");
