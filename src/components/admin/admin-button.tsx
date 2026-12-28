@@ -11,6 +11,7 @@ export function AdminButton({
   askReason,
   reasonPlaceholder = "Reason (recorded in the audit log)",
   confirmLabel,
+  doneLabel,
 }: {
   label: string;
   run: (reason: string) => Promise<ActionState>;
@@ -18,6 +19,8 @@ export function AdminButton({
   askReason?: boolean;
   reasonPlaceholder?: string;
   confirmLabel?: string;
+  /** Shown under the button once it worked, when nothing else on the page would show it. */
+  doneLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -55,7 +58,8 @@ export function AdminButton({
           {label}
         </Button>
       )}
-      {msg && !msg.ok && <span className="text-xs text-clay-700">{msg.error.message}</span>}
+      {msg && !msg.ok && <span role="alert" className="text-xs whitespace-normal text-clay-700">{msg.error.message}</span>}
+      {msg?.ok && doneLabel && <span role="status" className="text-xs text-pine-800">{doneLabel}</span>}
     </span>
   );
 }

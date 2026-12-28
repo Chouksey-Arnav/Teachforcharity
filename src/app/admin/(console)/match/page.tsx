@@ -73,6 +73,7 @@ export default async function MatchPage() {
                           {t.parent_name || "Parent"} ({t.parent_email}) · last emailed {ago(t.parent_asked_at)}
                         </p>
                       )}
+                      {!t.parent_approved && !t.parent_email && <p className="mt-0.5 text-muted">No parent email yet, so there’s nobody to remind. Message the tutor to finish signing up.</p>}
                       {t.status === "paused" && t.reason && <p className="mt-0.5 text-muted">Paused: {t.reason}</p>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

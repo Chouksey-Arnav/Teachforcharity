@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendNotification = vi.fn();
 vi.mock("web-push", () => ({ default: { sendNotification: (...a: unknown[]) => sendNotification(...a) } }));
-const { pushForEmail } = await import("./send");
+const { pushForEmail, pushTopic } = await import("./send");
 
 type Sub = { id: string; endpoint: string; p256dh: string; auth: string };
 
@@ -40,6 +40,19 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe("pushTopic", () => {
+  it("is always valid base64 of at most 32 characters, which Apple requires", () => {
+    const tags = ["test-1a2b3c4d", "messages", "", "request:Mon, Oct 5 · 6:00 PM", "match:3f0c9d1e-8a77-4c1b-9d0e-2f6a5b4c3d21"];
+    for (const tag of tags) {
+      const topic = pushTopic(tag);
+      expect(topic).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(Buffer.from(topic, "base64url").toString("base64url")).toBe(topic);
+      expect(pushTopic(tag)).toBe(topic); // the same tag replaces, a different one doesn't
+    }
+    expect(new Set(tags.map(pushTopic)).size).toBe(tags.length);
+  });
 });
 
 describe("pushForEmail", () => {

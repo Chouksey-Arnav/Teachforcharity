@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, BadgeCheck, CheckCircle2, ChevronDown, CircleAlert, Link2, MessageSquare } from "lucide-react";
 import { adminDb } from "@/lib/admin/session";
+import { getDataChecks } from "@/lib/admin/data-checks";
 import { adminTodo } from "@/lib/admin/board";
 import { AdminPage, Panel, PersonLink, SeverityBadge, Stat, actionLabel, ago } from "@/components/admin/ui";
 import { WeekBars } from "@/components/admin/week-bars";
@@ -36,13 +37,14 @@ type Overview = {
 
 export default async function AdminOverview() {
   const db = await adminDb();
-  const [{ data: o }, { data: flags }, { data: activity }, { data: health }, tiles, todo] = await Promise.all([
+  const [{ data: o }, { data: flags }, { data: activity }, { data: health }, tiles, todo, checks] = await Promise.all([
     db.rpc("admin_overview"),
     db.rpc("admin_list_flags", { p_status: "open", p_limit: 5 }),
     db.rpc("admin_activity", { p_limit: 8 }),
     db.rpc("admin_health"),
     tableCounts(db),
     adminTodo(),
+    getDataChecks(),
   ]);
   const ov = o as unknown as Overview;
   const h = health as unknown as { jobs: { name: string; active: boolean }[]; unscanned_messages: number; last_moderation: { started_at: string } | null };
@@ -59,6 +61,10 @@ export default async function AdminOverview() {
   if (ov.awaiting_verification) attention.push({ text: `${ov.awaiting_verification} confirmed lesson${ov.awaiting_verification === 1 ? "" : "s"} waiting for hour verification`, href: "/admin/lessons?status=confirmed", tone: "warn" });
   if (ov.emails_failed) attention.push({ text: `${ov.emails_failed} email${ov.emails_failed === 1 ? "" : "s"} failed to send`, href: "/admin/emails?status=failed", tone: "warn" });
   if (!h.jobs.some((j) => j.name === "tfac-email-drain" && j.active)) attention.push({ text: "Email delivery job isn’t scheduled — reminders only go out once a day", href: "/admin/settings#health", tone: "warn" });
+
+  const failed = checks?.filter((c) => !c.ok) ?? [];
+  if (!checks) attention.push({ text: "The data checks couldn’t run", href: "/admin/settings#data", tone: "warn" });
+  failed.forEach((c) => attention.push({ text: `Data check failed: ${c.label.toLowerCase()}`, href: "/admin/settings#data", tone: "danger" }));
 
   return (
     <AdminPage title="Home" description="What needs you today. Updates live.">
@@ -108,7 +114,7 @@ export default async function AdminOverview() {
       <Fold title="Program numbers">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Students" value={people.student ?? 0} hint={`${ov.students_awaiting_parent} awaiting a parent`} href="/admin/people?kind=student" />
-        <Stat label="Parents" value={people.parent ?? 0} hint={`${ov.students_with_consent} with consent`} href="/admin/people?kind=parent" />
+        <Stat label="Parents" value={people.parent ?? 0} hint={`${ov.students_with_consent} student${ov.students_with_consent === 1 ? "" : "s"} approved`} href="/admin/people?kind=parent" />
         <Stat label="Active tutors" value={ov.tutors?.active ?? 0} hint={`${ov.tutors?.paused ?? 0} paused · ${ov.tutors_onboarding} signing up`} href="/admin/people?kind=tutor" />
         <Stat label="New sign-ups" value={ov.signups_7d} hint="last 7 days" href="/admin/activity?action=account" />
         <Stat label="Lessons this week" value={ov.lessons_this_week} hint={`${ov.sessions?.pending ?? 0} requests pending`} href="/admin/lessons" />

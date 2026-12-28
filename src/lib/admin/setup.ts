@@ -5,7 +5,7 @@ import type { ActionError } from "@/lib/errors";
  * Setup checks for the admin console, so a missing piece shows up as a plain
  * message that names it, not as a generic "try again later".
  *
- * The console needs four database updates that live in supabase/migrations.
+ * The console needs five database updates that live in supabase/migrations.
  * Each one is detected by a function it creates.
  */
 export const ADMIN_DB_UPDATES: { file: string; marker: string; what: string }[] = [
@@ -13,6 +13,7 @@ export const ADMIN_DB_UPDATES: { file: string; marker: string; what: string }[] 
   { file: "20261215000100_admin_gate_outreach.sql", marker: "admin_gate_allowed", what: "the admin password check and form sign-up emails" },
   { file: "20261217000100_outreach_test_and_add.sql", marker: "admin_outreach_test", what: "test emails and adding one person" },
   { file: "20261228000100_admin_matching.sql", marker: "admin_match_board", what: "matching, approvals and messages to tutors" },
+  { file: "20261231000100_admin_people_sync.sql", marker: "admin_data_checks", what: "the same people counted on every page, and the data checks" },
 ];
 
 /** True when a Supabase RPC failed because the database function isn't there yet. */

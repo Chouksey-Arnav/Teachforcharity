@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { almost, approvals, missing, needs, notReady, options, readyToApprove, type Board, type BoardStudent, type BoardTutor } from "./match-board";
+import { almost, approvals, missing, needs, notReady, options, parentStep, readyToApprove, type Board, type BoardStudent, type BoardTutor } from "./match-board";
 
 const student = (p: Partial<BoardStudent>): BoardStudent => ({
   id: "s", name: "Leo", grade: 7, county: null, notes: null, family_id: "f", family_name: "Pat", family_email: "p@example.test", consent: true, can_message: true,
@@ -42,6 +42,16 @@ describe("match board", () => {
     expect(o.map((x) => x.blocked)).toEqual([null, null, "full", "not_accepting"]);
     expect(o[3].shared).toBeNull();
     expect(almost(b, "clar").map((t) => t.id)).toEqual(["pending"]);
+  });
+
+  it("offers a reminder only while a parent with an email still has to answer", () => {
+    const step = (p: Partial<BoardTutor>) => parentStep(tutor({ status: "pending", parent_approved: false, ...p }));
+    expect(step({})).toBe("remind");
+    expect(step({ onboarded: false })).toBe("remind");
+    expect(step({ parent_email: null })).toBe("no_email");
+    expect(step({ parent_approved: true })).toBe("approved");
+    expect(step({ status: "active", parent_approved: true })).toBe("approved");
+    expect(step({ status: "paused" })).toBe("stopped");
   });
 
   it("only calls a tutor ready when their parent approved and setup is done", () => {

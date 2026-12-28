@@ -4,6 +4,8 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { Eye, EyeOff } from "lucide-react";
 import { adminDb } from "@/lib/admin/session";
+import { getBoard } from "@/lib/admin/board";
+import { ParentApproval } from "@/components/admin/parent-approval";
 import { isMissingFunction } from "@/lib/admin/setup";
 import { AdminPage, Empty, JumpBar, Panel, PersonLink, Stat } from "@/components/admin/ui";
 import { CopyLink } from "@/components/admin/copy-link";
@@ -66,7 +68,8 @@ function Table({ caption, head, rows, empty }: { caption: string; head: string[]
 export default async function ProgramPage({ searchParams }: PageProps<"/admin/program">) {
   const names = (await searchParams).names === "1";
   const db = await adminDb();
-  const { data, error } = await db.rpc("admin_program_board");
+  const [{ data, error }, people] = await Promise.all([db.rpc("admin_program_board"), getBoard()]);
+  const tutors = new Map((people?.tutors ?? []).map((t) => [t.id, t]));
   const url = `${SITE.url}/signup?role=family`;
   const qr = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" }).catch(() => null);
   const b = data as unknown as Board | null;
@@ -99,6 +102,10 @@ export default async function ProgramPage({ searchParams }: PageProps<"/admin/pr
     );
 
   const who = (r: { label: string; name: string; person: string | null }) => (names ? <PersonLink id={r.person} name={r.name} /> : <span className="font-medium">{r.label}</span>);
+  const parent = (id: string | null) => {
+    const t = id ? tutors.get(id) : undefined;
+    return t ? <ParentApproval tutor={t} /> : null;
+  };
   const badge = (s: string) => <Badge tone={tone(s)}>{s}</Badge>;
 
   return (
@@ -146,8 +153,8 @@ export default async function ProgramPage({ searchParams }: PageProps<"/admin/pr
         <Panel id="tutors" title={`Tutors (${b.tutors.length})`} flush>
           <Table
             caption="Tutors"
-            head={["Tutor", "Grade", "Teaches", "Students now", "Lessons finished", "Volunteer hours", "Status", "Joined"]}
-            rows={b.tutors.map((t) => [who(t), t.grade, t.instruments, `${t.students} of ${t.max_students}`, t.lessons, hours(t.minutes), badge(t.status), day(t.joined)])}
+            head={["Tutor", "Grade", "Teaches", "Students now", "Lessons finished", "Volunteer hours", "Status", "Parent", "Joined"]}
+            rows={b.tutors.map((t) => [who(t), t.grade, t.instruments, `${t.students} of ${t.max_students}`, t.lessons, hours(t.minutes), badge(t.status), parent(t.person), day(t.joined)])}
             empty="No tutors yet."
           />
         </Panel>

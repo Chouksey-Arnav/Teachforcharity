@@ -2674,6 +2674,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      admin_data_checks: { Args: never; Returns: Json }
       admin_overview: { Args: never; Returns: Json }
       admin_program_board: { Args: never; Returns: Json }
       admin_people: {

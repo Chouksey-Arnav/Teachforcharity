@@ -7,6 +7,8 @@ import { Badge, sessionTone } from "@/components/ui/badge";
 import { describeTemplate } from "@/lib/admin/activity-text";
 import { KV, KindBadge, Panel, SeverityBadge, StatusBadge, actionLabel, ago, when } from "@/components/admin/ui";
 import { LinkButton } from "@/components/ui/button";
+import { RemindParentButton } from "@/components/admin/match-desk";
+import { parentStep } from "@/lib/admin/match-board";
 import { TutorActions } from "@/components/admin/tutor-actions";
 import { EraseAccount } from "@/components/admin/erase-account";
 import { CATEGORY_LABEL } from "@/lib/safety/lexicon";
@@ -67,6 +69,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
               Message{d.students.length > 1 ? ` about ${s.first_name}` : ""}
             </LinkButton>
           ))}
+          {t && parentStep({ status: t.status as "pending", parent_approved: Boolean(t.guardian_approved_at), parent_email: t.guardian_email }) === "remind" && <RemindParentButton tutorId={p.id} />}
           {t && <TutorActions tutorId={p.id} status={t.status} onboarded={Boolean(p.onboarded_at)} />}
           <EraseAccount userId={p.id} name={p.full_name || p.email} />
         </div>
@@ -106,7 +109,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
                     </span>
                   ) : (
                     <span key="ga" className="text-brass-800">
-                      Not yet{t.guardian_last_invited_at ? ` · emailed ${t.guardian_invite_count}× (last ${ago(t.guardian_last_invited_at)})` : " · not emailed yet"}
+                      Not yet{t.guardian_last_invited_at ? ` · last emailed ${ago(t.guardian_last_invited_at)}` : " · not emailed yet"}
                     </span>
                   ),
                 ],

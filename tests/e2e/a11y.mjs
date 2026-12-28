@@ -9,6 +9,8 @@ const problems = [];
 async function scan(page, path) {
   await page.goto(BASE + path);
   await page.waitForLoadState("networkidle");
+  // Text that is still fading in is measured paler than it is.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   for (const v of r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"))
     problems.push(`${path}: [${v.impact}] ${v.id} — ${v.help} (${v.nodes.length}×: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")})`);
@@ -42,7 +44,7 @@ try {
   await scan(newbie, "/onboarding");
   await nctx.close();
   const { ctx: actx, page: admin } = await adminLogin(b);
-  for (const path of ["/admin", "/admin/program"]) await scan(admin, path);
+  for (const path of ["/admin", "/admin/program", "/admin/people", "/admin/match", "/admin/settings"]) await scan(admin, path);
   await actx.close();
   step("sign-up and admin overview scanned");
   if (problems.length) {
