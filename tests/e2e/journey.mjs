@@ -120,7 +120,7 @@ try {
   expect((await sql(`select status from sessions where id = '${firstId}'`)) === "completed", "lesson not logged");
   step("tutor logged the lesson with a practice plan");
 
-  // The family is asked on the site the next time they open it, not by email.
+  // The family is emailed a link, and also asked on the site the next time they open it.
   await fam.goto(`${BASE}/dashboard`);
   const checkIn = fam.getByRole("dialog", { name: /Was Maya R\. there\?/ });
   await checkIn.waitFor();
@@ -135,8 +135,8 @@ try {
   expect((await sql(`select status || '/' || family_attendance || '/' || (family_attested_at is not null) from sessions where id = '${firstId}'`)) === "confirmed/present/true", "check-in not saved");
   await done.getByRole("button", { name: "Done" }).click();
   expect((await fam.getByRole("dialog").count()) === 0 || !(await fam.getByRole("dialog").isVisible()), "check-in didn't close");
-  expect((await sql(`select count(*) from email_outbox where template in ('session_confirm_request', 'confirm_reminder')`)) === "0", "a confirmation email was sent");
-  step("family verified the lesson in the on-site check-in (no email)");
+  expect((await sql(`select count(*) from email_outbox where template = 'session_confirm_request' and payload ->> 'session_id' = '${firstId}'`)) === "1", "the confirmation email wasn't queued once");
+  step("family verified the lesson in the on-site check-in, and had the email too");
 
   await tutor.goto(`${BASE}/dashboard`);
   await tutor.getByText("You’re good to go — your hours have been verified").waitFor();

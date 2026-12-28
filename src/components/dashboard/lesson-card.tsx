@@ -162,7 +162,7 @@ export function LessonCard({ s, focus, asked = false }: { s: MySession; focus?: 
           {isTutor && s.status === "scheduled" && ended && s.family_attendance === "present" && (
             <p className="mt-2 text-[13.5px] text-pine-800">{s.student_name} already confirmed you were there — log it to add the hours.</p>
           )}
-          {s.status === "completed" && isTutor && <p className="mt-2 text-[13.5px] text-muted">Waiting for {s.student_name} to confirm you were there. They’re asked next time they open the site.</p>}
+          {s.status === "completed" && isTutor && <p className="mt-2 text-[13.5px] text-muted">Waiting for {s.student_name} to confirm you were there. We emailed them a link.</p>}
           {s.status === "confirmed" && (
             <p className="mt-2 flex items-center gap-1.5 text-[13.5px] text-pine-800">
               <BadgeCheck className="size-4" /> {isTutor ? `${s.student_name} verified you were there` : "You verified this lesson"} — step 1 of 2. The partner nonprofit certifies the hours weekly.

@@ -130,8 +130,8 @@ export default async function UpdatesPage({ searchParams }: PageProps<"/dashboar
           <p className="font-semibold text-ink">When do we email you?</p>
           <p className="mt-1">
             Lesson bookings, changes and reminders are always emailed. For messages, we only email when it’s worth it: when 3 or more are waiting,
-            when one has waited 6 hours, or right away if it’s about a lesson happening soon. Never while you’re already chatting, and not at night
-            unless it’s urgent.{" "}
+            when one has waited an hour, or within minutes if it’s about booking or a lesson coming up. Never while you’re already chatting, and not at
+            night unless the lesson is less than a day away.{" "}
             <Link href="/dashboard/profile" className="font-medium text-pine-700 underline decoration-pine-700/30 underline-offset-4 hover:decoration-pine-700">
               Email settings
             </Link>

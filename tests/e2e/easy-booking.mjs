@@ -43,7 +43,8 @@ try {
   const bar = page.getByRole("group", { name: "Your lesson" });
   await bar.getByRole("button", { name: "Book it" }).waitFor();
   await shot(page, "easy-01-confirm-bar", false);
-  expect((await page.getByRole("link", { name: "Book", exact: true }).count()) === 0, "two booking bars at once");
+  // In the page itself: the phone tabs have a "Book" of their own.
+  expect((await page.locator("main").getByRole("link", { name: "Book", exact: true }).count()) === 0, "two booking bars at once");
   await page.locator("[data-book-submit]").scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 600);
   await bar.waitFor({ state: "detached" });

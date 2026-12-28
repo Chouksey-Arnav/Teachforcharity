@@ -20,12 +20,16 @@ export async function confirmByLink(raw: z.input<typeof input>): Promise<ActionS
   if (bad) return { ok: false, error: { message: `Your note can't include ${bad}.` } };
   const db = createServiceClient();
   if (!db) return { ok: false, error: { message: "Confirmation isn’t available right now. Please try again later." } };
-  const { error } = await db.rpc("confirm_session_by_link", { p_session: check.sessionId, p_happened: p.data.happened, p_note: p.data.note || undefined });
+  const { data: status, error } = await db.rpc("confirm_session_by_link", { p_session: check.sessionId, p_happened: p.data.happened, p_note: p.data.note || undefined });
   if (error) return { ok: false, error: toActionError(error) };
   kickEmails();
   revalidatePath(`/confirm/${p.data.token}`);
   return {
     ok: true,
-    message: p.data.happened ? "Thank you — confirmed! The tutor’s hours can now be verified." : "Thanks for letting us know. The program team will look into it.",
+    message: p.data.happened
+      ? status === "scheduled"
+        ? "Thank you! It counts toward the tutor’s hours as soon as they log the lesson."
+        : "Thank you, confirmed! It’s in the tutor’s verified hours now."
+      : "Thanks for letting us know. The program team will look into it.",
   };
 }

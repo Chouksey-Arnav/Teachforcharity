@@ -420,13 +420,16 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
       const reminder = template === "confirm_reminder";
       const token = signLessonToken(str(p.session_id));
       const confirmUrl = token ? link(`/confirm/${encodeURIComponent(token)}`) : lessonsLink(p);
-      return make(reminder ? `Reminder: confirm ${str(p.student_name)}'s lesson` : `Did ${str(p.student_name)}'s lesson happen?`, {
+      const whose = p.self ? "your" : `${str(p.student_name)}'s`;
+      return make(reminder ? `Reminder: confirm ${whose} lesson` : `Did ${whose} lesson happen?`, {
         heading: reminder ? "One quick click" : "Please confirm the lesson",
         paragraphs: [
           hi(p),
           reminder
-            ? `We're still waiting to hear whether ${esc(p.student_name)}'s ${esc(p.subject)} lesson with ${esc(p.other_name)} on ${esc(p.when)} happened.`
-            : `${esc(p.other_name)} logged ${esc(p.student_name)}'s ${esc(p.subject)} lesson from ${esc(p.when)}. It takes one click to confirm whether it happened — no sign-in needed.`,
+            ? `We're still waiting to hear whether ${esc(whose)} ${esc(p.subject)} lesson with ${esc(p.other_name)} on ${esc(p.when)} happened.`
+            : p.logged === false
+              ? `${p.self ? "Your" : esc(whose)} ${esc(p.subject)} lesson with ${esc(p.other_name)} on ${esc(p.when)} is over. It takes one click to confirm whether it happened, no sign-in needed.`
+              : `${esc(p.other_name)} logged ${esc(whose)} ${esc(p.subject)} lesson from ${esc(p.when)}. It takes one click to confirm whether it happened — no sign-in needed.`,
           ...(p.practice
             ? [`<strong>What to practice</strong>, from ${esc(p.other_name)}:<br><span style="white-space:pre-line">${esc(p.practice)}</span>`]
             : []),
@@ -456,12 +459,14 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
       const who = one ? str(threads[0].sender_name) : `${threads.length} people`;
       const href = one && str(threads[0].thread_id) ? link(`/dashboard/messages/${encodeURIComponent(str(threads[0].thread_id))}`) : link("/dashboard/updates");
       return make(
-        p.urgent ? `${str(threads[0].sender_name)} sent a message about your lesson` : total > 1 ? `${total} new messages from ${who}` : `New message from ${who}`,
+        p.booking ? `${str(threads[0].sender_name)} sent a message about booking` : p.urgent ? `${str(threads[0].sender_name)} sent a message about your lesson` : total > 1 ? `${total} new messages from ${who}` : `New message from ${who}`,
         {
-          heading: p.urgent ? "A message about your lesson" : total > 1 ? `You have ${total} unread messages` : "You have a new message",
+          heading: p.booking ? "A message about booking" : p.urgent ? "A message about your lesson" : total > 1 ? `You have ${total} unread messages` : "You have a new message",
           paragraphs: [
             hi(p),
-            p.urgent
+            p.booking
+              ? `${esc(threads[0].sender_name)} sent a message about booking or changing a lesson for ${esc(threads[0].student_name)}. Open it to answer.`
+              : p.urgent
               ? `${esc(threads[0].sender_name)} sent a message about ${esc(threads[0].student_name)}'s lesson coming up soon. Please read it before the lesson.`
               : one
                 ? `${esc(who)} sent you ${total > 1 ? `${total} messages` : "a message"} about ${esc(threads[0].student_name)}'s lessons that you haven't read yet.`
@@ -470,7 +475,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
             "For privacy, messages are only shown on the site.",
           ],
           cta: { label: one ? (total > 1 ? "Read the messages" : "Read the message") : "See your updates", href },
-          note: "We bundle messages into one email and only send one when several are waiting, one has waited a while, or it's about a lesson soon. You'll always see every message in Updates.",
+          note: "We bundle messages into one email and only send one when several are waiting, one has waited a while, or it's about booking or a lesson soon. You'll always see every message in Updates.",
         },
       );
     }

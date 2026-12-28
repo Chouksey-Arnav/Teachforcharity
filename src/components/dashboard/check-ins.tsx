@@ -45,7 +45,7 @@ function readLater(): string[] {
 /**
  * Family side: after a lesson ends, the next visit asks "Was <tutor> there?".
  * One lesson at a time, in a modal that can be put off for this visit only.
- * No email is involved.
+ * The email they get when the tutor logs it asks the same question; the first answer counts.
  */
 export function AttendanceCheckIn({ prompts, isStudent }: { prompts: AttendancePrompt[]; isStudent: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);

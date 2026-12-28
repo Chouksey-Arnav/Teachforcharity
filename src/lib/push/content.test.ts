@@ -26,6 +26,7 @@ describe("pushContent", () => {
     expect(many.title).toBe("5 new messages");
     expect(many.url).toBe("/dashboard/updates");
     expect(pushContent("new_message", { sender_name: "Maya R.", urgent: true, thread_id: sid })!.title).toBe("Maya R.: message about your lesson");
+    expect(pushContent("new_message", { sender_name: "Maya R.", booking: true, urgent: false, thread_id: sid })!.title).toBe("Maya R.: message about booking");
   });
 
   it("describes weekly series once", () => {

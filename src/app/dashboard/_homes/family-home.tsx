@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { ArrowRight, HandHeart, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarDays, HandHeart, ListChecks, MessageCircle, ShieldAlert, Sparkles, UserRound } from "lucide-react";
 import type { Viewer } from "@/lib/viewer";
 import { getPublicConfig } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getKeptTutorIds, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyUpdates, getOpenSlotsByTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
+import { getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getKeptTutorIds, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyThreads, getMyUpdates, getOpenSlotsByTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
 import { dailyEnded } from "@/lib/practice";
 import { bookAgainSlot, defaultMinutes, openSlots } from "@/lib/slots";
 import { BetterMatches } from "@/components/dashboard/better-matches";
 import { UpdatesPreview } from "@/components/dashboard/updates-preview";
 import { PracticeBoard } from "@/components/dashboard/practice-board";
+import { HomeStart } from "./home-start";
 import { NextLessonSection, YourTutors, type MyTutor } from "./family-sections";
 import { matchTutors } from "@/lib/matching";
 import { LEVEL_INFO } from "@/lib/constants";
@@ -35,7 +36,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
   const isStudent = viewer.profile.account_kind === "student";
   // Off: the admin matches, so no suggestions from the algorithm.
   const selfMatching = config?.self_matching ?? false;
-  const [students, action, upcoming, history, offers, { data: guardian }, practice, updates, teacherships, room] = await Promise.all([
+  const [students, action, upcoming, history, offers, { data: guardian }, practice, updates, teacherships, room, threads] = await Promise.all([
     getFamilyStudents(supabase, viewer.id, config),
     getMySessions(supabase, "action"),
     getMySessions(supabase, "upcoming", 100),
@@ -48,6 +49,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
     getMyUpdates(supabase, { role: "family", isStudent }, 20),
     getMyTeacherships(supabase),
     getBookingRoom(supabase),
+    getMyThreads(supabase),
   ]);
   // The board on Home: groups that still have something to do (notes show with their tasks).
   const openGroups = new Set(
@@ -153,9 +155,11 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         { label: "First lesson", detail: "After the lesson, the site asks whether the tutor was there — your answer is how their hours count.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
       ];
 
+  const setupSteps = <SetupSteps title={isStudent ? "Getting started" : "Getting your student started"} steps={steps} />;
+
   return (
     <>
-      <PageHeader eyebrow={greeting()} title={`Hi, ${first}`} description={isStudent ? "Your lessons, tutors, and messages." : "Here’s what’s happening with lessons."} />
+      <PageHeader eyebrow={greeting()} title={`Hi, ${first}`} description={isStudent ? "Everything you need is on this page." : "Everything about lessons is on this page."} />
 
       {welcome && (
         <Notice tone="success" className="mb-6" title="You’re all set up!">
@@ -167,13 +171,29 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         </Notice>
       )}
 
-      <UpdatesPreview items={updates} />
-
-      <SetupSteps title={isStudent ? "Getting started" : "Getting your student started"} steps={steps} />
-
-      <PushCard publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />
-
       {awaitingParent && <GuardianStatus guardian={guardian} deleteOn={deleteOn} />}
+
+      {/* Nobody to book with yet: what to do next comes before everything else. */}
+      {!matched && !selfMatching && setupSteps}
+
+      <HomeStart
+        canBook={matched || selfMatching}
+        detail={
+          !matched
+            ? selfMatching
+              ? "Pick a tutor and a time. We email them right away."
+              : "This opens as soon as there’s a tutor to book with."
+            : tutors.length === 1
+              ? `Tap one of ${tutors[0].name.split(" ")[0]}’s open times, and we email them right away.`
+              : "Pick a tutor, then tap a time. We email them right away."
+        }
+        tiles={[
+          { href: "/dashboard/lessons", label: "Lessons", hint: action.length ? "Waiting for your answer" : "Booked and past", icon: CalendarDays, badge: action.length },
+          { href: "/dashboard/messages", label: "Messages", hint: "Talk with your tutor", icon: MessageCircle, badge: threads.filter((t) => t.unread).length },
+          { href: "/dashboard/practice", label: "Practice", hint: isStudent ? "What to work on" : "Homework and notes", icon: ListChecks },
+          { href: "/dashboard/students", label: isStudent ? "My music profile" : "Students & consent", hint: isStudent ? "Instruments and free times" : "Details and approval", icon: UserRound },
+        ]}
+      />
 
       {waiting.length > 0 && (
         <Notice tone="info" className="mb-6" title={isStudent ? "We’re finding you a tutor" : `We’re finding ${waiting.map((s) => s.first_name).join(" and ")} a tutor`}>
@@ -249,6 +269,11 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         </section>
       )}
 
+      {(selfMatching || matched || upcoming.length > 0) && <NextLessonSection upcoming={upcoming} isStudent={isStudent} />}
+      <YourTutors tutors={tutors} isStudent={isStudent} multipleStudents={students.length > 1} />
+
+      {(matched || selfMatching) && setupSteps}
+
       {selfMatching && students.filter((s) => s.subjects.length && s.consent).slice(0, 1).map((s) => <BetterMatches key={s.id} student={s} isStudent={isStudent} />)}
 
       {homePractice.length > 0 && (
@@ -264,9 +289,6 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
           <PracticeBoard items={homePractice} view="family" limit={4} showStudent={students.length > 1} />
         </section>
       )}
-
-      {(selfMatching || matched || upcoming.length > 0) && <NextLessonSection upcoming={upcoming} isStudent={isStudent} />}
-      <YourTutors tutors={tutors} isStudent={isStudent} multipleStudents={students.length > 1} />
 
       {students.length === 0 ? (
         <Empty icon={<Sparkles className="size-5" />} title="Add your student" action={<LinkButton href="/dashboard/students/new">Add a student</LinkButton>}>
@@ -304,6 +326,9 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         ))
       )}
 
+      <UpdatesPreview items={updates} />
+
+      <PushCard publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />
 
       <section className="mb-10 rounded-2xl border border-line bg-card p-5 sm:flex sm:items-center sm:gap-5">
         <ShieldAlert className="size-6 shrink-0 text-clay-700" />
