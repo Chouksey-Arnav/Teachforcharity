@@ -1,6 +1,6 @@
 import { SITE } from "../site";
 import { buildIcs } from "./ics";
-import { signLessonToken, signRequestToken } from "../links";
+import { signAnswerToken, signLessonToken, signRequestToken, type AnswerSide } from "../links";
 import { personalize } from "../outreach/csv";
 
 export interface RenderedEmail {
@@ -95,7 +95,20 @@ const isSeries = (p: P) => Number(p.weeks) > 1;
 /** "Thursdays at 5:00 PM ET, 8 weeks (Oct 2 – Nov 20)" for a series; the single date otherwise. */
 const whenText = (p: P) => (isSeries(p) ? `${str(p.weekly)}, ${str(p.weeks)} weeks (${str(p.when)} to ${str(p.until)})` : str(p.when));
 const hiText = (p: P) => `Hi ${str(p.recipient_first) || "there"},`;
-const lessonsLink = (p: P) => link(`/dashboard/lessons${p.session_id ? `?focus=${encodeURIComponent(str(p.session_id))}` : ""}`);
+/** The lesson's own page (sign-in needed), which asks the question when there's one to answer. */
+const lessonsLink = (p: P) => link(`/dashboard/lessons${p.session_id ? `/${encodeURIComponent(str(p.session_id))}` : ""}`);
+const NO_FORWARD = "The button opens a short page with two choices, no sign-in needed. It’s your own link, so please don’t forward it.";
+
+/** "Confirm or decline": this person's own signed link. A parent of a student with their own account can't sign in, so without a link they get no button. */
+function answerCta(p: P, side: AnswerSide | null, label = "Confirm or decline"): { cta?: Block["cta"]; note?: string } {
+  const who = p.guardian ? "guardian" : side;
+  const token = who && signAnswerToken(str(p.session_id), who);
+  if (token) return { cta: { label, href: link(`/lesson/${encodeURIComponent(token)}`) }, note: NO_FORWARD };
+  return who === "guardian" ? {} : { cta: { label, href: lessonsLink(p) } };
+}
+const sideOf = (p: P): AnswerSide | null => (p.role === "family" || p.role === "tutor" ? p.role : null);
+/** Said to the parent of a student with their own account, who gets the same question. */
+const firstAnswer = (p: P) => (p.guardian ? [`${esc(p.student_name)} was asked too. The first answer counts, and we tell the other one.`] : []);
 
 function make(subject: string, b: Omit<Block, "textLines"> & { textLines?: string[] }, attachments?: RenderedEmail["attachments"]): RenderedEmail {
   const textLines =
@@ -107,7 +120,6 @@ function make(subject: string, b: Omit<Block, "textLines"> & { textLines?: strin
 export function renderEmail(template: string, p: P): RenderedEmail | null {
   switch (template) {
     case "session_proposed": {
-      const forGuardian = Boolean(p.guardian);
       return make(
         isSeries(p)
           ? `${str(p.tutor_name)} proposed weekly ${str(p.subject)} lessons for ${str(p.student_name)}`
@@ -117,17 +129,15 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           paragraphs: [
             hi(p),
             `<strong>${esc(p.tutor_name)}</strong> proposed ${isSeries(p) ? `${esc(p.weeks)} weekly ${esc(p.minutes)}-minute` : `a ${esc(p.minutes)}-minute`} <strong>${esc(p.subject)}</strong> ${isSeries(p) ? "lessons" : "lesson"} for ${esc(p.student_name)}.`,
-            forGuardian
-              ? "This is just so you know. Nothing is booked unless your student accepts, and you can read every message on the parent page."
-              : "Nothing is booked until you accept. You can also suggest another time or decline.",
+            "Nothing is booked until you confirm.",
+            ...firstAnswer(p),
           ],
           details: [
             ["When", esc(whenText(p))],
             ["Length", `${esc(p.minutes)} minutes`],
             ...(p.note ? ([["Tutor's note", esc(p.note)]] as [string, string][]) : []),
           ],
-          cta: forGuardian ? undefined : { label: "Review the proposal", href: lessonsLink(p) },
-          note: "Proposals expire automatically if the time passes without an answer.",
+          ...answerCta(p, "family"),
         },
       );
     }
@@ -142,8 +152,8 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           hi(p),
           isSeries(p)
-            ? `<strong>${esc(p.student_name)}</strong> (grade ${esc(p.student_grade)}) would like ${esc(p.weeks)} weekly ${esc(p.minutes)}-minute <strong>${esc(p.subject)}</strong> lessons with you. You can accept them all at once, suggest a different weekly time, or decline.`
-            : `<strong>${esc(p.student_name)}</strong> (grade ${esc(p.student_grade)}) would like a ${esc(p.minutes)}-minute <strong>${esc(p.subject)}</strong> lesson with you. Check your dashboard to accept it, suggest another time, or decline.`,
+            ? `<strong>${esc(p.student_name)}</strong> (grade ${esc(p.student_grade)}) would like ${esc(p.weeks)} weekly ${esc(p.minutes)}-minute <strong>${esc(p.subject)}</strong> lessons with you. One answer covers every week.`
+            : `<strong>${esc(p.student_name)}</strong> (grade ${esc(p.student_grade)}) would like a ${esc(p.minutes)}-minute <strong>${esc(p.subject)}</strong> lesson with you.`,
         ],
         details: [
           ["When", esc(whenText(p))],
@@ -151,8 +161,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           ...(p.note ? ([["Their note", esc(p.note)]] as [string, string][]) : []),
           ...(p.respond_by ? ([["Please answer by", esc(p.respond_by)]] as [string, string][]) : []),
         ],
-        cta: { label: "Review the request", href: lessonsLink(p) },
-        note: "If there's no answer in time, the request ends and we tell the family, so nobody is left waiting.",
+        ...answerCta(p, "tutor"),
         },
       );
 
@@ -163,14 +172,16 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           hi(p),
           isSeries(p)
             ? `${esc(p.other_name)} suggested a new weekly time for the ${esc(p.weeks)} ${esc(p.subject)} lessons.`
-            : `${esc(p.other_name)} suggested a new time for the ${esc(p.subject)} lesson.`,
+            : `${esc(p.other_name)} suggested a new time for ${p.guardian ? `${esc(p.student_name)}’s` : "the"} ${esc(p.subject)} lesson.`,
+          "Nothing is booked until you confirm.",
+          ...firstAnswer(p),
         ],
         details: [
           ["New time", esc(isSeries(p) ? `${str(p.weekly)}, starting ${str(p.when)}` : str(p.when))],
           ["Length", `${esc(p.minutes)} minutes`],
           ...(p.note ? ([["Note", esc(p.note)]] as [string, string][]) : []),
         ],
-        cta: { label: "Accept or suggest another time", href: lessonsLink(p) },
+        ...answerCta(p, sideOf(p)),
       });
 
     case "session_booked": {
@@ -213,7 +224,8 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
             ["Length", `${esc(p.minutes)} minutes`],
             ["How to join", "The Google Meet button appears on your Lessons page 15 minutes before the start."],
           ],
-          cta: { label: "View lesson", href: lessonsLink(p) },
+          // A parent of a student with their own account has no sign-in: their link opens the same lesson.
+          cta: role === "guardian" ? answerCta(p, "guardian", "See the lesson").cta : { label: "View lesson", href: lessonsLink(p) },
           note:
             role === "tutor"
               ? `Reminder: never record lessons, keep all contact on the platform, and log the lesson afterward so the family can confirm it.${p.instant ? " Can't make it? Move or cancel it from Lessons, or turn off instant booking for this student in My students." : ""}`
@@ -239,7 +251,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
               : `The time ${esc(p.other_name)} suggested (${esc(p.when)}) wasn't answered in time, so nothing was booked.`,
           forTutor ? "Nothing else to do. If you'd still like to teach them, you can propose a new time." : "You can pick another time, or try another tutor with open times.",
         ],
-        cta: forTutor ? { label: "Open Lessons", href: link("/dashboard/lessons") } : { label: "Find a time", href: link("/dashboard/tutors") },
+        cta: { label: forTutor ? "See the lesson" : "Pick another time", href: lessonsLink(p) },
       });
     }
 
@@ -252,8 +264,9 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
             ? `${esc(p.other_name)} asked to move the ${esc(p.subject)} lesson from ${esc(p.from)} to <strong>${esc(p.when)}</strong>.`
             : `${esc(p.other_name)} is waiting to hear about the ${esc(p.subject)} lesson on <strong>${esc(p.when)}</strong>.`,
           `Please answer by <strong>${esc(p.respond_by)}</strong>. ${p.move ? "If you don't, the lesson simply stays at its original time." : "After that the request ends and we let them know."}`,
+          ...firstAnswer(p),
         ],
-        cta: { label: "Answer now", href: lessonsLink(p) },
+        ...answerCta(p, sideOf(p), p.move ? "Move it or keep the old time" : undefined),
       });
 
     case "session_moved": {
@@ -288,9 +301,10 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         subject,
         {
           heading: outcome === "requested" ? "Can the lesson move?" : outcome === "declined" || outcome === "expired" ? "The lesson time stays the same" : "Your lesson moved",
-          paragraphs: [hi(p), body, ...(p.note ? [`Their note: “${esc(p.note)}”`] : [])],
-          cta: { label: outcome === "requested" ? "Answer" : "View lesson", href: lessonsLink(p) },
-          note: dates.length ? "An updated calendar invite is attached." : undefined,
+          paragraphs: [hi(p), body, ...(p.note ? [`Their note: “${esc(p.note)}”`] : []), ...(outcome === "requested" ? firstAnswer(p) : [])],
+          ...(outcome === "requested"
+            ? answerCta(p, sideOf(p), "Move it or keep the old time")
+            : { cta: { label: "View lesson", href: lessonsLink(p) }, note: dates.length ? "An updated calendar invite is attached." : undefined }),
         },
         ics ? [{ name: "lesson.ics", content: Buffer.from(ics).toString("base64") }] : undefined,
       );
@@ -384,9 +398,9 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           hi(p),
           `${esc(p.other_name)} couldn't take the ${esc(p.subject)} ${isSeries(p) ? `lessons ${esc(p.weekly)} from ${esc(p.when)}` : `lesson on ${esc(p.when)}`}.${p.reason ? ` Their note: “${esc(p.reason)}”` : ""}`,
-          "You can send a request for a different time.",
+          "You can suggest a different time.",
         ],
-        cta: { label: "Find another time", href: link("/dashboard/tutors") },
+        cta: { label: "Pick another time", href: lessonsLink(p) },
       });
 
     case "session_cancelled":
@@ -398,7 +412,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
             ? `${esc(p.count)} ${esc(p.subject)} lessons${p.student_name ? ` for ${esc(p.student_name)}` : ""}, starting <strong>${esc(p.when)}</strong>, were cancelled${p.other_name ? ` by ${esc(p.other_name)}` : ""}.${p.reason ? ` Note: “${esc(p.reason)}”` : ""}`
             : `The ${esc(p.subject)} lesson${p.student_name ? ` for ${esc(p.student_name)}` : ""} on <strong>${esc(p.when)}</strong> was cancelled${p.other_name ? ` by ${esc(p.other_name)}` : ""}.${p.reason ? ` Note: “${esc(p.reason)}”` : ""}`,
         ],
-        cta: { label: "Open dashboard", href: link("/dashboard/lessons") },
+        cta: Number(p.count) > 1 ? { label: "See your lessons", href: link("/dashboard/lessons") } : { label: "See the lesson", href: lessonsLink(p) },
       });
 
     case "session_confirm_request":
@@ -924,16 +938,8 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
     case "tutor_request": {
       const tutor = str(p.tutor_name);
       const note = p.note ? [`Their note: “${esc(p.note)}”`] : [];
-      if (p.guardian)
-        return make(`${tutor} asked to teach ${str(p.student_name)} ${str(p.subject)}`, {
-          heading: `A tutor asked to teach ${str(p.student_name)}`,
-          paragraphs: [
-            hi(p),
-            `For your records: volunteer tutor <strong>${esc(tutor)}</strong> asked to teach ${esc(p.student_name)} ${esc(p.subject)}. Nothing is set up unless ${esc(p.student_name)} says yes, from the email we sent them. We’ll tell you if they do.`,
-            ...note,
-          ],
-        });
       const token = signRequestToken(str(p.request_id));
+      const url = token ? `/request/${encodeURIComponent(token)}${p.guardian ? "?for=parent" : ""}` : "/dashboard#requests";
       return make(`${tutor} would like to teach ${p.self ? "you" : str(p.student_name)} ${str(p.subject)}`, {
         heading: `${tutor} would like to teach ${p.self ? "you" : str(p.student_name)}`,
         paragraphs: [
@@ -941,8 +947,9 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           `<strong>${esc(tutor)}</strong> is a volunteer ${esc(p.subject)} tutor and asked to give ${p.self ? "you" : esc(p.student_name)} free online lessons.`,
           ...note,
           "Open your own link to see who they are, then say yes or not now. It works for 14 days, no sign-in needed. Please don’t forward it.",
+          ...firstAnswer(p),
         ],
-        cta: { label: "See who’s asking", href: link(token ? `/request/${encodeURIComponent(token)}` : "/dashboard#requests") },
+        cta: p.guardian && !token ? undefined : { label: "See who’s asking", href: link(url) },
       });
     }
 

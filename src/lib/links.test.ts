@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { signLessonToken, signRequestToken, verifyLessonToken, verifyRequestToken } from "./links";
+import { signAnswerToken, signLessonToken, signRequestToken, verifyAnswerToken, verifyLessonToken, verifyRequestToken } from "./links";
 
 const id = "0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a";
 
@@ -47,5 +47,18 @@ describe("tutor request links", () => {
     expect(verifyRequestToken(t, now + 15 * 86400000)).toEqual({ ok: false, reason: "expired" });
     expect(verifyLessonToken(t, now).ok).toBe(false);
     expect(verifyRequestToken(signLessonToken(id, now)!, now).ok).toBe(false);
+  });
+
+  it("an answer link works for one side of one lesson, and never as another kind of link", () => {
+    const now = Date.parse("2026-10-01T12:00:00Z");
+    for (const side of ["family", "tutor", "guardian"] as const) {
+      const t = signAnswerToken(id, side, now)!;
+      expect(verifyAnswerToken(t, now + 13 * 86400000)).toEqual({ ok: true, id, side });
+      expect(verifyAnswerToken(t, now + 15 * 86400000)).toEqual({ ok: false, reason: "expired" });
+      expect(verifyLessonToken(t, now).ok).toBe(false);
+      expect(verifyRequestToken(t, now).ok).toBe(false);
+    }
+    expect(verifyAnswerToken(signLessonToken(id, now)!, now).ok).toBe(false);
+    expect(verifyAnswerToken("garbage").ok).toBe(false);
   });
 });

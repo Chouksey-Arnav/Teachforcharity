@@ -41,12 +41,17 @@ describe("describeUpdate", () => {
   it("tells the tutor what the family answered", () => {
     expect(describeUpdate(row("lesson_confirmed", { student_name: "Leo", subject: "Clarinet", when: "Mon" }), tutor)).toMatchObject({ title: "Leo’s family confirmed you were there", tone: "good" });
     expect(describeUpdate(row("lesson_confirmed", { student_name: "Leo", self: true }), tutor).title).toBe("Leo confirmed you were there");
-    expect(describeUpdate(row("lesson_disputed", { student_name: "Leo", session_id: sid }), tutor)).toMatchObject({ tone: "bad", href: `/dashboard/lessons?focus=${sid}` });
+    expect(describeUpdate(row("lesson_disputed", { student_name: "Leo", session_id: sid }), tutor)).toMatchObject({ tone: "bad", href: `/dashboard/lessons/${sid}` });
   });
 
-  it("sends anything that needs an answer to the answer screen", () => {
-    for (const k of ["session_requested", "session_countered", "session_proposed", "session_confirm_request", "confirm_reminder", "log_reminder"])
-      expect(describeUpdate(row(k, { session_id: sid }), tutor).href).toBe("/dashboard/lessons?tab=action");
+  it("opens the exact lesson for anything about one lesson, and the list only when it can't", () => {
+    for (const k of ["session_requested", "session_countered", "session_proposed", "session_nudge", "session_confirm_request", "confirm_reminder", "log_reminder"]) {
+      expect(describeUpdate(row(k, { session_id: sid }), tutor).href).toBe(`/dashboard/lessons/${sid}`);
+      expect(describeUpdate(row(k, { session_id: "../../evil" }), tutor).href).toBe("/dashboard/lessons?tab=action");
+    }
+    for (const k of ["session_booked", "session_moved", "session_reminder", "session_declined", "session_cancelled", "session_expired", "lesson_disputed"])
+      for (const who of [parent, student, tutor]) expect(describeUpdate(row(k, { session_id: sid }), who).href).toBe(`/dashboard/lessons/${sid}`);
+    expect(describeUpdate(row("tutor_request", { request_id: sid }), student).href).toBe(`/dashboard/requests/${sid}`);
   });
 
   it("words every kind with a title, a button and a dashboard link — whatever the payload", () => {
@@ -98,7 +103,8 @@ describe("teachership updates", () => {
   it("tells a family a request ran out of time and where to go next", () => {
     const v = describeUpdate(row("session_expired", { other_name: "Jordan L.", subject: "Clarinet", when: "Thu 5 PM", waiting_on_you: false }), family);
     expect(v.title).toBe("No answer from Jordan L. in time");
-    expect(v.href).toBe("/dashboard/tutors");
+    expect(v.href).toBe("/dashboard/lessons?tab=history");
+    expect(v.cta).toBe("Pick another time");
   });
 
   it("asks for an answer to a move and says the lesson stays put otherwise", () => {

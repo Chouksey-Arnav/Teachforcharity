@@ -78,7 +78,7 @@ try {
 
   await fam.goto(`${BASE}/dashboard/lessons?tab=action`);
   const offer = fam.locator("article", { hasText: "3 weekly lessons" });
-  await offer.getByRole("button", { name: "Accept" }).click();
+  await offer.getByRole("button", { name: "Confirm" }).click();
   await fam.getByText("Booked!").waitFor();
   expect(Number(await sql(`select count(*) from sessions s join profiles p on p.id = s.family_id where p.email = '${mom}' and s.status = 'scheduled'`)) === 3, "series not booked");
   const booked = await waitForEmail(mom, /Booked: 3 weekly Clarinet lessons/);

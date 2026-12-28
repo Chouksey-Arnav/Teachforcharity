@@ -532,6 +532,16 @@ export async function getMyUpdates(supabase: Supa, viewer: UpdateViewer, limit =
   }));
 }
 
+/** Marks every update about one lesson seen (opening the lesson is seeing them). Never throws. */
+export async function markLessonSeen(supabase: Supa, sessionId: string) {
+  try {
+    const { data } = await supabase.from("updates").select("id").is("read_at", null).eq("payload->>session_id", sessionId);
+    if (data?.length) await supabase.rpc("mark_updates_read", { p_ids: data.map((u) => u.id) });
+  } catch {
+    // The badge catches up on the next visit.
+  }
+}
+
 /** Marks a part of the site seen (visiting Lessons means you've seen lesson updates). Never throws. */
 export async function markAreaSeen(supabase: Supa, area: "lessons" | "practice" | "hours") {
   try {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { verifyRequestToken } from "../links";
+import { verifyAnswerToken, verifyRequestToken } from "../links";
 import { renderEmail } from "./templates";
 
 const evil = `<script>alert("x")</script>`;
@@ -53,7 +53,7 @@ describe("renderEmail", () => {
     expect(existing.html).toContain("/dashboard/students/new");
   });
 
-  it("a tutor's request gives the student their own signed link, and their parent a copy without it", () => {
+  it("a tutor's request gives the student their own signed link, and their parent the same buttons on theirs", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
     const p = { ...base, student_name: "Leo", tutor_name: "Maya R.", note: null, request_id: "00000000-0000-0000-0000-000000000009" };
     const student = renderEmail("tutor_request", { ...p, self: true })!;
@@ -62,8 +62,37 @@ describe("renderEmail", () => {
     expect(verifyRequestToken(token)).toEqual({ ok: true, id: p.request_id });
     expect(renderEmail("tutor_request", { ...p, self: false })!.subject).toContain("teach Leo Clarinet");
     const parent = renderEmail("tutor_request", { ...p, guardian: true })!;
-    expect(parent.html + parent.text).not.toContain("/request/");
+    expect(parent.html).toMatch(/\/request\/[^"]+\?for=parent"/);
+    expect(parent.text).toContain("The first answer counts");
     vi.unstubAllEnvs();
+  });
+
+  it("every lesson question carries a signed Confirm or decline link for the person it's sent to, and nobody else's", () => {
+    const session_id = "00000000-0000-0000-0000-000000000007";
+    const p = { ...base, student_name: "Leo", tutor_name: "Maya R.", other_name: "Maya R.", session_id, respond_by: "Wed 5 PM", from: "Thu 5 PM" };
+    const cases: [string, Record<string, unknown>, string][] = [
+      ["session_proposed", {}, "family"],
+      ["session_proposed", { guardian: true }, "guardian"],
+      ["session_requested", {}, "tutor"],
+      ["session_countered", { role: "family" }, "family"],
+      ["session_countered", { role: "tutor" }, "tutor"],
+      ["session_countered", { guardian: true }, "guardian"],
+      ["session_nudge", { role: "tutor" }, "tutor"],
+      ["session_nudge", { guardian: true, move: true }, "guardian"],
+      ["session_moved", { outcome: "requested", role: "family" }, "family"],
+      ["session_moved", { outcome: "requested", guardian: true }, "guardian"],
+    ];
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
+    for (const [t, extra, side] of cases) {
+      const token = decodeURIComponent(/\/lesson\/([^"\s]+)/.exec(renderEmail(t, { ...p, role: undefined, ...extra })!.html)![1]);
+      expect(verifyAnswerToken(token), `${t} ${side}`).toEqual({ ok: true, id: session_id, side });
+    }
+    // Emails queued before the side was known, and a site without the key: the signed-in page instead.
+    expect(renderEmail("session_countered", { ...p, role: undefined })!.html).toContain(`/dashboard/lessons/${session_id}"`);
+    vi.unstubAllEnvs();
+    expect(renderEmail("session_proposed", p)!.html).toContain(`/dashboard/lessons/${session_id}"`);
+    // A parent of a student with their own account has no sign-in to be sent to.
+    expect(renderEmail("session_proposed", { ...p, guardian: true })!.html).not.toContain("/dashboard/lessons/");
   });
 
   it("matches point the tutor at the student's messages and the family at the tutor's open times", () => {
