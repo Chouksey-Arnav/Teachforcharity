@@ -34,10 +34,12 @@ export function pushContent(template: string, p: Payload): PushContent | null {
       return {
         title: p.urgent
           ? `${sender}: message about your lesson`
+          : p.booking
+            ? `${sender}: message about booking`
           : total > 1
             ? `${total} new messages${people > 1 ? "" : ` from ${sender}`}`
             : `New message from ${sender}`,
-        body: p.urgent ? "It’s about a lesson coming up soon. Tap to read." : s(p.student_name) && people === 1 ? `About ${s(p.student_name)}’s lessons. Tap to read.` : "Tap to read.",
+        body: p.urgent ? "It’s about a lesson coming up soon. Tap to read." : p.booking ? "It’s about booking or changing a lesson. Tap to answer." : s(p.student_name) && people === 1 ? `About ${s(p.student_name)}’s lessons. Tap to read.` : "Tap to read.",
         url: uuid.test(s(p.thread_id)) ? `/dashboard/messages/${s(p.thread_id)}` : people > 1 ? "/dashboard/updates" : "/dashboard/messages",
         tag: "messages",
       };

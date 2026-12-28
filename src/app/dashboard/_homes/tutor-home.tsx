@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, Clock3, Hourglass, PauseCircle, Users } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock3, Hourglass, MessageCircle, PauseCircle, Users } from "lucide-react";
 import { getPublicConfig, type Viewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getMyPractice, getMySessions, getMyStudents, getMyUpdates } from "@/lib/data";
+import { getMyPractice, getMySessions, getMyStudents, getMyThreads, getMyUpdates } from "@/lib/data";
 import { practiceByStudent } from "@/lib/practice";
 import { PracticeOverview } from "@/components/dashboard/practice-overview";
 import { UpdatesPreview } from "@/components/dashboard/updates-preview";
@@ -13,6 +13,7 @@ import { Notice } from "@/components/ui/notice";
 import { TutorGuardianStatus } from "./tutor-guardian-status";
 import { AccountCheckPanel, type CheckStatus } from "./account-check-panel";
 import { LinkButton } from "@/components/ui/button";
+import { HomeStart } from "./home-start";
 import { greeting } from "./greeting";
 import { PushCard } from "@/components/dashboard/push-toggle";
 import { SetupSteps, type SetupStep } from "@/components/dashboard/setup-steps";
@@ -35,7 +36,7 @@ const hrs = (m: number) => (m / 60).toFixed(1).replace(/\.0$/, "");
 
 export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: Viewer; passwordUpdated?: boolean; welcome?: boolean }) {
   const supabase = await createClient();
-  const [action, upcoming, all, { data: checkData }, updates, roster, practice, config] = await Promise.all([
+  const [action, upcoming, all, { data: checkData }, updates, roster, practice, config, threads] = await Promise.all([
     getMySessions(supabase, "action"),
     getMySessions(supabase, "upcoming", 5),
     getMySessions(supabase, "all", 500),
@@ -44,6 +45,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
     getMyStudents(supabase),
     getMyPractice(supabase),
     getPublicConfig(),
+    getMyThreads(supabase),
   ]);
   // Off: only the admin pairs students with tutors.
   const canRequest = Boolean(config?.tutor_requests || config?.self_matching);
@@ -113,6 +115,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
     { label: "Hours verified", detail: "Your student confirms you were there, then the partner nonprofit reviews the hours each week.", done: has(["confirmed", "verified"]), href: "/dashboard/hours", cta: "See hours" },
   ];
 
+  const setupSteps = (t.status === "active" || t.status === "pending") && <SetupSteps title="Where you are" steps={steps} />;
 
   return (
     <>
@@ -136,7 +139,6 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
               : `We just emailed ${t.guardian_email || "your parent or guardian"} a button to approve you.${ready ? "" : " While you wait, finish your setup below."} After that, our automated account check reviews your profile, usually within minutes, and we’ll email you the moment families can see you.`}
         </Notice>
       )}
-      <UpdatesPreview items={updates} />
       {t.status === "pending" && !t.guardian_approved_at && (
         <TutorGuardianStatus guardianName={t.guardian_name ?? ""} guardianEmail={t.guardian_email ?? ""} lastSent={t.guardian_last_invited_at} />
       )}
@@ -173,29 +175,19 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
         </Notice>
       )}
 
-      {(t.status === "active" || t.status === "pending") && <SetupSteps title="Where you are" steps={steps} />}
-      <PushCard publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />
+      {/* Nobody to teach yet: where they stand comes first. */}
+      {!hasStudent && setupSteps}
 
-      <div className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat href="/dashboard/hours" icon={Clock3} label="Student-verified hours" value={hrs(studentVerified)} hint={`${hrs(certified)} certified by the partner`} />
-        <Stat href="/dashboard/lessons?tab=history" icon={Hourglass} label="Awaiting student check-in" value={hrs(awaitingStudent)} hint="Logged, not yet confirmed" />
-        <Stat href="/dashboard/my-students" icon={Users} label="Active students" value={`${activeStudents}/${t.max_students}`} hint="Change your limit in Profile" />
-        <Stat href="/dashboard/lessons?tab=upcoming" icon={CalendarDays} label="Upcoming lessons" value={String(upcoming.filter((u) => u.status === "scheduled").length)} hint="See your schedule" />
-      </div>
-
-      <PracticeOverview students={practiceRows} />
-
-      {canRequest && t.status === "active" && (
-        <section className="mb-10 flex flex-col gap-4 rounded-2xl border border-pine-200 bg-pine-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-semibold text-pine-900">{hasStudent ? "Get another student" : "Get a student"}</p>
-            <p className="text-sm text-pine-800/80">See every student who plays your instrument, and ask to teach one.</p>
-          </div>
-          <LinkButton href="/dashboard/find-students" size="sm">
-            See students
-          </LinkButton>
-        </section>
-      )}
+      <HomeStart
+        canBook={hasStudent && t.status === "active"}
+        detail={hasStudent ? "Pick a time and send it. Your student gets an email, and it’s booked once they say yes." : "This opens as soon as you have a student."}
+        tiles={[
+          { href: "/dashboard/lessons", label: "Lessons", hint: action.length ? "Waiting for you" : "Requests and booked", icon: CalendarDays, badge: action.length },
+          { href: "/dashboard/messages", label: "Messages", hint: "Students and families", icon: MessageCircle, badge: threads.filter((x) => x.unread).length },
+          { href: "/dashboard/my-students", label: "My students", hint: "Practice and next lessons", icon: Users },
+          { href: "/dashboard/hours", label: "Verified hours", hint: `${hrs(studentVerified)} so far`, icon: Clock3 },
+        ]}
+      />
 
       {action.length > 0 && (
         <section className="mb-10">
@@ -232,6 +224,33 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
           </div>
         )}
       </section>
+
+      <div className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat href="/dashboard/hours" icon={Clock3} label="Student-verified hours" value={hrs(studentVerified)} hint={`${hrs(certified)} certified by the partner`} />
+        <Stat href="/dashboard/lessons?tab=history" icon={Hourglass} label="Awaiting student check-in" value={hrs(awaitingStudent)} hint="Logged, not yet confirmed" />
+        <Stat href="/dashboard/my-students" icon={Users} label="Active students" value={`${activeStudents}/${t.max_students}`} hint="Change your limit in Profile" />
+        <Stat href="/dashboard/lessons?tab=upcoming" icon={CalendarDays} label="Upcoming lessons" value={String(upcoming.filter((u) => u.status === "scheduled").length)} hint="See your schedule" />
+      </div>
+
+      {hasStudent && setupSteps}
+
+      <PracticeOverview students={practiceRows} />
+
+      {canRequest && t.status === "active" && (
+        <section className="mb-10 flex flex-col gap-4 rounded-2xl border border-pine-200 bg-pine-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-semibold text-pine-900">{hasStudent ? "Get another student" : "Get a student"}</p>
+            <p className="text-sm text-pine-800/80">See every student who plays your instrument, and ask to teach one.</p>
+          </div>
+          <LinkButton href="/dashboard/find-students" size="sm">
+            See students
+          </LinkButton>
+        </section>
+      )}
+
+      <UpdatesPreview items={updates} />
+      <PushCard publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />
+
 
       <p className="mt-10 flex items-center gap-2 text-xs text-muted">
         <PauseCircle className="size-4" /> Need a break? Turn off “Accepting new students” — your current students can still book with you.

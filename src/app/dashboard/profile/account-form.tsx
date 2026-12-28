@@ -32,7 +32,7 @@ export function AccountForm({ role, kind, initial }: { role: string; kind?: stri
         checked={v.emailNotifications}
         onChange={(e) => setV({ ...v, emailNotifications: e.target.checked })}
         label="Email me about messages I haven’t read"
-        description="Only when it matters: 3 or more waiting, one waiting 6 hours, or a message about a lesson coming up. Never while you’re chatting. Every message is always in Updates, and lesson requests, bookings, cancellations and safety notices are always emailed."
+        description="Only when it matters: 3 or more waiting, one waiting an hour, or a message about booking or a lesson coming up. Never while you’re chatting. Every message is always in Updates, and lesson requests, bookings, cancellations and safety notices are always emailed."
       />
       {kind === "parent" && (
         <Checkbox

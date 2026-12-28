@@ -171,6 +171,8 @@ describe("renderEmail", () => {
     expect(r.html).toMatch(/\/confirm\/0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a\.\d+\./);
     expect(r.text).toContain("Scales in F, 10 min a day");
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const own = renderEmail("session_confirm_request", { ...base, self: true, session_id: "0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a" })!;
+    expect(own.subject).toBe("Did your lesson happen?");
     const plain = renderEmail("confirm_reminder", { ...base, session_id: "0b0c9f5e-1d2a-4b8e-9c3a-6f5e4d3c2b1a" })!;
     expect(plain.html).not.toContain("/confirm/");
     expect(plain.html).toContain("/dashboard/lessons");
@@ -202,6 +204,10 @@ describe("renderEmail", () => {
     expect(two.html).toContain("/dashboard/updates");
     const urgent = renderEmail("new_message", { recipient_first: "Pat", total: 1, urgent: true, threads: [{ sender_name: "Maya P.", student_name: "Leo", thread_id: "t1", count: 1 }] })!;
     expect(urgent.subject).toBe("Maya P. sent a message about your lesson");
+    const booking = renderEmail("new_message", { recipient_first: "Pat", total: 1, booking: true, urgent: false, threads: [{ sender_name: "Maya P.", student_name: "Leo", thread_id: "t1", count: 1 }] })!;
+    expect(booking.subject).toBe("Maya P. sent a message about booking");
+    expect(booking.html).toContain("/dashboard/messages/t1");
+    expect(booking.html).not.toContain("coming up soon");
     // Rows queued before the bundling change still render.
     expect(renderEmail("new_message", { sender_name: "Maya P.", student_name: "Leo", thread_id: "t1" })!.subject).toBe("New message from Maya P.");
   });

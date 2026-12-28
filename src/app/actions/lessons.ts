@@ -184,7 +184,7 @@ export async function logLesson(input: {
       ? `Logged — your student already confirmed you were there.${practice}`
       : data === "disputed"
         ? "Logged — but your student said you weren’t there. The program team will review it."
-        : `Logged.${practice} Your student will be asked to confirm next time they open the site.`,
+        : `Logged.${practice} We emailed your student a link to confirm it. Your hours update as soon as they do.`,
   );
 }
 

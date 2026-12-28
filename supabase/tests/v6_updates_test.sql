@@ -169,16 +169,16 @@ begin
   execute 'reset role';
   log := log || 'read + live chat ok; ';
 
-  -- ===== 5. One message waits 6 hours: then it's worth an email =====
+  -- ===== 5. One message waits an hour: then it's worth an email =====
   delete from public.update_email_log where user_id = fam;
   perform pg_temp.act_as(tut2);
-  m := public.send_message(th2, null, 'Does Thursday work for a first lesson?');
+  m := public.send_message(th2, null, 'I found the music you mentioned');
   execute 'reset role';
-  perform pg_temp.age(fam, 300);
-  if private.run_update_emails(false) <> 0 then raise exception 'FAIL one message emailed before 6 hours'; end if;
-  perform pg_temp.age(fam, 61);
+  perform pg_temp.age(fam, 50);
+  if private.run_update_emails(false) <> 0 then raise exception 'FAIL one message emailed before an hour'; end if;
+  perform pg_temp.age(fam, 11);
   if private.run_update_emails(false) <> 1 or (select reason from public.update_email_log where user_id = fam order by id desc limit 1) <> 'waiting' then
-    raise exception 'FAIL a message unread for 6 hours didn''t email'; end if;
+    raise exception 'FAIL a message unread for an hour didn''t email'; end if;
   log := log || 'waiting ok; ';
 
   -- ===== 6. Urgent: about a lesson in a couple of hours, it goes now (even at night, even inside the gap) =====
@@ -201,7 +201,7 @@ begin
   perform pg_temp.act_as(fam2);
   if public.mark_updates_read() <> 0 then raise exception 'FAIL fresh family had unread updates'; end if;
   execute 'reset role';
-  if private.message_is_urgent(private.ensure_thread(tut, stu2, fam2), 'I need to cancel today', null) then raise exception 'FAIL urgent with no lesson coming'; end if;
+  if private.message_is_urgent(private.ensure_thread(tut, stu2, fam2), 'I am running late today', null) then raise exception 'FAIL urgent with no lesson coming'; end if;
   log := log || 'urgent ok; ';
 
   -- ===== 7. Opt-out and the daily cap =====

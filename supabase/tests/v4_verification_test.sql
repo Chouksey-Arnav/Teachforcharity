@@ -184,12 +184,13 @@ begin
   perform pg_temp.act_as(tut);
   if public.log_session(c, true, null, null, true) <> 'disputed' then raise exception 'FAIL logging over a "no" wasn''t disputed'; end if;
 
-  -- No "did it happen?" emails, ever.
+  -- "Did it happen?" is only emailed when there's still something to ask (v22): never for a lesson already answered.
   execute 'reset role';
   update public.sessions set tutor_logged_at = now() - interval '3 days' where id = b;
   perform private.run_maintenance();
-  if pg_temp.mail_count('session_confirm_request', null) + pg_temp.mail_count('confirm_reminder', null) <> 0 then
-    raise exception 'FAIL a confirmation email was queued'; end if;
+  if pg_temp.mail_count('confirm_reminder', null) <> 0 then raise exception 'FAIL reminded about answered lessons'; end if;
+  if exists (select 1 from public.email_outbox where template = 'session_confirm_request' and payload ->> 'session_id' = c::text) then
+    raise exception 'FAIL asked about a lesson the family had already answered'; end if;
   perform pg_temp.act_as(fam);
   if exists (select 1 from public.my_attendance_prompts()) then raise exception 'FAIL answered lessons still prompt'; end if;
   log := log || 'attendance ok; ';

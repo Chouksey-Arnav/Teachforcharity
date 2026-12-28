@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgeCheck, CalendarDays, Music2 } from "lucide-react";
+import { BadgeCheck, CalendarDays, CalendarPlus, Music2 } from "lucide-react";
 import { verifyLessonToken } from "@/lib/links";
 import { createServiceClient } from "@/lib/supabase/admin";
 import { formatWhen } from "@/lib/time";
+import { LinkButton } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { ConfirmChoices } from "./client";
 
@@ -74,6 +75,11 @@ export default async function ConfirmLessonPage({ params }: PageProps<"/confirm/
         </Notice>
       ) : (
         <ConfirmChoices token={decodeURIComponent(token)} tutorName={lesson.tutor_name} />
+      )}
+      {(lesson.status === "confirmed" || lesson.status === "verified") && (
+        <LinkButton href="/dashboard/book" size="lg" className="mt-6">
+          <CalendarPlus className="size-5" aria-hidden /> Book your next session
+        </LinkButton>
       )}
     </div></div>
   );

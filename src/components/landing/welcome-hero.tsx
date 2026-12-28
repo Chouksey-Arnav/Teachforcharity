@@ -2,10 +2,12 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  CalendarPlus,
   ClipboardCheck,
   Clock3,
   Compass,
   LayoutDashboard,
+  ListChecks,
   MessageCircle,
   Search,
   Settings,
@@ -39,6 +41,8 @@ const ICONS: Partial<Record<NavIcon, LucideIcon>> = {
   overview: LayoutDashboard,
   discover: Compass,
   settings: Settings,
+  book: CalendarPlus,
+  practice: ListChecks,
 };
 
 interface Glance {
@@ -80,8 +84,8 @@ export async function WelcomeHero({ viewer }: { viewer: Viewer }) {
   const [g, config] = await Promise.all([getGlance(viewer), getPublicConfig()]);
   const links = viewer.onboarded
     ? allItems(navFor(viewer.role, { action: g.action, unread: g.unread }, viewer.profile.account_kind, config?.self_matching, config?.tutor_requests))
-        // The status line above already says what's waiting, so Updates doesn't take one of the four spots.
-        .filter((i) => i.href !== "/dashboard" && i.href !== "/dashboard/updates" && i.tone !== "danger")
+        // Booking has its own button, and the status line above already says what's waiting, so neither takes one of the four spots.
+        .filter((i) => i.href !== "/dashboard" && i.href !== "/dashboard/book" && i.href !== "/dashboard/updates" && i.tone !== "danger")
         .slice(0, 4)
     : [];
   const next = g.next;
@@ -112,6 +116,11 @@ export async function WelcomeHero({ viewer }: { viewer: Viewer }) {
                 {account.go}
                 <ArrowRight className="size-4" />
               </Link>
+              {viewer.onboarded && (viewer.role === "family" || viewer.role === "tutor") && (
+                <Link href="/dashboard/book" className="lm-btn lm-btn-glass">
+                  <CalendarPlus className="size-4" aria-hidden /> Book your next session
+                </Link>
+              )}
             </div>
             <form action={signOut} className={cn(s.welcomeWho, "animate-rise [animation-delay:240ms]")}>
               <span className="flex min-w-0 max-w-full gap-1.5">

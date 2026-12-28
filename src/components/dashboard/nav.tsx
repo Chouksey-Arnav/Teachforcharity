@@ -6,6 +6,7 @@ import {
   BadgeCheck,
   Bell,
   CalendarDays,
+  CalendarPlus,
   ClipboardCheck,
   Clock3,
   Compass,
@@ -58,6 +59,7 @@ const ICONS = {
   discover: Compass,
   practice: ListChecks,
   updates: Bell,
+  book: CalendarPlus,
 } as const satisfies Record<NavIcon, unknown>;
 
 export interface Account {

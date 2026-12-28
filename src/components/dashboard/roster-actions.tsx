@@ -22,6 +22,7 @@ export function RosterActions({
   instantBook,
   tutorInstantBook,
   active,
+  startOpen = false,
 }: {
   teachershipId: string;
   studentId: string;
@@ -31,8 +32,10 @@ export function RosterActions({
   /** The tutor's switch for everyone (Profile → Booking). */
   tutorInstantBook: boolean;
   active: boolean;
+  /** Open the times straight away (the Book page, with one student). */
+  startOpen?: boolean;
 }) {
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(startOpen && active && subjectId ? "propose" : null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();

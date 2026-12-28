@@ -53,7 +53,7 @@ export default async function HoursPage() {
 
       {sessions.length === 0 ? (
         <Empty icon={<BadgeCheck className="size-5" />} title="No logged lessons yet">
-          After each lesson, open it in Lessons and tap “It happened.” Your student confirms you were there next time they open the site, and our partner certifies your hours weekly.
+          After each lesson, open it in Lessons and tap “It happened.” Your student gets an email to confirm you were there, and our partner certifies your hours weekly.
         </Empty>
       ) : (
         <section className="print-card rounded-2xl border border-line bg-card">

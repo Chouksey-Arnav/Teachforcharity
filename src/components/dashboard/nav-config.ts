@@ -2,7 +2,7 @@ import type { Role } from "@/lib/viewer";
 
 export type NavIcon =
   | "home" | "search" | "calendar" | "messages" | "students" | "profile" | "hours" | "report" | "review"
-  | "overview" | "tutors" | "families" | "incidents" | "partners" | "settings" | "emails" | "verified" | "inbox" | "discover" | "practice" | "updates";
+  | "overview" | "tutors" | "families" | "incidents" | "partners" | "settings" | "emails" | "verified" | "inbox" | "discover" | "practice" | "updates" | "book";
 
 export interface NavItem {
   href: string;
@@ -31,6 +31,8 @@ export interface Nav {
 export const allItems = (nav: Nav) => nav.groups.flatMap((g) => g.items);
 
 const HOME: NavItem = { href: "/dashboard", label: "Home", icon: "home", tab: true, exact: true, hint: "Your next steps at a glance" };
+/** Straight to open times. The page picks the person when there is only one. */
+const BOOK: NavItem = { href: "/dashboard/book", label: "Book a session", short: "Book", icon: "book", tab: true, hint: "Pick a time in a couple of taps" };
 const REPORT: NavItem = { href: "/dashboard/report", label: "Report a concern", icon: "report", tone: "danger", hint: "Goes straight to the program team" };
 
 /**
@@ -50,9 +52,7 @@ export function navFor(role: Role, counts: { action: number; unread: number; upd
     groups: nav.groups.map((g) => ({
       ...g,
       items: g.items
-        .filter((i) => i.href !== "/dashboard/tutors" && (tutorRequests || i.href !== "/dashboard/find-students"))
-        // Practice takes the phone tab Find tutors had.
-        .map((i) => (i.href === "/dashboard/practice" ? { ...i, tab: true } : i)),
+        .filter((i) => i.href !== "/dashboard/tutors" && (tutorRequests || i.href !== "/dashboard/find-students")),
     })),
   };
 }
@@ -76,10 +76,11 @@ function fullNav(role: Role, counts: { action: number; unread: number; updates?:
           label: "Lessons",
           items: [
             HOME,
-            updates,
-            { href: "/dashboard/practice", label: "Practice", icon: "practice", tab: true, hint: "What your tutor wants you to practice" },
+            BOOK,
             lessons,
             messages,
+            { href: "/dashboard/practice", label: "Practice", icon: "practice", hint: "What your tutor wants you to practice" },
+            updates,
             { href: "/dashboard/tutors", label: "Find tutors", short: "Tutors", icon: "search", hint: "Tutors matched to you" },
           ],
         },
@@ -100,11 +101,12 @@ function fullNav(role: Role, counts: { action: number; unread: number; updates?:
           label: "Lessons",
           items: [
             HOME,
-            updates,
-            { href: "/dashboard/tutors", label: "Find tutors", short: "Tutors", icon: "search", tab: true, hint: "Tutors matched to your student" },
+            BOOK,
             lessons,
             messages,
             { href: "/dashboard/practice", label: "Practice board", short: "Practice", icon: "practice", hint: "Homework and notes from tutors" },
+            { href: "/dashboard/tutors", label: "Find tutors", short: "Tutors", icon: "search", hint: "Tutors matched to your student" },
+            updates,
           ],
         },
         {
@@ -124,10 +126,11 @@ function fullNav(role: Role, counts: { action: number; unread: number; updates?:
           label: "Teaching",
           items: [
             HOME,
-            updates,
-            { href: "/dashboard/my-students", label: "My students", short: "Students", icon: "students", tab: true, hint: "Practice, next lessons and messages per student" },
+            BOOK,
             lessons,
             messages,
+            { href: "/dashboard/my-students", label: "My students", short: "Students", icon: "students", hint: "Practice, next lessons and messages per student" },
+            updates,
             { href: "/dashboard/find-students", label: "Get a student", icon: "discover", hint: "Everyone who plays your instruments" },
           ],
         },
