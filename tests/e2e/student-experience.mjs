@@ -109,7 +109,7 @@ try {
     // Hannah accepts the request (safety.mjs may have cancelled Maya's later weeks).
     await sql(`update sessions set status = 'scheduled' where status = 'pending' and tutor_id = (select id from profiles where email = 'e2e-sx-hannah@tfac-e2e.test')`);
     await page.goto(`${BASE}/dashboard`);
-    await page.getByRole("heading", { name: "Your next lesson" }).waitFor();
+    await page.getByRole("heading", { name: "Your next lesson", exact: true }).waitFor();
     await page.getByText(/Starts (in \d+ (minutes|hours?|days)|tomorrow)/).waitFor();
     const yours = page.locator("section", { has: page.getByRole("heading", { name: /tutors$/ }) }).first();
     // Each tutor card offers the next lesson at the usual time (two taps), or a way to pick one.

@@ -48,7 +48,7 @@ try {
   await waitFor(() => statusOf("e2e-tutor@tfac-e2e.test"), "active/verified");
   expect((await sql(`select count(*) from email_outbox where template = 'tutor_pending_review'`)) === "0", "an admin was asked to hand-approve");
   await tutor.reload();
-  await tutor.getByText("See every student who plays your instrument", { exact: false }).first().waitFor();
+  await tutor.getByText("See the students who still need a tutor for your instrument", { exact: false }).first().waitFor();
   await shot(tutor, "tutor-03-live");
   step("parent approves → the automated account check puts the tutor live; no admin involved");
 

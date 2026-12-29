@@ -151,14 +151,14 @@ export function weekdayIndex(date: string): number {
 }
 
 /**
- * "Book again": the soonest open day after the last lesson and anything already booked. On that day, the time they
+ * "Book again": the soonest open day that isn't already a lesson day (the last one, or any in `booked`). On that day, the time they
  * usually meet if it's open, else one that fits the student, else the first. Null when nothing is open.
  */
-export function bookAgainSlot(lastStart: string, slots: OpenSlot[], after?: string | null): OpenSlot | null {
+export function bookAgainSlot(lastStart: string, slots: OpenSlot[], booked: string[] = []): OpenSlot | null {
   const usual = easternParts(new Date(lastStart)).time;
-  const from = Math.max(Date.parse(lastStart), after ? Date.parse(after) : 0);
-  const fromDay = easternDateOffset(0, new Date(from));
-  const open = slots.filter((s) => s.date > fromDay);
+  // `lastStart` can be a lesson still to come, weeks ahead: skip its day, not everything before it.
+  const taken = new Set([lastStart, ...booked].map((iso) => easternDateOffset(0, new Date(iso))));
+  const open = slots.filter((s) => !taken.has(s.date));
   const first = bestSlot(open);
   return first && (open.find((s) => s.date === first.date && s.time === usual) ?? first);
 }

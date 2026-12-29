@@ -98,19 +98,17 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
       // Three lessons ahead already: nothing to suggest until one happens.
       const full = roomWith(room, th.tutor_id, th.student_id) === 0;
       if (!th.blocked && !full) {
-        // Look from the last lesson already booked (a weekly run can reach weeks ahead) for four more weeks.
-        const latest = upcoming.filter((u) => u.tutor_id === th.tutor_id && u.student_id === th.student_id && u.status === "scheduled").map((u) => u.start_at).sort().pop();
-        const searchFrom = new Date(Math.max(from.getTime(), latest ? Date.parse(latest) : 0));
-        const { data: tb } = await supabase.rpc("tutor_busy_times", { p_tutor: th.tutor_id, p_from: searchFrom.toISOString(), p_to: new Date(searchFrom.getTime() + 30 * 86400000).toISOString() });
+        const booked = upcoming.filter((u) => u.tutor_id === th.tutor_id && u.student_id === th.student_id && u.status === "scheduled").map((u) => u.start_at);
+        const { data: tb } = await supabase.rpc("tutor_busy_times", { p_tutor: th.tutor_id, p_from: from.toISOString(), p_to: new Date(from.getTime() + 30 * 86400000).toISOString() });
         const slots = openSlots({
           tutorAvailability: th.availability,
           studentAvailability: student?.availability ?? [],
           busy: [...(tb ?? []).map((b) => ({ start: b.start_at, end: b.end_at })), ...studentBusy(upcoming, th.student_id)],
           minutes,
-          days: Math.min(89, Math.ceil((searchFrom.getTime() - from.getTime()) / 86400000) + 29),
+          days: 29,
           leadHours: th.min_notice_hours,
         });
-        const pick = th.last_start_at ? bookAgainSlot(th.last_start_at, slots, latest) : bestSlot(slots);
+        const pick = th.last_start_at ? bookAgainSlot(th.last_start_at, slots, booked) : bestSlot(slots);
         again = pick ? { date: pick.date, time: pick.time, start: pick.start } : null;
       }
       return {

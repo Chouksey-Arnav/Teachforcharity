@@ -112,8 +112,13 @@ describe("bookAgainSlot", () => {
     expect(bookAgainSlot(lastThu, slots)).toMatchObject({ date: first.date, time: "19:00" });
   });
 
-  it("goes past a lesson that's already booked, to the next open day", () => {
-    expect(bookAgainSlot(lastThu, slots, easternToUtc("2026-10-08", "19:00")!.toISOString())).toMatchObject({ date: "2026-10-09", time: "19:00" });
+  it("skips a day they already have a lesson on, and still uses an open day before a later one", () => {
+    const at = (d: string) => easternToUtc(d, "19:00")!.toISOString();
+    expect(bookAgainSlot(lastThu, slots, [at("2026-10-08")])).toMatchObject({ date: "2026-10-09", time: "19:00" });
+    // Booked weeks ahead: the soonest open day is still the one to offer, not the day after the last booking.
+    expect(bookAgainSlot(lastThu, slots, [at("2026-10-15"), at("2026-10-22")])).toMatchObject({ date: "2026-10-08", time: "19:00" });
+    // The "last" lesson the database names can itself be one that's still ahead.
+    expect(bookAgainSlot(at("2026-10-22"), slots, [at("2026-10-15"), at("2026-10-22")])).toMatchObject({ date: "2026-10-08", time: "19:00" });
   });
 
   it("still suggests something when the usual time isn't open that day: one that fits the student, else the first", () => {
