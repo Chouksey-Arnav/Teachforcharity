@@ -9,6 +9,8 @@ import { Select, Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { formatWhen } from "@/lib/time";
 import { MAX_UPCOMING, keepSlot, type OpenSlot } from "@/lib/slots";
+import { WhatsNext } from "@/components/dashboard/whats-next";
+import { afterAsked } from "@/lib/next-step";
 import { cn } from "@/lib/cn";
 
 type Panel = null | "propose" | "settings" | "end";
@@ -40,6 +42,7 @@ export function RosterActions({
 }) {
   const [panel, setPanel] = useState<Panel>(startOpen && active && subjectId ? "propose" : null);
   const [message, setMessage] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const run = (fn: () => Promise<{ ok: boolean; message?: string; error?: { message: string } } | null>) =>
@@ -48,6 +51,7 @@ export function RosterActions({
       const r = await fn();
       if (r?.ok) {
         setMessage(r.message ?? "Done.");
+        setAsked(false);
         setPanel(null);
       } else setError(r?.error?.message ?? "Something went wrong.");
     });
@@ -66,10 +70,14 @@ export function RosterActions({
           </Button>
         )}
       </div>
-      {message && <Notice tone="success" className="mt-3">{message}</Notice>}
+      {message && (
+        <Notice tone="success" className="mt-3" title={message}>
+          {asked && <WhatsNext items={afterAsked(studentName)} className="mt-2" />}
+        </Notice>
+      )}
 
       {panel === "propose" && subjectId && (
-        <ProposePanel studentId={studentId} studentName={studentName} subjectId={subjectId} nudge={nudge} onClose={() => setPanel(null)} onDone={(m) => { setMessage(m); setPanel(null); }} />
+        <ProposePanel studentId={studentId} studentName={studentName} subjectId={subjectId} nudge={nudge} onClose={() => setPanel(null)} onDone={(m) => { setMessage(m); setAsked(true); setPanel(null); }} />
       )}
 
       {panel === "settings" && (

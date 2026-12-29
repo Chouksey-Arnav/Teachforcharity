@@ -12,7 +12,7 @@ import { getProposeSlots } from "@/app/actions/lessons";
 import { PracticeOverview } from "@/components/dashboard/practice-overview";
 import { UpdatesPreview } from "@/components/dashboard/updates-preview";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { LessonCard } from "@/components/dashboard/lesson-card";
+import { JoinPanel, LessonCard } from "@/components/dashboard/lesson-card";
 import { AcceptingToggle } from "@/components/dashboard/accepting-toggle";
 import { Notice } from "@/components/ui/notice";
 import { TutorGuardianStatus } from "./tutor-guardian-status";
@@ -21,7 +21,11 @@ import { LinkButton } from "@/components/ui/button";
 import { HomeStart, type HomeNudge } from "./home-start";
 import { greeting } from "./greeting";
 import { PushCard } from "@/components/dashboard/push-toggle";
-import { SetupSteps, type SetupStep } from "@/components/dashboard/setup-steps";
+import type { SetupStep } from "@/components/dashboard/setup-steps";
+import { NextStepCard } from "@/components/dashboard/next-step";
+import { FreeTimesForm, MeetForm } from "@/components/dashboard/next-step-forms";
+import { CheckFirst } from "@/components/dashboard/check-first";
+import { tutorNextStep } from "@/lib/next-step";
 
 function Stat({ icon: Icon, label, value, hint, href }: { icon: typeof Clock3; label: string; value: string; hint?: string; href: string }) {
   return (
@@ -94,18 +98,11 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
   const needsTimes = !t.availability.length;
   const needsMeet = !t.meet_url;
   const ready = !needsTimes && !needsMeet;
-  const profileNudge = profileDone ? {} : { href: "/dashboard/profile", cta: "Add a photo & intro" };
+  const profileNudge = profileDone ? {} : { href: "/dashboard/profile" };
   // Where a new tutor stands, in the order it happens. Each step says who it's waiting on.
   const steps: SetupStep[] = [
-    {
-      label: "Finish your setup",
-      detail: needsTimes
-        ? `Tap the times you’re usually free${needsMeet ? ", then add your Google Meet link" : ""}. Families can’t see you until you do.`
-        : "Add the Google Meet link you’ll teach on. Families can’t see you until you do.",
-      done: ready,
-      href: needsTimes ? "/dashboard/profile#free-times" : "/dashboard/profile#meet",
-      cta: needsTimes ? "Add free times" : "Add Meet link",
-    },
+    { label: "Add your free times", detail: "Families can’t see you until you do.", done: !needsTimes, href: "/dashboard/profile#free-times" },
+    { label: "Add your Google Meet link", detail: "The one link you’ll teach every lesson on.", done: !needsMeet, href: "/dashboard/profile#meet" },
     {
       label: "Parent approves",
       detail: `Your parent approves from the email we sent them.${profileDone ? "" : " While you wait, add a photo and a short intro: families pick tutors with both far more often."}`,
@@ -122,22 +119,34 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       label: "Visible to families",
       detail: t.status === "active" ? "You’ve paused new students. Turn “Taking new students” back on so you can take on a student." : "We’ll email you the moment your profile is live.",
       done: t.status === "active" && t.accepting_students,
-      href: "/dashboard/profile",
-      cta: "Tutor profile",
+      href: "/dashboard/profile"
     },
     canRequest
-      ? { label: "Get a student", detail: "See the students who still need a tutor for your instrument and ask to teach one. They get an email and say yes or no.", done: hasStudent, href: "/dashboard/find-students", cta: "Get a student" }
-      : { label: "Get a student", detail: "The program team matches you with a student who plays your instrument, and emails you.", done: hasStudent, href: "/dashboard/my-students", cta: "My students" },
+      ? { label: "Get a student", detail: "See the students who still need a tutor for your instrument and ask to teach one. They get an email and say yes or no.", done: hasStudent, href: "/dashboard/find-students" }
+      : { label: "Get a student", detail: "The program team matches you with a student who plays your instrument, and emails you.", done: hasStudent, href: "/dashboard/my-students" },
     {
       label: "First lesson",
       detail: "Propose a time to your student, or accept their request under Lessons. Log it truthfully once it’s over.",
       done: has(["completed", "confirmed", "verified", "disputed", "rejected"]),
-      ...(hasStudent && !has(["pending", "scheduled"]) ? { href: "/dashboard/my-students", cta: "Propose a time" } : { href: "/dashboard/lessons", cta: "See lessons" }),
+      ...(hasStudent && !has(["pending", "scheduled"]) ? { href: "/dashboard/my-students" } : { href: "/dashboard/lessons" }),
     },
-    { label: "Hours verified", detail: "Your student confirms you were there, and the hours count right away.", done: has(["confirmed", "verified"]), href: "/dashboard/hours", cta: "See hours" },
+    { label: "Hours verified", detail: "Your student confirms you were there, and the hours count right away.", done: has(["confirmed", "verified"]), href: "/dashboard/hours" },
   ];
 
-  const setupSteps = (t.status === "active" || t.status === "pending") && <SetupSteps title="Where you are" steps={steps} />;
+  const step = tutorNextStep({
+    status: t.status,
+    hasTimes: !needsTimes,
+    hasMeet: !needsMeet,
+    parentApproved: Boolean(t.guardian_approved_at),
+    accepting: t.accepting_students,
+    canRequest,
+    hasStudent,
+    action,
+    upcoming,
+    book: nudge && due && !due.ahead ? nudge : null,
+  });
+  // Answered from the card above, so it isn't listed a second time.
+  const attention = action.filter((x) => x.id !== step?.lessonId);
 
   return (
     <>
@@ -148,21 +157,15 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
         actions={t.status === "active" ? <AcceptingToggle accepting={t.accepting_students} /> : undefined}
       />
       {passwordUpdated && <Notice tone="success" className="mb-6">Your password was updated.</Notice>}
-      {welcome && (
-        <Notice tone="success" className="mb-6 animate-rise" title={t.status === "active" ? "You’re live!" : "You’re all set up!"}>
-          {t.status === "active"
-            ? canRequest
-              ? "Next, get a student: see who still needs a tutor for your instrument and ask to teach one."
-              : "The program team can now match you with a student. You’ll get an email when they do."
-            : t.guardian_approved_at && !ready
-              ? "Your parent already approved you. One thing left: finish your setup below, and families will be able to find you."
-              : t.guardian_approved_at
-              ? "Your parent already approved you. Our automated account check is reviewing your profile, usually within minutes, and we’ll email you the moment families can see you."
-              : `We just emailed ${t.guardian_email || "your parent or guardian"} a button to approve you.${ready ? "" : " While you wait, finish your setup below."} After that, our automated account check reviews your profile, usually within minutes, and we’ll email you the moment families can see you.`}
-        </Notice>
-      )}
-      {t.status === "pending" && !t.guardian_approved_at && (
-        <TutorGuardianStatus guardianName={t.guardian_name ?? ""} guardianEmail={t.guardian_email ?? ""} lastSent={t.guardian_last_invited_at} />
+      {welcome && <Notice tone="success" className="mb-6 animate-rise" title={t.status === "active" ? "You’re live!" : "You’re all signed up!"}>From here on, this page always tells you what to do next.</Notice>}
+
+      {step && (
+        <NextStepCard step={step} steps={steps} when={step.key === "book" ? nudge?.when : null} badge={step.key === "book" && start === "book" && <CheckFirst />}>
+          {step.key === "times" && <FreeTimesForm />}
+          {step.key === "meet" && <MeetForm />}
+          {step.key === "parent" && <TutorGuardianStatus guardianName={t.guardian_name ?? ""} guardianEmail={t.guardian_email ?? ""} lastSent={t.guardian_last_invited_at} />}
+          {step.key === "join" && <JoinPanel sessionId={step.lessonId!} isTutor studentName={upcoming.find((u) => u.id === step.lessonId)?.student_name ?? "your student"} />}
+        </NextStepCard>
       )}
       {((t.status === "pending" && t.guardian_approved_at && ready) || t.status === "active") && (
         <AccountCheckPanel status={(check?.status as CheckStatus | undefined) ?? null} checkedAt={check?.checked_at ?? null} hints={hints} live={t.status === "active"} />
@@ -178,14 +181,11 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
         </Notice>
       )}
 
-      {/* Nobody to teach yet: where they stand comes first. */}
-      {!hasStudent && setupSteps}
-
       <HomeStart
-        canBook={canBook}
+        canBook={canBook && step?.key !== "book"}
         nudge={nudge}
         first={start === "book"}
-        detail={hasStudent ? "Pick a time and send it. Your student gets an email, and it’s booked once they say yes." : "This opens as soon as you have a student."}
+        detail="Pick a time and send it. Your student gets an email, and it’s booked once they say yes."
         tiles={[
           { href: "/dashboard/lessons", label: "Lessons", hint: action.length ? "Waiting for you" : "Requests and booked", icon: CalendarDays, badge: action.length },
           { href: "/dashboard/messages", label: "Messages", hint: "Students and families", icon: MessageCircle, badge: unread, first: start === "messages" },
@@ -194,7 +194,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
         ]}
       />
 
-      {action.length > 0 && (
+      {attention.length > 0 && (
         <section className="mb-10">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -205,7 +205,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
             </Link>
           </div>
           <div className="grid gap-4">
-            {action.slice(0, 4).map((s) => (
+            {attention.slice(0, 4).map((s) => (
               <LessonCard key={s.id} s={s} />
             ))}
           </div>
@@ -259,8 +259,6 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
           </div>
         </section>
       )}
-
-      {hasStudent && setupSteps}
 
       {/* Nice to have, so below booking and lessons. */}
       {ready && !t.teaching_style && (

@@ -10,6 +10,8 @@ import { ScrollToFocus } from "@/components/dashboard/scroll-to-focus";
 import { Notice } from "@/components/ui/notice";
 import { Empty } from "@/components/ui/empty";
 import { LinkButton } from "@/components/ui/button";
+import { WhatsNext } from "@/components/dashboard/whats-next";
+import { afterBooked } from "@/lib/next-step";
 import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "Lessons" };
@@ -48,6 +50,7 @@ export default async function LessonsPage({ searchParams }: PageProps<"/dashboar
     markAreaSeen(supabase, "lessons"),
   ]);
   const focus = typeof sp.focus === "string" ? sp.focus : undefined;
+  const booked = sp.booked === "1" ? upcoming.find((s) => s.id === focus && s.status === "scheduled") : undefined;
   const requested = typeof sp.tab === "string" ? sp.tab : undefined;
   let tab = requested ?? (action.length ? "action" : "upcoming");
   if (focus && !requested) {
@@ -74,7 +77,11 @@ export default async function LessonsPage({ searchParams }: PageProps<"/dashboar
       />
       {sp.booked === "1" && (
         <Notice tone="success" className="mb-6 animate-rise" title="Booked!">
-          Confirmation emails are on their way. You can join from the lesson card 15 minutes before it starts.
+          {booked ? (
+            <WhatsNext items={afterBooked(booked.start_at, viewer.role === "tutor" ? "tutor" : viewer.profile.account_kind === "student" ? "student" : "parent", booked.tutor_name.split(" ")[0])} className="mt-2" />
+          ) : (
+            "Confirmation emails are on their way. You can join from Home 15 minutes before it starts."
+          )}
         </Notice>
       )}
       {typeof sp.done === "string" && JUST_DONE[sp.done] && (

@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { CalendarCheck2, CalendarPlus, Clock, MessageCircle, Repeat, Send, Zap } from "lucide-react";
 import { requestLesson } from "@/app/actions/lessons";
+import { WhatsNext } from "@/components/dashboard/whats-next";
+import { afterAsked, afterBooked } from "@/lib/next-step";
 import { DateTimeFields, type DateTimeValue } from "@/components/forms/date-time-fields";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Select, Textarea } from "@/components/ui/field";
@@ -214,8 +216,9 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
           {series.length > 1 ? `${series.length} weekly lessons, ${weekdayLong(series[0])}s at ${formatTime(series[0])} ET. ` : startDate ? `${friendlyDay(chosen!.date)} at ${formatTime(startDate)} ET. ` : ""}
-          We emailed {tutorFirst}. The Join button shows up on your Lessons page 15 minutes before it starts.
+          We emailed {tutorFirst}.
         </p>
+        {startDate && <WhatsNext title="What to do now" items={afterBooked(startDate.toISOString(), isStudent ? "student" : "parent", tutorFirst)} className="mt-5" />}
         <div className="mt-5 flex flex-wrap gap-2">
           <LinkButton href={`/dashboard/lessons?tab=upcoming&focus=${result.data?.id}`} size="sm">
             See it in Lessons
@@ -238,8 +241,9 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
           {series.length > 1 ? `${series.length} weekly lessons, ${weekdayLong(series[0])}s at ${formatTime(series[0])} ET. ` : startDate ? `${friendlyDay(chosen!.date)} at ${formatTime(startDate)} ET. ` : ""}
           We emailed {tutorFirst}.{" "}
-          {result.data?.respondBy ? `They have until ${formatWhen(result.data.respondBy)} to answer.` : ""} We’ll email you either way, so you’re never left wondering.
+          {result.data?.respondBy ? `They have until ${formatWhen(result.data.respondBy)} to answer.` : ""}
         </p>
+        <WhatsNext title="What happens now" items={afterAsked(tutorFirst)} className="mt-5" />
         <div className="mt-5 flex flex-wrap gap-2">
           <LinkButton href={`/dashboard/lessons?focus=${result.data?.id}`} size="sm">
             See it in Lessons

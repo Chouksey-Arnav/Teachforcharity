@@ -26,18 +26,23 @@ export interface HomeNudge {
   others: boolean;
 }
 
-/** The top of Home: one big button to book, then one tap to everything else. */
+/** Under the "Do this next" card: a way to book when that isn’t the next step anyway, then one tap to everything else. */
 export function HomeStart({ detail, canBook, tiles, nudge, first }: { detail: string; canBook: boolean; tiles: HomeTile[]; nudge?: HomeNudge | null; first?: boolean }) {
   return (
     <section className="mb-10 animate-rise" aria-labelledby="home-start">
-      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-card p-5 shadow-card sm:flex-row sm:items-center sm:p-6">
+      {!canBook && (
+        <h2 id="home-start" className="sr-only">
+          Shortcuts
+        </h2>
+      )}
+      {canBook && <div className="mb-3 flex flex-col gap-4 rounded-2xl border border-line bg-card p-5 shadow-card sm:flex-row sm:items-center sm:p-6">
         <span className="hidden size-12 shrink-0 place-items-center rounded-2xl bg-pine-50 text-pine-800 sm:grid" aria-hidden>
           <CalendarPlus className="size-6" />
         </span>
         <div className="min-w-0 flex-1">
           {first && <CheckFirst className="mb-1.5 inline-block" />}
           <h2 id="home-start" className="text-lg font-semibold">
-            {nudge?.title ?? (canBook ? "When’s your next session?" : "Book your next session")}
+            {nudge?.title ?? "When’s your next session?"}
           </h2>
           <p className="mt-0.5 text-sm text-muted">{nudge?.detail ?? detail}</p>
           {nudge?.when && (
@@ -48,9 +53,8 @@ export function HomeStart({ detail, canBook, tiles, nudge, first }: { detail: st
             </p>
           )}
         </div>
-        {canBook && (
-          <div className="flex shrink-0 flex-col items-center gap-2">
-            <LinkButton href={nudge?.href ?? "/dashboard/book"} size="lg" className="w-full sm:w-auto">
+        <div className="flex shrink-0 flex-col items-center gap-2">
+            <LinkButton href={nudge?.href ?? "/dashboard/book"} size="lg" variant="secondary" className="w-full sm:w-auto">
               <CalendarPlus className="size-5" aria-hidden /> Book your next session
             </LinkButton>
             {nudge?.others && (
@@ -58,10 +62,9 @@ export function HomeStart({ detail, canBook, tiles, nudge, first }: { detail: st
                 Book with someone else
               </Link>
             )}
-          </div>
-        )}
-      </div>
-      <ul className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        </div>
+      </div>}
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map(({ href, label, hint, icon: Icon, badge, first: here }) => (
           <li key={href}>
             <Link href={href} className="flex h-full flex-col rounded-2xl border border-line bg-card p-4 transition hover:border-line-2 hover:shadow-lift">

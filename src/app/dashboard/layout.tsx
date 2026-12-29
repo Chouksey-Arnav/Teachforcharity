@@ -15,8 +15,10 @@ import { AskParentPopup } from "@/components/ask-parent-popup";
 import { AccountSwitch } from "@/components/account-switch";
 import { canSwitchFrom } from "@/lib/admin/switch";
 import { signOut } from "@/app/actions/auth";
-import { collapsePendingSeries, getBookPairs, getUnreadFromPeople, type MySession } from "@/lib/data";
+import { collapsePendingSeries, getBookPairs, getFamilyStudents, getUnreadFromPeople, type MySession } from "@/lib/data";
 import { checkFirst, isIdle } from "@/lib/next-lesson";
+import { SetupBar } from "@/components/dashboard/setup-bar";
+import { familySetupStep, tutorSetupStep, type NextStep } from "@/lib/next-step";
 import { TermsBanner } from "@/components/dashboard/terms-banner";
 import { roleLabel } from "@/components/site/account";
 import { AttendanceCheckIn, AttendanceVerdicts, type AttendancePrompt, type AttendanceVerdict } from "@/components/dashboard/check-ins";
@@ -34,6 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let verdicts: AttendanceVerdict[] = [];
   // Fetched alongside the counts: it doesn't depend on them.
   const configP = getPublicConfig();
+  let setup: NextStep | null = null;
   if (viewer.role === "family" || viewer.role === "tutor") {
     // After a lesson: families are asked "was the tutor there?" on their next visit; tutors see the answer.
     const [actions, threads, checkIns, updates, fromPeople, pairs] = await Promise.all([
@@ -51,6 +54,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
     counts.action = collapsePendingSeries((actions.data ?? []) as MySession[]).length;
     counts.unread = (threads.data ?? []).filter((t) => t.unread).length;
     counts.updates = updates.count ?? 0;
+    // Someone they can book with means setup is done, so most visits skip the extra query.
+    if (viewer.role === "tutor" && viewer.tutor) {
+      const t = viewer.tutor;
+      setup = tutorSetupStep({ status: t.status, hasTimes: t.availability.length > 0, hasMeet: Boolean(t.meet_url), parentApproved: Boolean(t.guardian_approved_at) });
+    } else if (viewer.role === "family" && !pairs.length) {
+      const students = await getFamilyStudents(supabase, viewer.id, await configP);
+      setup = familySetupStep({
+        isStudent: viewer.profile.account_kind === "student",
+        students: students.map((s) => ({ id: s.id, name: s.first_name, hasInstrument: s.subjects.length > 0, approved: s.consentActive, hasTimes: s.availability.length > 0 })),
+      });
+    }
     counts.first = checkFirst({ unread: fromPeople, idle: pairs.some((p) => isIdle(p)) });
   }
   // Existing users accept revised Terms here; new users accept them during onboarding.
@@ -107,6 +121,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-28 pt-6 outline-none sm:px-6 lg:px-12 lg:pb-16 lg:pt-12">
           {termsOutdated && <TermsBanner tutor={viewer.role === "tutor"} />}
+          {setup && <SetupBar title={setup.title} />}
           <AttendanceVerdicts verdicts={verdicts} />
           {children}
         </main>

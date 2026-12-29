@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { toActionError, type ActionState } from "@/lib/errors";
 import { ALL_SLOTS, GOALS, INTERESTS, LEVELS, NC_COUNTIES } from "@/lib/constants";
-import { normalizeMeetUrl } from "@/lib/meet";
+import { findMeetUrl, meetProblem } from "@/lib/meet";
 import { messageViolation } from "@/lib/moderation";
 import { MATCH_QUESTIONS, type MatchQuestionKey } from "@/lib/matching/questions";
 import { kickEmails } from "@/lib/email/kick";
@@ -446,8 +446,8 @@ export async function saveTutorAvailability(input: { slots: string[] }): Promise
 }
 
 export async function saveMeetLink(input: { url: string }): Promise<ActionState<{ url: string }>> {
-  const url = normalizeMeetUrl(input.url);
-  if (!url) return { ok: false, error: { message: "That doesn’t look like a Google Meet link. It should look like meet.google.com/abc-defg-hij." } };
+  const url = findMeetUrl(input.url);
+  if (!url) return { ok: false, error: { message: meetProblem(input.url) ?? "Paste your Google Meet link first." } };
   const { supabase, uid } = await session();
   const { error } = await supabase.from("tutor_profiles").update({ meet_url: url }).eq("user_id", uid);
   if (error) return { ok: false, error: toActionError(error) };

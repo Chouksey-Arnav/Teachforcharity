@@ -11,7 +11,7 @@ import { SlotGrid } from "@/components/forms/slot-grid";
 import type { SubjectOption } from "@/components/forms/instrument-picker";
 import { TutorInstrumentsEditor, tutorInstrumentsError, type TutorInstrumentItem } from "@/components/forms/tutor-instruments";
 import { EXPLAIN_STYLES, GOALS, INTERESTS, NC_COUNTIES, TEACHING_STYLES } from "@/lib/constants";
-import { normalizeMeetUrl } from "@/lib/meet";
+import { findMeetUrl, meetProblem } from "@/lib/meet";
 import { saveMeetLink, saveTutorAbout, saveTutorAvailability, saveTutorInstruments, saveTutorTeaching } from "@/app/actions/onboarding";
 import type { ActionState } from "@/lib/errors";
 import { setBookingRules } from "@/app/actions/profile";
@@ -235,11 +235,11 @@ export function TutorSettings({ subjects, initial }: { subjects: SubjectOption[]
         <h2 className="display text-3xl">Google Meet link</h2>
         <p className="mt-1 text-sm text-muted">Shown to families only for booked lessons. Changing it updates every upcoming lesson.</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <Field label="Meet link" htmlFor="tm" className="flex-1" error={v.meetUrl && !normalizeMeetUrl(v.meetUrl) ? "That doesn’t look like a Meet link." : undefined}>
+          <Field label="Meet link" htmlFor="tm" className="flex-1" error={meetProblem(v.meetUrl) ?? undefined}>
             <Input id="tm" value={v.meetUrl} onChange={(e) => set({ meetUrl: e.target.value })} />
           </Field>
-          {normalizeMeetUrl(v.meetUrl) && (
-            <a href={normalizeMeetUrl(v.meetUrl)!} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-4 text-sm">
+          {findMeetUrl(v.meetUrl) && (
+            <a href={findMeetUrl(v.meetUrl)!} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-line-2 px-4 text-sm">
               <Video className="size-4" /> Test
             </a>
           )}

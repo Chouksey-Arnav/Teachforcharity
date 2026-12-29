@@ -19,3 +19,27 @@ export function normalizeMeetUrl(input: string): string | null {
   const path = url.pathname.replace(/^\/+|\/+$/g, "");
   return code.test(path) ? `https://meet.google.com/${path}` : null;
 }
+
+/**
+ * The Meet link inside whatever was pasted. Google's own "share" button copies a whole sentence
+ * ("To join the video meeting, click this link: https://meet.google.com/…"), not just the link.
+ */
+export function findMeetUrl(input: string): string | null {
+  const whole = normalizeMeetUrl(input);
+  if (whole) return whole;
+  for (const word of (input ?? "").split(/[\s<>"]+/)) {
+    // A bare code inside a sentence could be ordinary words, so here it needs the address too.
+    const url = /meet\.google\.com/i.test(word) ? normalizeMeetUrl(word.replace(/^[(\[]+|[.,;:!?)\]]+$/g, "")) : null;
+    if (url) return url;
+  }
+  return null;
+}
+
+/** Why what they pasted won't work, in words that say what to do instead. */
+export function meetProblem(input: string): string | null {
+  const raw = (input ?? "").trim().toLowerCase();
+  if (!raw || findMeetUrl(raw)) return null;
+  if (/zoom\.us|teams\.(microsoft|live)|webex/.test(raw)) return "Lessons only happen on Google Meet, so we need a Google Meet link.";
+  if (/meet\.google\.com\/?(new|landing)?\/?([?#].*)?$/.test(raw)) return "That’s the Google Meet home page. Make a meeting there first, then copy its link.";
+  return "That doesn’t look like a Google Meet link. It looks like meet.google.com/abc-defg-hij.";
+}

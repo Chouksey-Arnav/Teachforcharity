@@ -45,7 +45,7 @@ export function BookAgain({
         <p className="flex items-center gap-1.5 font-semibold">
           <CalendarCheck2 className="size-4" aria-hidden /> {done.booked ? `Booked: ${done.when}` : `Asked ${tutorFirst} for ${done.when}`}
         </p>
-        <p className="mt-0.5 text-ink-2">{done.booked ? `We emailed ${tutorFirst}.` : `We’ll email you when ${tutorFirst} answers.`}</p>
+        <p className="mt-0.5 text-ink-2">{done.booked ? `We emailed ${tutorFirst}. Come back here at lesson time to join.` : `We’ll email you when ${tutorFirst} answers. Nothing else to do.`}</p>
         <LinkButton href={`/dashboard/lessons?focus=${done.id}`} size="sm" variant="ghost" className="-ml-3 mt-1">
           See it in Lessons
         </LinkButton>
