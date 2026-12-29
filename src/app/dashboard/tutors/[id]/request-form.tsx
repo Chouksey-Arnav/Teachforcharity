@@ -13,6 +13,7 @@ import { messageViolation } from "@/lib/moderation";
 import { MAX_UPCOMING, NEW_STUDENT_NOTICE_HOURS, defaultMinutes, friendlyDay, keepSlot, openSlots, weeklyStarts, type BusyInterval, type OpenSlot } from "@/lib/slots";
 import type { ActionState } from "@/lib/errors";
 import type { ConsentState } from "@/lib/data";
+import { bookNudge } from "@/lib/next-lesson";
 import { cn } from "@/lib/cn";
 import { TimePicker } from "@/components/forms/time-picker";
 
@@ -43,8 +44,8 @@ interface Props {
   /** A time picked on a tutor card ("?slot="), preselected if it's still open. */
   initialStart?: string;
   canRequest: boolean;
-  /** Students already working with this tutor: whether their open times book instantly, and the notice the tutor asks for. */
-  booking?: Record<string, { instant: boolean; minNoticeHours: number }>;
+  /** Students already working with this tutor: whether their open times book instantly, the notice the tutor asks for, and lessons so far. */
+  booking?: Record<string, { instant: boolean; minNoticeHours: number; lessons: number }>;
   /** The signed-in account is the student (changes "Leo’s" to "your"). */
   isStudent: boolean;
   threadHref?: string;
@@ -196,6 +197,7 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
           : room === 0
             ? `${isStudent ? "You have" : `${student?.name} has`} ${MAX_UPCOMING} lessons booked ahead with ${tutorFirst}, the most at once. Book the next one after ${isStudent ? "your" : "their"} next lesson.`
             : null;
+  const nudge = student && !lockReason ? bookNudge(together?.lessons ?? 0, { reader: isStudent ? "student" : "parent", student: student.name, tutor: tutorFirst }) : null;
   const ready = Boolean(chosen) && !slotIssue && !gone && !clash && !tooFar;
   // Step 1 only appears when there's something to choose: most families go straight to the times.
   const hasChoices = students.length > 1 || teachable.length > 1 || (!manual && tutor.sessionMinutes.length > 1);
@@ -386,7 +388,7 @@ export function RequestLessonForm({ tutor, students, initialStudentId, initialSu
                   That time was just taken. Here are the times still open.
                 </Notice>
               )}
-              <TimePicker slots={slots} value={picked} onChange={setPicked} fitsLabel={yours} days={DAYS_SHOWN} />
+              <TimePicker slots={slots} value={picked} onChange={setPicked} fitsLabel={yours} days={DAYS_SHOWN} nudge={nudge} />
             </>
           )}
         </Step>

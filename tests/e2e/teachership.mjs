@@ -62,6 +62,8 @@ try {
   await card.getByText("It’s booked as soon as you tap Yes").waitFor();
   await shot(fam, "teachership-01-book-again-confirm", false);
   const suggested = (await card.getByText(/ · \d+:\d\d [AP]M/).first().innerText()).split(" · ").slice(0, 2).join(" · ");
+  // Maya is free every day and there are lessons booked weeks ahead: it still offers the coming days, not the day after the last one.
+  expect(/^(Today|Tomorrow)/.test(suggested), `book again suggested ${suggested}`);
   await tap(card.getByRole("button", { name: "Yes, book it" }));
   // The confirmation names the lesson just booked, not the next suggestion that replaces it.
   await card.getByText(`Booked: ${suggested}`).waitFor();
@@ -81,6 +83,10 @@ try {
   await tap(lesson.getByRole("button", { name: "Move", exact: true }));
   const picker = lesson.getByRole("radiogroup", { name: /^Start times/ });
   await picker.getByRole("radio").first().waitFor();
+  // The time it's already at isn't offered as a new one.
+  const [day, at] = (await sql(`select to_char(start_at at time zone 'America/New_York', 'FMMonth FMDD|FMHH12:MI AM') from sessions where id = '${newest}'`)).split("|");
+  const listed = (await picker.getAttribute("aria-label")).endsWith(day) ? await picker.getByRole("radio").allInnerTexts() : [];
+  expect(!listed.includes(at), `offered to move the lesson to ${day}, ${at}, where it already is`);
   await tap(picker.getByRole("radio").first());
   await lesson.getByText("Moves right away.").waitFor();
   await noSideScroll(fam, "move panel");

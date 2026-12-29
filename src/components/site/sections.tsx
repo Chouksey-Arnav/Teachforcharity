@@ -160,7 +160,7 @@ export function HoursTimeline({ compact }: { compact?: boolean }) {
     { t: "Booked", d: "Tutor and family agree on a time." },
     { t: "Logged", d: "After the lesson, the tutor logs that it happened." },
     { t: "Confirmed", d: "The family confirms it too. Unconfirmed lessons never count." },
-    { t: "Verified", d: "Each week, our nonprofit partner reviews and verifies the hours." },
+    { t: "Verified", d: "The hours count right away. Our team and nonprofit partner can review any lesson." },
   ];
   return (
     <ol className={cn("grid gap-0 sm:grid-cols-4", compact && "text-sm")}>

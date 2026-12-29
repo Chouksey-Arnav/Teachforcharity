@@ -28,9 +28,9 @@ describe("lessonBadge", () => {
     for (const status of ["confirmed", "verified", "rejected"]) expect(lessonBadge({ ...past, status }, now).label).toBe("Done");
   });
 
-  it("never shows a family the partner-certification steps, but the tutor keeps them", () => {
+  it("never shows a family the hour-verification steps, but the tutor keeps them", () => {
     expect(lessonBadge({ ...base, status: "verified" }, now).label).toBe("Done");
-    expect(lessonBadge({ ...base, status: "verified", my_side: "tutor" }, now).label).toBe("Certified by partner");
+    expect(lessonBadge({ ...base, status: "verified", my_side: "tutor" }, now).label).toBe("Verified");
   });
 
   it("says plainly why something isn't happening", () => {

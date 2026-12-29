@@ -31,11 +31,15 @@ export default async function LessonsPage({ searchParams }: PageProps<"/admin/le
   ]);
   const counts = ((ov as { sessions?: Record<string, number> } | null)?.sessions ?? {}) as Record<string, number>;
   const lessons = rows ?? [];
+  // Lessons a person can still sign off or reject: waiting for review, or counted automatically and not looked at yet.
+  const { data: auto } = status === "verified" && lessons.length ? await db.from("sessions").select("id").eq("verified_auto", true).order("start_at", { ascending: false }).limit(300) : { data: [] };
+  const autoIds = new Set((auto ?? []).map((a) => a.id));
+  const reviewable = status === "confirmed" ? lessons : status === "verified" ? lessons.filter((l) => autoIds.has(l.id)) : [];
 
   return (
     <AdminPage
       title="Lessons"
-      description="Every lesson request and its full history. Hours count only after the tutor logs, the family confirms, and a verifier approves."
+      description="Every lesson request and its full history. Hours count as soon as the tutor logs and the family confirms. Under Verified, you can sign off or reject any that counted automatically."
     >
       <Tabs
         active={status}
@@ -50,17 +54,18 @@ export default async function LessonsPage({ searchParams }: PageProps<"/admin/le
         <Empty>No lessons here.</Empty>
       ) : (
         <div className="overflow-hidden rounded-xl border border-line bg-card">
-          {status === "confirmed" && <VerifyHours ids={lessons.map((l) => l.id)} />}
+          {reviewable.length > 0 && <VerifyHours ids={reviewable.map((l) => l.id)} />}
           <ul className="divide-y divide-line">
             {lessons.map((l) => (
               <li key={l.id} className="flex flex-wrap items-start gap-3 px-3.5 py-2 text-[13px]">
-                {status === "confirmed" && <input type="checkbox" name="verify" value={l.id} className="mt-1" aria-label="Select lesson" />}
+                {reviewable.includes(l) && <input type="checkbox" name="verify" value={l.id} className="mt-1" aria-label="Select lesson" />}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">
                       {l.subject_name} · {l.duration_minutes} min
                     </span>
                     <Badge tone={sessionTone(l.status)}>{SESSION_STATUS_LABEL[l.status] ?? l.status}</Badge>
+                    {autoIds.has(l.id) && <Badge>Counted automatically</Badge>}
                     {["completed", "confirmed", "disputed", "verified", "rejected"].includes(l.status) && <AttendanceBadge s={l} />}
                   </div>
                   <p className="mt-0.5 text-[13px] text-muted">

@@ -35,7 +35,7 @@ function stepLabel(s: Step, isTutor: boolean, other: string): string {
     case "confirmed":
       return isTutor ? `${other} confirmed you were there` : `You confirmed ${other} was there`;
     case "verified":
-      return "Hours certified by the partner nonprofit";
+      return s.by_side === "system" ? "Hours verified automatically" : "Hours verified by the program";
     case "disputed":
       return isTutor ? `${other} said you weren’t there` : `You said ${other} wasn’t there`;
     case "rejected":

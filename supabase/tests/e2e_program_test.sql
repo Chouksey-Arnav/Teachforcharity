@@ -16,6 +16,8 @@ declare
   wk date; log text := '';
   j jsonb; sub public.subjects;
 begin
+  -- These cover the two-step review, which is what happens with automatic hours switched off (v24 covers on).
+  update public.app_settings set auto_verify_hours = false;
   -- These tests cover families and tutors finding each other, which is off by default (the admin matches).
   update public.app_settings set self_matching = true;
   -- users

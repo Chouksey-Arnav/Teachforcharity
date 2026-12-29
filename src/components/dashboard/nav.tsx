@@ -30,6 +30,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { allItems, type Nav, type NavIcon, type NavItem } from "./nav-config";
+import { CheckFirst } from "./check-first";
 import { LogoMark } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/button";
@@ -120,7 +121,11 @@ export function SidebarNav({ nav }: { nav: Nav }) {
                     className={cn("app-nav-item group", item.tone === "danger" && !active && "text-clay-700 hover:text-clay-800")}
                   >
                     <NavIconSlot icon={item.icon} active={active} className="size-[17px]" />
-                    <span className="flex-1">{item.label}</span>
+                    <span className="flex-1">
+                      {item.label}
+                      {/* Under the label: beside it there's no room for a count as well. */}
+                      {item.first && <CheckFirst className="mt-1 block w-fit" />}
+                    </span>
                     {!!item.badge && <NavBadge n={item.badge} />}
                   </Link>
                 </li>
@@ -223,6 +228,12 @@ export function MobileChrome({ nav, account, alsoAdmin = false }: { nav: Nav; ac
                   <NavIconSlot icon={item.icon} active={active} className="size-[19px]" />
                 </span>
                 {item.short ?? item.label.split(" ")[0]}
+                {/* No room for the words on a tab: a dot, unless there's a number already. The words are on Home and in the menu. */}
+                {item.first && !item.badge && (
+                  <span className="absolute left-[calc(50%+10px)] top-2 size-2 rounded-full bg-pine-600 ring-2 ring-cream">
+                    <span className="sr-only">Check here first</span>
+                  </span>
+                )}
                 {!!item.badge && (
                   <span className="absolute left-[calc(50%+8px)] top-1 min-w-4 rounded-full bg-ink px-1 text-center text-[10px] font-semibold leading-4 text-white ring-2 ring-cream">
                     {badgeText(item.badge)}
@@ -291,6 +302,7 @@ export function MobileChrome({ nav, account, alsoAdmin = false }: { nav: Nav; ac
                           <span className={cn("block text-[15px]", active ? "font-semibold" : "font-medium", item.tone === "danger" && "text-clay-800")}>{item.label}</span>
                           {item.hint && <span className="block truncate text-xs text-muted">{item.hint}</span>}
                         </span>
+                        {item.first && <CheckFirst />}
                         {!!item.badge && (
                           <NavBadge n={item.badge} />
                         )}

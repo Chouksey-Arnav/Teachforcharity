@@ -1,8 +1,8 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Copy, Link2, RefreshCw, Unlink } from "lucide-react";
+import { Copy, ExternalLink, Link2, RefreshCw, Unlink } from "lucide-react";
 import { setHoursLink } from "@/app/actions/profile";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 
 /** Create, copy, replace or turn off the public hours-verification link. */
 export function HoursLinkControls({ url }: { url: string | null }) {
@@ -31,6 +31,10 @@ export function HoursLinkControls({ url }: { url: string | null }) {
       <div className="flex flex-wrap gap-2">
         {url ? (
           <>
+            {/* The path, not the full address: it opens on whichever address the site is on. */}
+            <LinkButton href={new URL(url).pathname} target="_blank" size="sm">
+              <ExternalLink className="size-4" /> Open it
+            </LinkButton>
             <Button size="sm" variant="secondary" onClick={copy}>
               <Copy className="size-4" /> Copy link
             </Button>

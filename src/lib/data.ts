@@ -1,5 +1,6 @@
 import "server-only";
-import type { createClient } from "./supabase/server";
+import { cache } from "react";
+import { createClient } from "./supabase/server";
 import type { Database } from "./database.types";
 import type { PracticeItem } from "./practice";
 import type { Level } from "./constants";
@@ -8,6 +9,7 @@ import { type StudentProfile, type TutorCandidate, type TutorSubject } from "./m
 import { MAX_UPCOMING, defaultMinutes, openSlots, type BusyInterval, type OpenSlot } from "./slots";
 import { describeUpdate, safeUpdateHref, type UpdateItem, type UpdateRow, type Viewer as UpdateViewer } from "./updates";
 import { formatRelative } from "./time";
+import type { Pair } from "./next-lesson";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
@@ -512,9 +514,72 @@ export async function getMyStudents(supabase: Supa): Promise<MyStudent[]> {
   return data ?? [];
 }
 
+/** One tutor and student who can book, with what the "book the next one" nudges need. */
+export interface BookPair extends Pair {
+  studentId: string;
+  /** First names. */
+  student: string;
+  tutorId: string;
+  tutor: string;
+  subjectId: string;
+}
+
+/**
+ * Everyone the viewer can book with right now. Cached for the request: the menu, Home and Book all ask.
+ * A tutor who is paused, or a student whose parent hasn't approved, has nobody to nudge.
+ */
+export const getBookPairs = cache(async (role: "family" | "tutor", me: string, myFirst: string): Promise<BookPair[]> => {
+  const supabase = await createClient();
+  const room = getBookingRoom(supabase);
+  if (role === "tutor") {
+    const [students, ahead] = await Promise.all([getMyStudents(supabase), room]);
+    return students
+      .filter((s) => s.teachership_status === "active" && s.subject_id)
+      .map((s) => ({
+        studentId: s.student_id,
+        student: s.first_name,
+        tutorId: me,
+        tutor: myFirst,
+        subjectId: s.subject_id,
+        done: s.lessons_done,
+        lastAt: s.last_lesson_at,
+        matchedAt: s.started_at,
+        ahead: Boolean(s.next_lesson_at) || ahead.has(`${me}:${s.student_id}`),
+      }));
+  }
+  const [tutors, lessons, ahead] = await Promise.all([getMyTeacherships(supabase), getMySessions(supabase, "history", 500), room]);
+  return tutors
+    .filter((t) => !t.blocked)
+    .map((t) => {
+      const past = lessons.filter((l) => l.tutor_id === t.tutor_id && l.student_id === t.student_id);
+      const ended = past.filter((l) => ["scheduled", "completed", "confirmed", "verified", "disputed"].includes(l.status)).map((l) => l.start_at);
+      return {
+        studentId: t.student_id,
+        student: t.student_name,
+        tutorId: t.tutor_id,
+        tutor: t.tutor_name.split(" ")[0],
+        subjectId: t.subject_id,
+        done: past.filter((l) => ["completed", "confirmed", "verified"].includes(l.status)).length,
+        lastAt: ended.sort().pop() ?? null,
+        matchedAt: t.started_at,
+        ahead: Boolean(t.next_lesson_at) || ahead.has(`${t.tutor_id}:${t.student_id}`),
+      };
+    });
+});
+
 // ---------------------------------------------------------------------------
 // Updates (the bell)
 // ---------------------------------------------------------------------------
+/**
+ * Unread messages a person wrote. A conversation also counts as unread when the site adds a note to it ("Maya proposed
+ * a lesson"), even to the person who just did it, so that isn't a reason to say "Check here first".
+ */
+export const getUnreadFromPeople = cache(async (): Promise<number> => {
+  const supabase = await createClient();
+  const { count } = await supabase.from("updates").select("id", { count: "exact", head: true }).eq("kind", "message").is("read_at", null);
+  return count ?? 0;
+});
+
 /** The viewer's updates, worded for them: unread first, then newest. */
 export async function getMyUpdates(supabase: Supa, viewer: UpdateViewer, limit = 100): Promise<UpdateItem[]> {
   const { data } = await supabase.rpc("my_updates", { p_limit: limit });

@@ -2,7 +2,7 @@
 
 **The owner's standing rule: whatever a pull request changes must also be true in the production Supabase database.** Merging deploys the site (Vercel) but does **not** touch the database. A pull request with a migration isn't finished until the migration is applied and checked.
 
-Production is Supabase project `nkpdiglnyqgblqcqvbdp`. Real children's and parents' details are in it.
+Production is the Supabase project named **Teach For Charity**, `nkpdiglnyqgblqcqvbdp`. **Never use the "Chouksey Family" Supabase account** or any project in it, not even for a read or a connection test: it has nothing to do with this site. With more than one Supabase connector, use only the one whose project list shows Teach For Charity. Real children's and parents' details are in it.
 
 ## Every time a pull request adds or changes anything in `supabase/`
 

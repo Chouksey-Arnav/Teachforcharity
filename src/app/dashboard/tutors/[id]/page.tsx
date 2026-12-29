@@ -4,11 +4,12 @@ import { CalendarClock, Info, MapPin, Music2, School } from "lucide-react";
 import { BackLink } from "@/components/dashboard/back-link";
 import { requireViewer, getPublicConfig } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { OPEN_SLOT_DAYS, consentState, getBookingRoom, getCurrentTutorIds, getFamilyStudents, getMySessions, getMyTeacherships, getMyThreads, getRequestedTutorIds, getTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
+import { OPEN_SLOT_DAYS, consentState, getBookPairs, getBookingRoom, getCurrentTutorIds, getFamilyStudents, getMySessions, getMyTeacherships, getMyThreads, getRequestedTutorIds, getTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
 import { TIER_LABEL, WEIGHTS, matchTutors } from "@/lib/matching";
 import { EXPLAIN_STYLES, LEVEL_INFO, TEACHING_STYLES, ensembleLabel, goalLabel, interestLabel } from "@/lib/constants";
 import { MAX_UPCOMING, bestSlot, defaultMinutes, friendlyDay, openSlots } from "@/lib/slots";
 import { formatTime } from "@/lib/time";
+import { formatHours } from "@/lib/hours";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -38,7 +39,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
   const from = new Date();
   // Past the two weeks shown, so a weekly request can check its later weeks too (the database allows up to 31 days).
   const to = new Date(from.getTime() + (OPEN_SLOT_DAYS + 7 * (MAX_UPCOMING - 1) + 1) * 86400000);
-  const [current, requested, teacherships, { data: tutorBusy }, mine, threads, room] = await Promise.all([
+  const [current, requested, teacherships, { data: tutorBusy }, mine, threads, room, pairs] = await Promise.all([
     student ? getCurrentTutorIds(supabase, student.id) : Promise.resolve([]),
     student ? getRequestedTutorIds(supabase, student.id) : Promise.resolve([]),
     getMyTeacherships(supabase),
@@ -47,10 +48,10 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
     getMySessions(supabase, "upcoming", 200),
     getMyThreads(supabase),
     getBookingRoom(supabase),
+    getBookPairs("family", viewer.id, ""),
   ]);
   const target = student?.subjects.find((x) => x.subject_id === sp.subject) ?? student?.subjects[0];
   const match = student && target ? matchTutors(toStudentProfile(student, current), target.subject_id, [tutor])[0] : undefined;
-  const hours = (tutor.verifiedMinutes / 60).toFixed(1).replace(/\.0$/, "");
   const busy = (tutorBusy ?? []).map((b) => ({ start: b.start_at, end: b.end_at }));
   const first = tutor.displayName.split(" ")[0];
   const consent = student ? consentState(student) : "none";
@@ -75,7 +76,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
   const isYours = current.includes(tutor.tutorId);
   const statusBadge = isYours ? "Your tutor" : requested.includes(tutor.tutorId) ? "Request sent" : null;
   const booking = Object.fromEntries(
-    teacherships.filter((t) => t.tutor_id === tutor.tutorId).map((t) => [t.student_id, { instant: t.instant, minNoticeHours: t.min_notice_hours }]),
+    teacherships.filter((t) => t.tutor_id === tutor.tutorId).map((t) => [t.student_id, { instant: t.instant, minNoticeHours: t.min_notice_hours, lessons: pairs.find((p) => p.tutorId === t.tutor_id && p.studentId === t.student_id)?.done ?? 0 }]),
   );
   const studentInterests = student?.interests ?? [];
   const breakdown = match
@@ -133,7 +134,7 @@ export default async function TutorProfilePage({ params, searchParams }: PagePro
               </div>
               <div>
                 <dt className="text-[11px] uppercase tracking-wider text-muted">Verified hrs</dt>
-                <dd className="mt-0.5 text-[17px] font-semibold">{tutor.verifiedMinutes > 0 ? hours : "—"}</dd>
+                <dd className="mt-0.5 text-[17px] font-semibold">{tutor.verifiedMinutes > 0 ? formatHours(tutor.verifiedMinutes) : "—"}</dd>
               </div>
               <div>
                 <dt className="text-[11px] uppercase tracking-wider text-muted">Lengths</dt>

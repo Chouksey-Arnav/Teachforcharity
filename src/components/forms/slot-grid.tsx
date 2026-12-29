@@ -40,7 +40,7 @@ export function SlotGrid({
 
   return (
     <div className={cn("select-none", !readOnly && "touch-none")} onPointerUp={() => (dragging.current = null)} onPointerLeave={() => (dragging.current = null)}>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Usually free times">
         <table className="w-full min-w-[320px] border-separate" style={{ borderSpacing: compact ? 3 : 4 }}>
           <thead>
             <tr>

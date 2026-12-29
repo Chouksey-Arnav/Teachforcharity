@@ -2,7 +2,7 @@
 // tutor sign-up → parent approval → automated account check puts them live (no admin); a student asks a
 // parent → parent onboards; weekly lessons from open times → tutor suggests a new time → family
 // accepts; joining only in the window; truthful log with a practice plan → on-site check-in ("was your tutor
-// there?", no email) → tutor sees "you're good to go" → partner certifies → public verification page.
+// there?", no email) → tutor sees "you're good to go", hours verified right away → admin signs off → public verification page.
 import { BASE, adminLogin, browser, clearInbox, forgetAdminSecret, login, shot, sql, step, waitForEmail } from "./common.mjs";
 import { tutorOnboard, tutorParentApproves, parentOnboards, parentSignsUp, studentTextsParent } from "./flows.mjs";
 
@@ -132,7 +132,7 @@ try {
   await checkIn.getByRole("button", { name: "Submit answer" }).click();
   const done = fam.getByRole("dialog", { name: "All caught up" });
   await done.waitFor();
-  expect((await sql(`select status || '/' || family_attendance || '/' || (family_attested_at is not null) from sessions where id = '${firstId}'`)) === "confirmed/present/true", "check-in not saved");
+  expect((await sql(`select status || '/' || family_attendance || '/' || (family_attested_at is not null) from sessions where id = '${firstId}'`)) === "verified/present/true", "check-in not saved");
   await done.getByRole("button", { name: "Done" }).click();
   expect((await fam.getByRole("dialog").count()) === 0 || !(await fam.getByRole("dialog").isVisible()), "check-in didn't close");
   expect((await sql(`select count(*) from email_outbox where template = 'session_confirm_request' and payload ->> 'session_id' = '${firstId}'`)) === "1", "the confirmation email wasn't queued once");
@@ -144,6 +144,15 @@ try {
   await tutor.getByRole("button", { name: "Got it" }).click();
   await tutor.waitForTimeout(1000);
   await tutor.reload();
+  // Verified without anyone else, and every page says the same number (it was 0.8 here and 0.75 there).
+  const own = String(Math.round((Number(await sql(`select sum(duration_minutes) from sessions s join profiles p on p.id = s.tutor_id where p.email = 'e2e-tutor@tfac-e2e.test' and s.status = 'verified'`)) / 60) * 100) / 100);
+  await tutor.getByRole("link", { name: /Verified hours/ }).getByText(`${own} so far`).waitFor();
+  await tutor.getByRole("heading", { name: new RegExp(`^${own.replace(".", "\\.")} verified hours? on your record`) }).waitFor();
+  await tutor.getByRole("link", { name: "Check these hours online" }).click();
+  await tutor.waitForURL(/\/dashboard\/hours#online$/);
+  expect((await tutor.getByText("Verified hours", { exact: true }).locator("xpath=preceding-sibling::p").innerText()) === own, "Home and the hours page disagree");
+  await tutor.getByText("Automatic, once the student confirmed").first().waitFor();
+  await tutor.goto(`${BASE}/dashboard`);
   expect((await tutor.getByText("You’re good to go").count()) === 0, "dismissed notice came back");
   step("tutor saw “you’re good to go” and dismissed it");
 
@@ -155,12 +164,12 @@ try {
   await fam.goto(`${BASE}/dashboard/lessons?tab=history`);
   expect((await fam.locator(`#lesson-${firstId}`).getByText("Great focus today.").count()) === 0, "family sees the tutor's private note on the lesson");
 
-  await admin.goto(`${BASE}/admin/lessons?status=confirmed`);
+  await admin.goto(`${BASE}/admin/lessons?status=verified`);
   await admin.getByText("Select all").click();
   await admin.getByRole("button", { name: "Verify selected" }).click();
   await admin.waitForTimeout(2000);
-  expect((await sql(`select status from sessions where id = '${firstId}'`)) === "verified", "hours not verified");
-  step("partner step: admin certified the hours");
+  expect((await sql(`select status || '/' || verified_auto || '/' || (verified_by is not null) from sessions where id = '${firstId}'`)) === "verified/false/true", "the admin's sign-off wasn't saved");
+  step("hours counted by themselves, the same on every page; an admin can still sign them off");
 
   // ---------- Hours record → verification link → public page ----------
   await tutor.goto(`${BASE}/dashboard/hours`);
@@ -168,9 +177,15 @@ try {
   await tutor.getByRole("button", { name: "Create a verification link" }).click();
   const qr = tutor.locator('[aria-label="QR code for the verification link"]');
   await qr.waitFor();
-  const verifyUrl = (await tutor.locator("p", { hasText: "can scan the code or visit" }).locator("span.font-mono").innerText()).trim();
+  const verifyUrl = (await tutor.locator("p", { hasText: "Scan the code or visit" }).locator("span.font-mono").innerText()).trim();
   expect(/\/verify\/[a-z2-9]{10}$/.test(verifyUrl), `bad verification url ${verifyUrl}`);
   await shot(tutor, "journey-05-hours-with-qr");
+  const [online] = await Promise.all([tctx.waitForEvent("page"), tutor.getByRole("link", { name: "Open it" }).click()]);
+  await online.getByText("verified hours").waitFor();
+  await online.close();
+  await tutor.goto(`${BASE}/dashboard`);
+  expect((await tutor.getByRole("link", { name: "Check these hours online" }).getAttribute("href")) === new URL(verifyUrl).pathname, "Home doesn't open the online record");
+  await tutor.goto(`${BASE}/dashboard/hours`);
   const vctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const advisor = await vctx.newPage();
   await advisor.goto(verifyUrl);

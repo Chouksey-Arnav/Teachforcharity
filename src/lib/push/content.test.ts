@@ -51,6 +51,13 @@ describe("pushContent", () => {
       expect(pushContent(t, { session_id: sid })!.url, t).toBe(`/dashboard/lessons/${sid}`);
   });
 
+  it("opens the tutor's times to book the next lesson, and stays quiet for the parent's copy", () => {
+    const p = { tutor_id: sid, student_id: sid, subject_id: sid, student_name: "Leo", other_name: "Maya R.", self: true };
+    expect(pushContent("rebook_reminder", p)).toMatchObject({ title: "Time for your next lesson", url: `/dashboard/tutors/${sid}?student=${sid}&subject=${sid}#book` });
+    expect(pushContent("rebook_reminder", { ...p, tutor_id: "//evil.com" })!.url).toBe("/dashboard/book");
+    expect(pushContent("rebook_reminder", { ...p, guardian: true })).toBeNull();
+  });
+
   it("skips emails that aren't for the device's owner, and non-urgent ones", () => {
     expect(pushContent("session_booked", { role: "guardian", subject: "Flute" })).toBeNull();
     expect(pushContent("weekly_digest", {})).toBeNull();

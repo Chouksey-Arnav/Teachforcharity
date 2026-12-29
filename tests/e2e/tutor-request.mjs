@@ -235,8 +235,8 @@ try {
 
   await page.getByRole("button", { name: "Turn on notifications" }).click();
   await page.getByRole("button", { name: "Send a test" }).click();
-  await page.getByText(/It works: this device just got the test/).waitFor();
-  expect((await shown()).includes("Notifications work"), "the page says it works but no notification is showing");
+  await page.getByText("Did you see it pop up?").waitFor();
+  expect((await shown()).includes("Test notification"), "the page asks if they saw it but no notification is showing");
   await fits(page, "home with notifications");
   await accessible(page, "home with notifications");
   await shot(page, "request-12-notifications");
@@ -244,10 +244,21 @@ try {
     const before = device.got.length;
     await page.getByRole("button", { name: "Send a test" }).click();
     await page.getByRole("button", { name: "Checking this device…" }).waitFor();
-    await page.getByText(/It works: this device just got the test/).waitFor();
+    await page.getByText("Did you see it pop up?").waitFor();
     expect(device.got.length === before + 1, "a test wasn't sent exactly once");
   }
   expect((await sql(`select last_sent_at is not null from push_subscriptions where endpoint = '${endpoint}'`)) === "t", "the send wasn't recorded");
+  // Only the person can say whether it popped up.
+  await page.getByRole("button", { name: "No, nothing showed" }).click();
+  await page.getByText("your device is hiding it").waitFor();
+  await fits(page, "the steps for a device that hides notifications");
+  await accessible(page, "the steps for a device that hides notifications");
+  await shot(page, "request-13-notifications-hidden");
+  await page.getByRole("button", { name: "Test again in a few seconds" }).click();
+  await page.getByText(/Click on another app/).waitFor();
+  await page.getByText("Did you see it pop up?").waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Yes, I saw it" }).click();
+  await page.getByText("Great, notifications work on this device.").waitFor();
   step("Send a test on Home works five times out of five, and only says so once the device showed it");
 
   // A real event: the family writes, the tutor's device buzzes.
@@ -258,7 +269,9 @@ try {
   expect(cron.ok, `email worker: ${cron.status}`);
   for (let i = 0; i < 40 && device.got.length === before; i++) await page.waitForTimeout(250);
   expect(device.got.at(-1)?.title === "You have a new student: Leo", `no notification for a real event: ${JSON.stringify(device.got.at(-1))}`);
-  step("a real event reaches the device too (this never worked in production)");
+  await page.getByRole("status").getByRole("link", { name: /You have a new student: Leo/ }).waitFor();
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  step("a real event reaches the device too, and shows on the open page");
 
   // Sent but never arrives: it must not claim success.
   const deliver = device.deliver;
@@ -267,7 +280,7 @@ try {
   await page.getByText(/never reached this device/).waitFor({ timeout: 40000 });
   device.deliver = deliver;
   await page.getByRole("button", { name: "Send a test" }).click();
-  await page.getByText(/It works: this device just got the test/).waitFor();
+  await page.getByText("Did you see it pop up?").waitFor();
   step("a test that never arrives says so, and the next one works");
   console.log("TUTOR REQUEST E2E PASSED");
 } catch (e) {

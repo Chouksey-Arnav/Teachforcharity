@@ -61,7 +61,7 @@ export async function sendTestPush(input: { endpoint: string; id: string }): Pro
   const { data: device, error } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", data.user.id).eq("endpoint", p.data.endpoint).maybeSingle();
   if (error) console.error("[push] test lookup failed:", error.message);
   if (!device) return { ok: false, error: { message: "This device isn’t registered any more.", code: "GONE" } };
-  const r = await pushToDevices(db, [device], { title: "Notifications work", body: "You’ll get lesson and message alerts here.", url: "/dashboard", tag: `test-${p.data.id.slice(0, 8)}`, ack: p.data.id }, "high");
+  const r = await pushToDevices(db, [device], { title: "Test notification", body: "If you can see this, you’re all set.", url: "/dashboard", tag: `test-${p.data.id.slice(0, 8)}`, ack: p.data.id }, "high");
   if (r.sent) return { ok: true };
   return { ok: false, error: r.gone ? { message: "This device’s registration had expired.", code: "GONE" } : { message: "The notification service didn’t accept it. Try again in a minute." } };
 }

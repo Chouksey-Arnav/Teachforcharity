@@ -33,6 +33,8 @@ declare
   t uuid := gen_random_uuid(); kid uuid := gen_random_uuid(); s_kid uuid; clar uuid; th uuid;
   a uuid; b uuid; c uuid; d uuid; j jsonb; m uuid; log text := ''; x text;
 begin
+  -- These cover the two-step review, which is what happens with automatic hours switched off (v24 covers on).
+  update public.app_settings set auto_verify_hours = false;
   select id into clar from public.subjects where slug = 'clarinet';
   insert into auth.users (id, email, aud, role, raw_user_meta_data) values
     (t, 'v22-t@example.test', 'authenticated', 'authenticated', '{"role":"tutor","full_name":"Maya Rodriguez"}'),

@@ -12,7 +12,7 @@ const FACTS = [
   "After a lesson, tutors leave practice tasks on the student's Practice board, usually due before the next lesson. Daily tasks are ticked once a day, and the tutor sees each day the student practised.",
   "Lessons are one-on-one over Google Meet, never recorded, with a parent home or nearby.",
   "Messages inside the site are filtered and scanned; phone numbers, emails, links and social media are blocked, and parents can read every message.",
-  "Tutors earn volunteer hours that are logged by the tutor, confirmed by the family and certified weekly by a partner nonprofit.",
+  "Tutors earn volunteer hours that are logged by the tutor and confirmed by the family. They count once both agree, and the program and its partner nonprofit can review any lesson.",
   "Donating to the partner nonprofit's cause, when one is posted, is optional and happens on the nonprofit's own site.",
   "Families can reach the program team, or report a concern, from the contact page without an account.",
 ];

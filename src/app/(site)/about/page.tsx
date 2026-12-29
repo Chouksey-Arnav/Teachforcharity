@@ -110,7 +110,7 @@ export default async function AboutPage() {
             <p className="lm-eyebrow">Our nonprofit partner</p>
             <h2 className="lm-h3 mt-4 text-ink">{partner.name}</h2>
             <p className="mt-3 max-w-2xl text-[15.5px] leading-relaxed text-ink-2">
-              {partner.short_name} reviews confirmed lessons each week and verifies tutors’ volunteer hours. They’re a separate organization; we don’t
+              {partner.short_name} can review any confirmed lesson and the volunteer hours tutors earn for it. They’re a separate organization; we don’t
               handle money for them or anyone else.
             </p>
             {partner.website_url && (

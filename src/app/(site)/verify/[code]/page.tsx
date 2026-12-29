@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatHours, verifierLabel } from "@/lib/hours";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/time";
@@ -21,8 +22,6 @@ interface Certificate {
   verifiers: string[];
   as_of: string;
 }
-
-const hours = (m: number) => (m / 60).toFixed(2).replace(/\.?0+$/, "") || "0";
 
 /** Opened by a school or honor-society advisor from a tutor's printed record. */
 export default async function VerifyHoursPage({ params }: PageProps<"/verify/[code]">) {
@@ -53,7 +52,7 @@ export default async function VerifyHoursPage({ params }: PageProps<"/verify/[co
 
       <div className="mt-8 grid grid-cols-3 gap-2 sm:gap-4">
         {[
-          [hours(cert.minutes), "verified hours"],
+          [formatHours(cert.minutes), "verified hours"],
           [String(cert.lessons), cert.lessons === 1 ? "verified lesson" : "verified lessons"],
           [String(cert.students), cert.students === 1 ? "student taught" : "students taught"],
         ].map(([n, label]) => (
@@ -78,7 +77,7 @@ export default async function VerifyHoursPage({ params }: PageProps<"/verify/[co
             )}
           </p>
         )}
-        {cert.verifiers.length > 0 && <p>Verified by {cert.verifiers.map((v) => (v === "Program admin" ? "the program administrator" : v)).join(" and ")}.</p>}
+        {cert.verifiers.length > 0 && <p>Verified by {cert.verifiers.map(verifierLabel).join(" and ")}.</p>}
         {cert.lessons === 0 && <p>No lessons have been verified yet.</p>}
         {cert.status !== "active" && <p className="text-muted">This tutor is not currently taking lessons with the program. The hours above were verified while they were.</p>}
         <p className="flex items-center gap-2 text-muted">
@@ -88,7 +87,7 @@ export default async function VerifyHoursPage({ params }: PageProps<"/verify/[co
 
       <p className="mt-6 flex gap-2 text-xs leading-relaxed text-muted">
         <BadgeCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Only verified lessons count: each was logged by the tutor, confirmed by the student’s parent or guardian, and verified in a weekly review by the program’s nonprofit partner (or the program administrator). Whether these
+        Only verified lessons count: each was logged by the tutor and confirmed on the site by the student or their parent or guardian. Hours verified automatically count from that confirmation; the program and its nonprofit partner can review any of them, and remove any that didn’t happen. Whether these
         hours meet a school or honor-society requirement is up to that organization.
       </p>
     </div></div>

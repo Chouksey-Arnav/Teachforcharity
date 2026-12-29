@@ -11,6 +11,8 @@ import { MAX_UPCOMING } from "@/lib/slots";
 export function NextLessonSection({ upcoming, isStudent }: { upcoming: MySession[]; isStudent: boolean }) {
   const scheduled = upcoming.filter((s) => s.status === "scheduled");
   const [next, ...later] = scheduled;
+  // Asked for, and waiting for the tutor to answer.
+  const asked = upcoming.filter((s) => s.status === "pending" && !s.awaiting_me);
   return (
     <section className="mb-10" aria-labelledby="next-lesson">
       <div className="mb-3 flex items-end justify-between gap-3">
@@ -58,11 +60,17 @@ export function NextLessonSection({ upcoming, isStudent }: { upcoming: MySession
             </ul>
           )}
         </>
+      ) : asked.length ? (
+        <div className="grid gap-4">
+          {asked.slice(0, 3).map((s) => (
+            <LessonCard key={s.id} s={s} />
+          ))}
+        </div>
       ) : (
         <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-line-2 px-5 py-6 text-sm text-muted sm:flex-row sm:items-center">
           <CalendarDays className="size-5 shrink-0 text-faint" aria-hidden />
           <p className="flex-1">{isStudent ? "No lessons booked yet. Open your tutor and tap a time that works for you." : "No lessons booked yet. Open your tutor and tap a time to request it."}</p>
-          <Link href="/dashboard/tutors" className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-full bg-ink shadow-[0_10px_26px_-12px_rgb(22_32_28/0.55)] transition-[transform,box-shadow] hover:-translate-y-px px-4 text-[13px] font-semibold text-cream sm:self-auto">
+          <Link href="/dashboard/book" className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-full bg-ink shadow-[0_10px_26px_-12px_rgb(22_32_28/0.55)] transition-[transform,box-shadow] hover:-translate-y-px px-4 text-[13px] font-semibold text-cream sm:self-auto">
             Find a time <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
@@ -86,8 +94,10 @@ export interface MyTutor {
   /** Why booking isn't possible right now, if it isn't. */
   /** "full": MAX_UPCOMING lessons already booked or asked for with this tutor. */
   blocked: "tutor_unavailable" | "consent" | "full" | null;
-  /** The suggested next lesson: same weekday and time as the last one, if it's open. */
+  /** The suggested next lesson: the soonest open day, at their usual time if it's open. */
   again: { date: string; time: string; start: string } | null;
+  /** They haven't had or booked a lesson together yet. */
+  firstLesson: boolean;
   minutes: number;
 }
 
@@ -156,6 +166,7 @@ export function YourTutors({ tutors, isStudent, multipleStudents }: { tutors: My
                   slot={t.again}
                   minutes={t.minutes}
                   instant={t.instant}
+                  firstLesson={t.firstLesson}
                   pickHref={`${profile}#book`}
                 />
               ) : (

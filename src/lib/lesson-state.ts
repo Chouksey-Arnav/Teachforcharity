@@ -15,7 +15,7 @@ export interface LessonLike {
 /**
  * The badge on a lesson, in words a 12-year-old gets at a glance. Families see
  * five states (waiting, your turn, booked, did they show up, done); the
- * partner-certification steps behind "done" only matter to the tutor, who
+ * hour-verification steps behind "done" only matter to the tutor, who
  * keeps the detailed hour states.
  */
 export function lessonBadge(s: LessonLike, now: number = Date.now()): { label: string; tone: LessonTone } {

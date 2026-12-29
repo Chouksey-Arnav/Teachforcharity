@@ -107,25 +107,49 @@ describe("bookAgainSlot", () => {
   const slots = openSlots({ tutorAvailability: ["thu_evening", "fri_evening"], studentAvailability: [], busy: [], minutes: 45, now, days: 21, leadHours: 2 });
   const lastThu = easternToUtc("2026-10-01", "19:00")!.toISOString();
 
-  it("suggests the same weekday and time, after anything already booked", () => {
-    expect(bookAgainSlot(lastThu, slots)).toMatchObject({ date: "2026-10-08", time: "19:00" });
-    expect(bookAgainSlot(lastThu, slots, easternToUtc("2026-10-08", "19:00")!.toISOString())).toMatchObject({ date: "2026-10-15", time: "19:00" });
+  it("suggests the soonest open day at the usual time, not the same weekday a week later", () => {
+    const first = slots.find((s) => s.date > "2026-10-01")!;
+    expect(bookAgainSlot(lastThu, slots)).toMatchObject({ date: first.date, time: "19:00" });
   });
 
-  it("suggests nothing when that time isn't open", () => {
-    expect(bookAgainSlot(easternToUtc("2026-10-01", "19:15")!.toISOString(), slots)).toBeNull();
-    expect(bookAgainSlot(easternToUtc("2026-09-29", "19:00")!.toISOString(), slots)).toBeNull(); // a Tuesday
+  it("skips a day they already have a lesson on, and still uses an open day before a later one", () => {
+    const at = (d: string) => easternToUtc(d, "19:00")!.toISOString();
+    expect(bookAgainSlot(lastThu, slots, [at("2026-10-08")])).toMatchObject({ date: "2026-10-09", time: "19:00" });
+    // Booked weeks ahead: the soonest open day is still the one to offer, not the day after the last booking.
+    expect(bookAgainSlot(lastThu, slots, [at("2026-10-15"), at("2026-10-22")])).toMatchObject({ date: "2026-10-08", time: "19:00" });
+    // The "last" lesson the database names can itself be one that's still ahead.
+    expect(bookAgainSlot(at("2026-10-22"), slots, [at("2026-10-15"), at("2026-10-22")])).toMatchObject({ date: "2026-10-08", time: "19:00" });
+  });
+
+  it("still suggests something when the usual time isn't open that day: one that fits the student, else the first", () => {
+    const odd = easternToUtc("2026-10-01", "19:15")!.toISOString();
+    const day = slots.filter((s) => s.date > "2026-10-01");
+    expect(bookAgainSlot(odd, slots)).toBe(day[0]);
+    const marked = slots.map((s) => ({ ...s, both: s.start === day[1].start }));
+    expect(day[1].date).toBe(day[0].date);
+    expect(bookAgainSlot(odd, marked)?.start).toBe(day[1].start);
+  });
+
+  it("never suggests a second lesson on the day they just had one, and nothing when nothing is open", () => {
+    const today = { ...slots[0], date: "2026-10-01", time: "20:30", start: easternToUtc("2026-10-01", "20:30")!.toISOString() };
+    expect(bookAgainSlot(lastThu, [today])).toBeNull();
+    expect(bookAgainSlot(lastThu, [])).toBeNull();
   });
 });
 
 describe("quickPicks", () => {
   const slot = (date: string, time: string, both = false): OpenSlot => ({ date, time, both, start: easternToUtc(date, time)!.toISOString() });
 
-  it("suggests one time on each of the soonest days, preferring times the student is free", () => {
+  it("suggests the soonest days, even when later ones fit the student better", () => {
     const slots = [slot("2026-10-06", "15:00"), slot("2026-10-06", "17:00", true), slot("2026-10-07", "15:00"), slot("2026-10-08", "16:00", true), slot("2026-10-09", "16:00", true), slot("2026-10-10", "16:00", true)];
-    expect(quickPicks(slots).map((s) => `${s.date} ${s.time}`)).toEqual(["2026-10-06 17:00", "2026-10-08 16:00", "2026-10-09 16:00"]);
+    expect(quickPicks(slots).map((s) => `${s.date} ${s.time}`)).toEqual(["2026-10-06 17:00", "2026-10-07 15:00", "2026-10-08 16:00"]);
   });
-  it("fills up with other days when few fit, in date order", () => {
+  it("doesn't skip near days for one far away that fits", () => {
+    const slots = [slot("2026-10-06", "15:00"), slot("2026-10-07", "15:00"), slot("2026-10-08", "15:00"), slot("2026-10-19", "16:00", true)];
+    expect(quickPicks(slots).map((s) => s.date)).toEqual(["2026-10-06", "2026-10-07", "2026-10-08"]);
+    expect(bestSlot(slots)?.date).toBe("2026-10-06");
+  });
+  it("keeps date order when fewer days are open", () => {
     const slots = [slot("2026-10-06", "15:00"), slot("2026-10-07", "15:00"), slot("2026-10-09", "16:00", true)];
     expect(quickPicks(slots).map((s) => s.date)).toEqual(["2026-10-06", "2026-10-07", "2026-10-09"]);
   });

@@ -13,10 +13,20 @@ export interface NavItem {
   hint?: string;
   icon: NavIcon;
   badge?: number;
+  /** The one place to go first right now (see checkFirst). */
+  first?: boolean;
   /** Shown as one of the (at most four) bottom tabs on phones. Everything else lives under "More". */
   tab?: boolean;
   exact?: boolean;
   tone?: "danger";
+}
+
+export interface NavCounts {
+  action: number;
+  unread: number;
+  updates?: number;
+  /** Where "Check here first" goes. */
+  first?: "messages" | "book" | null;
 }
 
 export interface NavGroup {
@@ -32,7 +42,7 @@ export const allItems = (nav: Nav) => nav.groups.flatMap((g) => g.items);
 
 const HOME: NavItem = { href: "/dashboard", label: "Home", icon: "home", tab: true, exact: true, hint: "Your next steps at a glance" };
 /** Straight to open times. The page picks the person when there is only one. */
-const BOOK: NavItem = { href: "/dashboard/book", label: "Book a session", short: "Book", icon: "book", tab: true, hint: "Pick a time in a couple of taps" };
+const BOOK_ITEM: NavItem = { href: "/dashboard/book", label: "Book a session", short: "Book", icon: "book", tab: true, hint: "Pick a time in a couple of taps" };
 const REPORT: NavItem = { href: "/dashboard/report", label: "Report a concern", icon: "report", tone: "danger", hint: "Goes straight to the program team" };
 
 /**
@@ -44,7 +54,7 @@ const REPORT: NavItem = { href: "/dashboard/report", label: "Report a concern", 
  * `selfMatching` is app_settings.self_matching: off, families don't browse tutors. `tutorRequests` is
  * app_settings.tutor_requests: on, tutors get the "Get a student" page either way.
  */
-export function navFor(role: Role, counts: { action: number; unread: number; updates?: number }, kind?: string | null, selfMatching = false, tutorRequests = false): Nav {
+export function navFor(role: Role, counts: NavCounts, kind?: string | null, selfMatching = false, tutorRequests = false): Nav {
   const nav = fullNav(role, counts, kind);
   if (selfMatching) return nav;
   return {
@@ -57,7 +67,8 @@ export function navFor(role: Role, counts: { action: number; unread: number; upd
   };
 }
 
-function fullNav(role: Role, counts: { action: number; unread: number; updates?: number }, kind?: string | null): Nav {
+function fullNav(role: Role, counts: NavCounts, kind?: string | null): Nav {
+  const BOOK: NavItem = { ...BOOK_ITEM, first: counts.first === "book" };
   const updates: NavItem = { href: "/dashboard/updates", label: "Updates", icon: "updates", badge: counts.updates, hint: "Everything new: messages, lessons, practice" };
   const lessons: NavItem = { href: "/dashboard/lessons", label: "Lessons", icon: "calendar", badge: counts.action, tab: true, hint: "Requests, booked lessons and confirmations" };
   const messages: NavItem = {
@@ -65,6 +76,7 @@ function fullNav(role: Role, counts: { action: number; unread: number; updates?:
     label: "Messages",
     icon: "messages",
     badge: counts.unread,
+    first: counts.first === "messages",
     tab: true,
     hint: role === "tutor" ? "Talk with your students and their families" : "Talk with your tutor",
   };
@@ -131,7 +143,7 @@ function fullNav(role: Role, counts: { action: number; unread: number; updates?:
             messages,
             { href: "/dashboard/my-students", label: "My students", short: "Students", icon: "students", hint: "Practice, next lessons and messages per student" },
             updates,
-            { href: "/dashboard/find-students", label: "Get a student", icon: "discover", hint: "Everyone who plays your instruments" },
+            { href: "/dashboard/find-students", label: "Get a student", icon: "discover", hint: "Students who still need a tutor" },
           ],
         },
         {

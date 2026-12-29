@@ -15,10 +15,16 @@ const KINDS = [
   "message", "practice", "lesson_confirmed", "lesson_disputed", "session_proposed", "session_requested", "session_countered",
   "session_booked", "session_reminder", "session_declined", "session_cancelled", "session_confirm_request", "confirm_reminder",
   "log_reminder", "hours_verified", "hours_rejected", "tutor_offer", "tutor_request", "waitlist_match", "consent_receipt", "guardian_approved",
-  "tutor_guardian_approved", "tutor_status_changed", "incident_received",
+  "tutor_guardian_approved", "tutor_status_changed", "incident_received", "rebook_reminder",
 ];
 
 describe("describeUpdate", () => {
+  it("says the hours are on the record only when they are", () => {
+    const p = { student_name: "Leo", subject: "Clarinet", self: true, minutes: 45 };
+    expect(describeUpdate(row("lesson_confirmed", { ...p, verified: true }), tutor).detail).toContain("0.75 verified hours added to your record");
+    expect(describeUpdate(row("lesson_confirmed", { ...p, verified: false }), tutor).detail).not.toContain("added");
+  });
+
   it("rolls messages up in plain words and opens the conversation", () => {
     const v = describeUpdate(row("message", { sender_name: "Maya P.", student_name: "Leo", thread_id: sid }, { count: 3, preview: "See you Thursday!" }), parent);
     expect(v.title).toBe("Maya P. sent you 3 messages");

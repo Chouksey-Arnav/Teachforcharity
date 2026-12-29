@@ -1,3 +1,4 @@
+import { formatHours } from "./hours";
 /**
  * What an update says and where tapping it goes. Pure, so the Updates page,
  * the bell and Home all word things the same way (and it's unit tested).
@@ -114,7 +115,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
     case "lesson_confirmed":
       return {
         title: `${p.self ? student : `${student}’s family`} confirmed you were there`,
-        detail: joinDot(subject, s(p.when), "Your hours go to the partner for verifying"),
+        detail: joinDot(subject, s(p.when), p.verified ? `${formatHours(n(p.minutes))} verified ${n(p.minutes) === 60 ? "hour" : "hours"} added to your record` : "The program reviews the hours next"),
         href: "/dashboard/hours",
         cta: "See hours",
         icon: "check",
@@ -227,6 +228,15 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
         icon: "clock",
         tone: "action",
       };
+    case "rebook_reminder":
+      return {
+        title: `Time for ${viewer.isStudent ? "your" : `${student}’s`} next lesson with ${other || "your tutor"}`,
+        detail: joinDot(subject, "Nothing is booked yet. Pick a time in two taps"),
+        href: `/dashboard/tutors/${s(p.tutor_id)}?student=${s(p.student_id)}&subject=${s(p.subject_id)}#book`,
+        cta: "Pick a time",
+        icon: "calendar",
+        tone: "action",
+      };
     case "session_declined":
       return {
         title: `${other || "The tutor"} couldn’t take that time`,
@@ -269,7 +279,7 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
 
     // ---- Hours ----
     case "hours_verified": {
-      const hours = (n(p.minutes) / 60).toFixed(2).replace(/\.?0+$/, "") || "0";
+      const hours = formatHours(n(p.minutes));
       return {
         title: `${hours} volunteer ${Number(hours) === 1 ? "hour" : "hours"} verified`,
         detail: n(p.lessons) ? `Across ${plural(n(p.lessons), "lesson")}. They’re on your record.` : "They’re on your record.",

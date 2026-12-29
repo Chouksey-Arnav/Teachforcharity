@@ -163,9 +163,9 @@ export const SESSION_STATUS_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
   expired: "Expired",
   completed: "Awaiting student check-in",
-  confirmed: "Student-verified · awaiting partner",
+  confirmed: "Student-verified · waiting for review",
   disputed: "Student said tutor wasn’t there",
-  verified: "Certified by partner",
+  verified: "Verified",
   rejected: "Not verified",
 };
 

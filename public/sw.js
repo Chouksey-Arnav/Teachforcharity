@@ -31,6 +31,10 @@ self.addEventListener("push", (event) => {
       } catch {
         shown = false;
       }
+      // With the site open, some computers keep the banner to themselves: show it on the page as well.
+      if (typeof data.ack !== "string")
+        for (const w of await self.clients.matchAll({ type: "window" }))
+          if (w.visibilityState === "visible") w.postMessage({ type: "push", title, body: typeof data.body === "string" ? data.body : "", url });
       // A test: tell the open page what really happened on this device.
       if (typeof data.ack === "string")
         for (const w of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) w.postMessage({ type: "push-shown", id: data.ack, shown });
