@@ -34,7 +34,7 @@ export default async function HomePage() {
       ? [
           { value: stats.active_tutors, label: "volunteer tutors", src: "high school musicians" },
           { value: stats.instruments, label: "instruments taught", src: "band & orchestra" },
-          { value: stats.verified_hours, label: "verified volunteer hours", src: "checked by our partner" },
+          { value: stats.verified_hours, label: "verified volunteer hours", src: "confirmed by families" },
         ]
       : [
           { value: 0, prefix: "$", label: "cost to families, ever", src: "no payment info anywhere" },

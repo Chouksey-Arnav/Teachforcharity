@@ -20,6 +20,8 @@ declare
   e text := 'v14-codes@example.test'; adm uuid := gen_random_uuid(); fam uuid := gen_random_uuid(); fam2 uuid := gen_random_uuid(); tut uuid := gen_random_uuid();
   stu uuid; clar uuid; a uuid; q record; wk date; log text := ''; i int;
 begin
+  -- These cover the two-step review, which is what happens with automatic hours switched off (v24 covers on).
+  update public.app_settings set auto_verify_hours = false;
   -- ===== 1. Codes =====
   set local role service_role;
   perform public.issue_email_code(e, 'signup', 'h1');

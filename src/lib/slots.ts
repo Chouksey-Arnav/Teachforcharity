@@ -91,25 +91,27 @@ export function weeklyStarts(date: string, time: string, weeks: number): Date[] 
   return out;
 }
 
-/** The time to suggest first: the earliest that also fits the student's own free times, else the earliest. */
-export function bestSlot(slots: OpenSlot[]): OpenSlot | null {
-  return slots.find((s) => s.both) ?? slots[0] ?? null;
-}
-
-/**
- * A few good times to offer before the whole calendar: one each on up to
- * `count` different days, the ones that fit the student's free times first,
- * shown soonest first. Empty when the calendar is already that short.
- */
-export function quickPicks(slots: OpenSlot[], count = 3): OpenSlot[] {
-  if (slots.length <= 2) return [];
+/** One time per open day, soonest day first: the first that fits the student's own free times, else that day's first. */
+function dayPicks(slots: OpenSlot[]): OpenSlot[] {
   const byDay = new Map<string, OpenSlot>();
   for (const s of slots) {
     const had = byDay.get(s.date);
     if (!had || (s.both && !had.both)) byDay.set(s.date, s);
   }
-  const days = [...byDay.values()];
-  return [...days.filter((s) => s.both), ...days.filter((s) => !s.both)].slice(0, count).sort((a, b) => a.start.localeCompare(b.start));
+  return [...byDay.values()].sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** The time to suggest first: on the soonest open day, one that also fits the student's own free times if there is one. */
+export function bestSlot(slots: OpenSlot[]): OpenSlot | null {
+  return dayPicks(slots)[0] ?? null;
+}
+
+/**
+ * A few good times to offer before the whole calendar: one each on the soonest `count` open days. Soon beats a
+ * perfect fit: a starred time two weeks out isn't a suggestion. Empty when the calendar is already that short.
+ */
+export function quickPicks(slots: OpenSlot[], count = 3): OpenSlot[] {
+  return slots.length <= 2 ? [] : dayPicks(slots).slice(0, count);
 }
 
 /** After changing the lesson length: the same start time if it's still open at the new length. */
@@ -149,13 +151,14 @@ export function weekdayIndex(date: string): number {
 }
 
 /**
- * "Book again": the next open time on the same weekday and at the same Eastern
- * time as the last lesson, after anything already booked. Null when that time
- * isn't open in the coming weeks (then the family just picks one).
+ * "Book again": the soonest open day after the last lesson and anything already booked. On that day, the time they
+ * usually meet if it's open, else one that fits the student, else the first. Null when nothing is open.
  */
 export function bookAgainSlot(lastStart: string, slots: OpenSlot[], after?: string | null): OpenSlot | null {
-  const p = easternParts(new Date(lastStart));
-  const weekday = (p.weekday + 6) % 7; // 0 = Monday, like weekdayIndex
+  const usual = easternParts(new Date(lastStart)).time;
   const from = Math.max(Date.parse(lastStart), after ? Date.parse(after) : 0);
-  return slots.find((s) => Date.parse(s.start) > from && s.time === p.time && weekdayIndex(s.date) === weekday) ?? null;
+  const fromDay = easternDateOffset(0, new Date(from));
+  const open = slots.filter((s) => s.date > fromDay);
+  const first = bestSlot(open);
+  return first && (open.find((s) => s.date === first.date && s.time === usual) ?? first);
 }

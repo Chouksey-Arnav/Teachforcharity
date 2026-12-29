@@ -181,7 +181,7 @@ export async function logLesson(input: {
   const practice = added ? ` ${added === 1 ? "1 item is" : `${added} items are`} on the practice board.` : "";
   return done(
     data === "confirmed"
-      ? `Logged — your student already confirmed you were there.${practice}`
+      ? `Logged. Your student already confirmed you were there, so your hours count now.${practice}`
       : data === "disputed"
         ? "Logged — but your student said you weren’t there. The program team will review it."
         : `Logged.${practice} We emailed your student a link to confirm it. Your hours update as soon as they do.`,
@@ -303,7 +303,7 @@ export async function getLessonSlots(input: { sessionId: string; purpose: "count
   const me = auth.user?.id;
   const { data: s } = await supabase
     .from("sessions")
-    .select("id, tutor_id, student_id, family_id, status, series_id, duration_minutes")
+    .select("id, tutor_id, student_id, family_id, status, series_id, start_at, duration_minutes")
     .eq("id", input.sessionId)
     .maybeSingle();
   if (!me || !s) return { ok: false, error: { message: "Lesson not found." } };
@@ -359,7 +359,10 @@ export async function getLessonSlots(input: { sessionId: string; purpose: "count
 
   const byMinutes: Record<number, OpenSlot[]> = {};
   for (const m of minutes) {
-    byMinutes[m] = openSlots({ tutorAvailability: availability, studentAvailability, busy, minutes: m, days: PICK_DAYS, leadHours });
+    // Never the time it's already at: "another time" that changes nothing. (The same start at a new length is a change.)
+    byMinutes[m] = openSlots({ tutorAvailability: availability, studentAvailability, busy, minutes: m, days: PICK_DAYS, leadHours }).filter(
+      (x) => m !== s.duration_minutes || Date.parse(x.start) !== Date.parse(s.start_at),
+    );
   }
   return { ok: true, data: { byMinutes, minutes, instant, leadHours } };
 }

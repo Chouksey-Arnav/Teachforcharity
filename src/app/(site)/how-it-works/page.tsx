@@ -359,11 +359,11 @@ export default function HowItWorksPage() {
           <div className="rv">
             <p className={s.tag}>Volunteer hours</p>
             <h2 className={s.splitTitle}>
-              Three people agree <em>before an hour counts.</em>
+              Both sides agree <em>before an hour counts.</em>
             </h2>
             <p className="lm-sub mt-5 max-w-[520px]">
-              Tutors log a lesson after it happens. The family confirms it too — unconfirmed lessons never count. Then, each week, our nonprofit partner reviews and
-              verifies the hours.
+              Tutors log a lesson after it happens. The family confirms it too — unconfirmed lessons never count. Then the hours are verified right away, and our
+              team and nonprofit partner can review any lesson.
             </p>
             <p className={s.code}>
               <span className="text-faint">booked</span> → <span>logged</span> → <span>confirmed</span> → <span className="text-pine-700">verified</span>
@@ -371,7 +371,7 @@ export default function HowItWorksPage() {
           </div>
           <OnView className={s.chat}>
             <p className="sr-only">
-              Example: Maya logs Thursday’s 45-minute lesson with Leo, Leo’s family confirms it, and the nonprofit partner verifies it in its weekly review, adding 0.75 hours to
+              Example: Maya logs Thursday’s 45-minute lesson with Leo, Leo’s family confirms it, and it’s verified right away, adding 0.75 hours to
               Maya’s record.
             </p>
             <div className="flex items-center gap-2.5 border-b border-line pb-3" aria-hidden>
@@ -392,9 +392,9 @@ export default function HowItWorksPage() {
             </div>
             <div className={s.bubble} style={i(2)} aria-hidden>
               <p className="flex items-center gap-2 font-semibold">
-                <HeartHandshake className="size-4 text-brass-700" /> Verified by our nonprofit partner
+                <HeartHandshake className="size-4 text-brass-700" /> Verified right away
               </p>
-              <p className="mt-0.5 text-[12.5px] text-muted">In its weekly review of every confirmed lesson.</p>
+              <p className="mt-0.5 text-[12.5px] text-muted">Our team and nonprofit partner can review any lesson, and remove one that didn’t happen.</p>
             </div>
             <div className={cn(s.bubble, "border-pine-200 bg-pine-50")} style={i(3)} aria-hidden>
               <span className="font-semibold text-pine-800">Done.</span> 0.75 hours added to Maya’s record.

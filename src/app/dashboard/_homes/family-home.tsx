@@ -3,13 +3,14 @@ import { ArrowRight, CalendarDays, HandHeart, ListChecks, MessageCircle, ShieldA
 import type { Viewer } from "@/lib/viewer";
 import { getPublicConfig } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getKeptTutorIds, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyThreads, getMyUpdates, getOpenSlotsByTutor, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
+import { getBookPairs, getBookingRoom, getCandidates, getCurrentTutorIds, getFamilyStudents, getKeptTutorIds, getMyOffers, getMyPractice, getMySessions, getMyTeacherships, getMyThreads, getMyUpdates, getOpenSlotsByTutor, getUnreadFromPeople, roomWith, studentBusy, toStudentProfile } from "@/lib/data";
 import { dailyEnded } from "@/lib/practice";
-import { bookAgainSlot, defaultMinutes, openSlots } from "@/lib/slots";
+import { bestSlot, bookAgainSlot, defaultMinutes, friendlyDay, openSlots } from "@/lib/slots";
+import { checkFirst, homeNudge, isIdle, mostDue } from "@/lib/next-lesson";
 import { BetterMatches } from "@/components/dashboard/better-matches";
 import { UpdatesPreview } from "@/components/dashboard/updates-preview";
 import { PracticeBoard } from "@/components/dashboard/practice-board";
-import { HomeStart } from "./home-start";
+import { HomeStart, type HomeNudge } from "./home-start";
 import { NextLessonSection, YourTutors, type MyTutor } from "./family-sections";
 import { matchTutors } from "@/lib/matching";
 import { LEVEL_INFO } from "@/lib/constants";
@@ -28,7 +29,7 @@ import { PushCard } from "@/components/dashboard/push-toggle";
 import { signRequestToken } from "@/lib/links";
 import { GuardianStatus } from "./guardian-status";
 import { Avatar } from "@/components/ui/avatar";
-import { formatDate, formatRelative } from "@/lib/time";
+import { formatDate, formatRelative, formatTime } from "@/lib/time";
 
 export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?: boolean }) {
   const supabase = await createClient();
@@ -36,7 +37,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
   const isStudent = viewer.profile.account_kind === "student";
   // Off: the admin matches, so no suggestions from the algorithm.
   const selfMatching = config?.self_matching ?? false;
-  const [students, action, upcoming, history, offers, { data: guardian }, practice, updates, teacherships, room, threads] = await Promise.all([
+  const [students, action, upcoming, history, offers, { data: guardian }, practice, updates, teacherships, room, threads, pairs, fromPeople] = await Promise.all([
     getFamilyStudents(supabase, viewer.id, config),
     getMySessions(supabase, "action"),
     getMySessions(supabase, "upcoming", 100),
@@ -50,6 +51,8 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
     getMyTeacherships(supabase),
     getBookingRoom(supabase),
     getMyThreads(supabase),
+    getBookPairs("family", viewer.id, ""),
+    getUnreadFromPeople(),
   ]);
   // The board on Home: groups that still have something to do (notes show with their tasks).
   const openGroups = new Set(
@@ -85,28 +88,29 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
   const awaitingParent = isStudent && students.some((s) => !s.consent);
   const deleteOn = formatDate(new Date(new Date(viewer.profile.created_at).getTime() + 14 * 86400000));
   const first = viewer.profile.full_name.split(" ")[0] || "there";
-  // Each tutor a student works with, and the next lesson to suggest: same weekday and time, if it's open.
+  // Each tutor a student works with, and the next lesson to suggest: the soonest open day, at their usual time if it's open.
   const from = new Date();
   const tutors: MyTutor[] = await Promise.all(
     teacherships.map(async (th) => {
-      const minutes = th.last_minutes ?? defaultMinutes(th.session_minutes, students.find((s) => s.id === th.student_id)?.preferred_minutes);
+      const student = students.find((s) => s.id === th.student_id);
+      const minutes = th.last_minutes ?? defaultMinutes(th.session_minutes, student?.preferred_minutes);
       let again: MyTutor["again"] = null;
       // Three lessons ahead already: nothing to suggest until one happens.
       const full = roomWith(room, th.tutor_id, th.student_id) === 0;
-      if (!th.blocked && !full && th.last_start_at) {
+      if (!th.blocked && !full) {
         // Look from the last lesson already booked (a weekly run can reach weeks ahead) for four more weeks.
         const latest = upcoming.filter((u) => u.tutor_id === th.tutor_id && u.student_id === th.student_id && u.status === "scheduled").map((u) => u.start_at).sort().pop();
         const searchFrom = new Date(Math.max(from.getTime(), latest ? Date.parse(latest) : 0));
         const { data: tb } = await supabase.rpc("tutor_busy_times", { p_tutor: th.tutor_id, p_from: searchFrom.toISOString(), p_to: new Date(searchFrom.getTime() + 30 * 86400000).toISOString() });
         const slots = openSlots({
           tutorAvailability: th.availability,
-          studentAvailability: [],
+          studentAvailability: student?.availability ?? [],
           busy: [...(tb ?? []).map((b) => ({ start: b.start_at, end: b.end_at })), ...studentBusy(upcoming, th.student_id)],
           minutes,
           days: Math.min(89, Math.ceil((searchFrom.getTime() - from.getTime()) / 86400000) + 29),
           leadHours: th.min_notice_hours,
         });
-        const pick = bookAgainSlot(th.last_start_at, slots, latest);
+        const pick = th.last_start_at ? bookAgainSlot(th.last_start_at, slots, latest) : bestSlot(slots);
         again = pick ? { date: pick.date, time: pick.time, start: pick.start } : null;
       }
       return {
@@ -123,10 +127,22 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         instant: th.instant,
         blocked: th.blocked === "consent" || th.blocked === "tutor_unavailable" ? th.blocked : full ? "full" : null,
         again,
+        firstLesson: !th.last_start_at,
         minutes,
       };
     }),
   );
+  const unread = threads.filter((t) => t.unread).length;
+  const start = checkFirst({ unread: fromPeople, idle: pairs.some((p) => isIdle(p)) });
+  // The person to book with next, in words for whoever is reading, with their soonest open time ready to tap.
+  const due = mostDue(pairs);
+  const dueSlot = due && tutors.find((t) => t.tutorId === due.tutorId && t.studentId === due.studentId)?.again;
+  const nudge: HomeNudge | null = due && {
+    ...homeNudge(due, { reader: isStudent ? "student" : "parent", student: due.student, tutor: due.tutor }),
+    href: `/dashboard/tutors/${due.tutorId}?student=${due.studentId}&subject=${due.subjectId}${dueSlot ? `&slot=${encodeURIComponent(dueSlot.start)}` : ""}#book`,
+    when: dueSlot ? `${friendlyDay(dueSlot.date)} at ${formatTime(dueSlot.start)}` : null,
+    others: pairs.length > 1,
+  };
   const consented = students.length > 0 && students.every((s) => s.consent);
   const verified = students.length > 0 && students.every((s) => s.consentActive);
   const requested = history.length > 0;
@@ -178,6 +194,8 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
 
       <HomeStart
         canBook={matched || selfMatching}
+        nudge={nudge}
+        first={start === "book"}
         detail={
           !matched
             ? selfMatching
@@ -189,7 +207,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         }
         tiles={[
           { href: "/dashboard/lessons", label: "Lessons", hint: action.length ? "Waiting for your answer" : "Booked and past", icon: CalendarDays, badge: action.length },
-          { href: "/dashboard/messages", label: "Messages", hint: "Talk with your tutor", icon: MessageCircle, badge: threads.filter((t) => t.unread).length },
+          { href: "/dashboard/messages", label: "Messages", hint: "Talk with your tutor", icon: MessageCircle, badge: unread, first: start === "messages" },
           { href: "/dashboard/practice", label: "Practice", hint: isStudent ? "What to work on" : "Homework and notes", icon: ListChecks },
           { href: "/dashboard/students", label: isStudent ? "My music profile" : "Students & consent", hint: isStudent ? "Instruments and free times" : "Details and approval", icon: UserRound },
         ]}

@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, Clock3, Hourglass, MessageCircle, PauseCircle, Users } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, CalendarDays, Clock3, Hourglass, MessageCircle, PauseCircle, Users } from "lucide-react";
 import { getPublicConfig, type Viewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getMyPractice, getMySessions, getMyStudents, getMyThreads, getMyUpdates } from "@/lib/data";
+import { getBookPairs, getMyPractice, getMySessions, getMyStudents, getMyThreads, getMyUpdates, getUnreadFromPeople } from "@/lib/data";
 import { practiceByStudent } from "@/lib/practice";
+import { formatHours } from "@/lib/hours";
+import { checkFirst, homeNudge, isIdle, mostDue } from "@/lib/next-lesson";
+import { bestSlot, friendlyDay } from "@/lib/slots";
+import { formatTime } from "@/lib/time";
+import { getProposeSlots } from "@/app/actions/lessons";
 import { PracticeOverview } from "@/components/dashboard/practice-overview";
 import { UpdatesPreview } from "@/components/dashboard/updates-preview";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -13,7 +18,7 @@ import { Notice } from "@/components/ui/notice";
 import { TutorGuardianStatus } from "./tutor-guardian-status";
 import { AccountCheckPanel, type CheckStatus } from "./account-check-panel";
 import { LinkButton } from "@/components/ui/button";
-import { HomeStart } from "./home-start";
+import { HomeStart, type HomeNudge } from "./home-start";
 import { greeting } from "./greeting";
 import { PushCard } from "@/components/dashboard/push-toggle";
 import { SetupSteps, type SetupStep } from "@/components/dashboard/setup-steps";
@@ -32,13 +37,12 @@ function Stat({ icon: Icon, label, value, hint, href }: { icon: typeof Clock3; l
   );
 }
 
-const hrs = (m: number) => (m / 60).toFixed(1).replace(/\.0$/, "");
-
 export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: Viewer; passwordUpdated?: boolean; welcome?: boolean }) {
   const supabase = await createClient();
-  const [action, upcoming, all, { data: checkData }, updates, roster, practice, config, threads] = await Promise.all([
+  const first = viewer.profile.full_name.split(" ")[0] || "there";
+  const [action, upcoming, all, { data: checkData }, updates, roster, practice, config, threads, pairs, fromPeople, { data: verifyCode }] = await Promise.all([
     getMySessions(supabase, "action"),
-    getMySessions(supabase, "upcoming", 5),
+    getMySessions(supabase, "upcoming", 200),
     getMySessions(supabase, "all", 500),
     supabase.rpc("my_account_check"),
     getMyUpdates(supabase, { role: "tutor", isStudent: false }, 20),
@@ -46,6 +50,9 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
     getMyPractice(supabase),
     getPublicConfig(),
     getMyThreads(supabase),
+    getBookPairs("tutor", viewer.id, first),
+    getUnreadFromPeople(),
+    supabase.rpc("my_verify_code", { p_action: "get" }),
   ]);
   // Off: only the admin pairs students with tutors.
   const canRequest = Boolean(config?.tutor_requests || config?.self_matching);
@@ -58,14 +65,29 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
   const hints = check?.hints ?? [];
   const t = viewer.tutor!;
   const sum = (st: string[]) => all.filter((s) => st.includes(s.status)).reduce((a, s) => a + s.duration_minutes, 0);
-  // Two-step hours: the student verifies attendance, then the partner nonprofit certifies.
-  const certified = sum(["verified"]);
-  const studentVerified = sum(["confirmed", "verified"]);
+  // Verified the moment the student confirms.
+  const verified = sum(["verified"]);
   const awaitingStudent = sum(["completed"]);
-  const activeStudents = new Set(
-    all.filter((s) => ["pending", "scheduled", "completed", "confirmed", "verified"].includes(s.status) && new Date(s.start_at).getTime() > Date.now() - 45 * 86400000).map((s) => s.student_id),
-  ).size;
-  const first = viewer.profile.full_name.split(" ")[0] || "there";
+  const activeStudents = roster.filter((r) => r.teachership_status === "active").length;
+  // What's ahead, ones still waiting for the family's answer included. Ones waiting for this tutor are under "Needs your attention".
+  const booked = upcoming.filter((u) => u.status === "scheduled");
+  const comingUp = upcoming.filter((u) => u.status === "scheduled" || !u.awaiting_me);
+  const unread = threads.filter((x) => x.unread).length;
+  const canBook = hasStudent && t.status === "active";
+  const start = checkFirst({ unread: fromPeople, idle: canBook && pairs.some((p) => isIdle(p)) });
+  const due = canBook ? mostDue(pairs) : null;
+  let nudge: HomeNudge | null = null;
+  if (due) {
+    const open = await getProposeSlots({ studentId: due.studentId });
+    const data = open?.ok ? open.data : undefined;
+    const slot = data && data.room !== 0 ? bestSlot(data.byMinutes[data.minutes.includes(45) ? 45 : data.minutes[0]] ?? []) : null;
+    nudge = {
+      ...homeNudge(due, { reader: "tutor", student: due.student, tutor: first }),
+      href: `/dashboard/book?student=${due.studentId}`,
+      when: slot ? `${friendlyDay(slot.date)} at ${formatTime(slot.start)}` : null,
+      others: pairs.length > 1,
+    };
+  }
   const has = (st: string[]) => all.some((s) => st.includes(s.status));
   const profileDone = Boolean(viewer.profile.avatar_path && t.bio);
   // Asked here instead of at sign-up. Nobody can see a tutor until both are in (activate_tutor_if_ready checks).
@@ -104,7 +126,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       cta: "Tutor profile",
     },
     canRequest
-      ? { label: "Get a student", detail: "See every student who plays your instrument and ask to teach one. They get an email and say yes or no.", done: hasStudent, href: "/dashboard/find-students", cta: "Get a student" }
+      ? { label: "Get a student", detail: "See the students who still need a tutor for your instrument and ask to teach one. They get an email and say yes or no.", done: hasStudent, href: "/dashboard/find-students", cta: "Get a student" }
       : { label: "Get a student", detail: "The program team matches you with a student who plays your instrument, and emails you.", done: hasStudent, href: "/dashboard/my-students", cta: "My students" },
     {
       label: "First lesson",
@@ -112,7 +134,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       done: has(["completed", "confirmed", "verified", "disputed", "rejected"]),
       ...(hasStudent && !has(["pending", "scheduled"]) ? { href: "/dashboard/my-students", cta: "Propose a time" } : { href: "/dashboard/lessons", cta: "See lessons" }),
     },
-    { label: "Hours verified", detail: "Your student confirms you were there, then the partner nonprofit reviews the hours each week.", done: has(["confirmed", "verified"]), href: "/dashboard/hours", cta: "See hours" },
+    { label: "Hours verified", detail: "Your student confirms you were there, and the hours count right away.", done: has(["confirmed", "verified"]), href: "/dashboard/hours", cta: "See hours" },
   ];
 
   const setupSteps = (t.status === "active" || t.status === "pending") && <SetupSteps title="Where you are" steps={steps} />;
@@ -130,7 +152,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
         <Notice tone="success" className="mb-6 animate-rise" title={t.status === "active" ? "You’re live!" : "You’re all set up!"}>
           {t.status === "active"
             ? canRequest
-              ? "Next, get a student: see everyone who plays your instrument and ask to teach one."
+              ? "Next, get a student: see who still needs a tutor for your instrument and ask to teach one."
               : "The program team can now match you with a student. You’ll get an email when they do."
             : t.guardian_approved_at && !ready
               ? "Your parent already approved you. One thing left: finish your setup below, and families will be able to find you."
@@ -160,13 +182,15 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
       {!hasStudent && setupSteps}
 
       <HomeStart
-        canBook={hasStudent && t.status === "active"}
+        canBook={canBook}
+        nudge={nudge}
+        first={start === "book"}
         detail={hasStudent ? "Pick a time and send it. Your student gets an email, and it’s booked once they say yes." : "This opens as soon as you have a student."}
         tiles={[
           { href: "/dashboard/lessons", label: "Lessons", hint: action.length ? "Waiting for you" : "Requests and booked", icon: CalendarDays, badge: action.length },
-          { href: "/dashboard/messages", label: "Messages", hint: "Students and families", icon: MessageCircle, badge: threads.filter((x) => x.unread).length },
+          { href: "/dashboard/messages", label: "Messages", hint: "Students and families", icon: MessageCircle, badge: unread, first: start === "messages" },
           { href: "/dashboard/my-students", label: "My students", hint: "Practice and next lessons", icon: Users },
-          { href: "/dashboard/hours", label: "Verified hours", hint: `${hrs(studentVerified)} so far`, icon: Clock3 },
+          { href: "/dashboard/hours", label: "Verified hours", hint: `${formatHours(verified)} so far`, icon: Clock3 },
         ]}
       />
 
@@ -190,28 +214,51 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
 
       <section className="mb-10">
         <h2 className="mb-3 text-lg font-semibold">Coming up</h2>
-        {upcoming.filter((u) => u.status === "scheduled").length ? (
+        {comingUp.length ? (
           <div className="grid gap-4">
-            {upcoming
-              .filter((u) => u.status === "scheduled")
-              .slice(0, 3)
-              .map((s) => (
-                <LessonCard key={s.id} s={s} />
-              ))}
+            {comingUp.slice(0, 3).map((s) => (
+              <LessonCard key={s.id} s={s} />
+            ))}
+            {comingUp.length > 3 && (
+              <Link href="/dashboard/lessons?tab=upcoming" className="justify-self-start text-sm font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition-colors hover:decoration-ink">
+                See all {comingUp.length}
+              </Link>
+            )}
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-line-2 px-5 py-6 text-sm text-muted">
-            {t.status === "active" ? "No lessons booked yet. When a student requests a time, you’ll get an email." : "Lessons will appear here once your profile is active."}
+            {t.status === "active" ? hasStudent ? "Nothing booked yet. Pick a time above and send it." : "No lessons booked yet. When a student requests a time, you’ll get an email." : "Lessons will appear here once your profile is active."}
           </div>
         )}
       </section>
 
       <div className="mb-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat href="/dashboard/hours" icon={Clock3} label="Student-verified hours" value={hrs(studentVerified)} hint={`${hrs(certified)} certified by the partner`} />
-        <Stat href="/dashboard/lessons?tab=history" icon={Hourglass} label="Awaiting student check-in" value={hrs(awaitingStudent)} hint="Logged, not yet confirmed" />
+        <Stat href="/dashboard/lessons?tab=history" icon={BadgeCheck} label="Lessons taught" value={String(all.filter((s) => ["completed", "confirmed", "verified"].includes(s.status)).length)} hint="Every one you’ve logged" />
+        <Stat href="/dashboard/lessons?tab=history" icon={Hourglass} label="Awaiting student check-in" value={formatHours(awaitingStudent)} hint="Logged, not yet confirmed" />
         <Stat href="/dashboard/my-students" icon={Users} label="Active students" value={`${activeStudents}/${t.max_students}`} hint="Change your limit in Profile" />
-        <Stat href="/dashboard/lessons?tab=upcoming" icon={CalendarDays} label="Upcoming lessons" value={String(upcoming.filter((u) => u.status === "scheduled").length)} hint="See your schedule" />
+        <Stat href="/dashboard/lessons?tab=upcoming" icon={CalendarDays} label="Upcoming lessons" value={String(booked.length)} hint="See your schedule" />
       </div>
+
+      {verified > 0 && (
+        <section aria-labelledby="home-hours" className="mb-10 flex flex-col gap-3 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <h2 id="home-hours" className="flex items-center gap-2 text-[15px] font-semibold">
+              <BadgeCheck className="size-4 text-pine-700" aria-hidden /> {formatHours(verified)} verified {verified === 60 ? "hour" : "hours"} on your record
+            </h2>
+            <p className="mt-1 text-sm text-muted">{verifyCode ? "Your online record is live. Send the link to a school or honor-society advisor." : "Make a link so a school or honor-society advisor can check them online."}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {verifyCode && (
+              <LinkButton href={`/verify/${verifyCode}`} target="_blank" size="sm">
+                Check these hours online
+              </LinkButton>
+            )}
+            <LinkButton href="/dashboard/hours#online" size="sm" variant={verifyCode ? "secondary" : "primary"}>
+              {verifyCode ? "Copy the link" : "Check these hours online"}
+            </LinkButton>
+          </div>
+        </section>
+      )}
 
       {hasStudent && setupSteps}
 
@@ -242,7 +289,7 @@ export async function TutorHome({ viewer, passwordUpdated, welcome }: { viewer: 
         <section className="mb-10 flex flex-col gap-4 rounded-2xl border border-pine-200 bg-pine-50 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-semibold text-pine-900">{hasStudent ? "Get another student" : "Get a student"}</p>
-            <p className="text-sm text-pine-800/80">See every student who plays your instrument, and ask to teach one.</p>
+            <p className="text-sm text-pine-800/80">See who still needs a tutor for your instrument, and ask to teach one.</p>
           </div>
           <LinkButton href="/dashboard/find-students" size="sm">
             See students

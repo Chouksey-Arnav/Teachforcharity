@@ -1,8 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { ArrowDown, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { easternDateOffset, formatTime } from "@/lib/time";
-import { DAY_PARTS, calendarLabel, dayPart, friendlyDay, quickPicks, type OpenSlot } from "@/lib/slots";
+import { DAY_PARTS, bestSlot, calendarLabel, dayPart, friendlyDay, quickPicks, type OpenSlot } from "@/lib/slots";
 import { cn } from "@/lib/cn";
 
 /**
@@ -17,6 +17,7 @@ export function TimePicker({
   onChange,
   fitsLabel,
   days = 14,
+  nudge,
 }: {
   slots: OpenSlot[];
   value: OpenSlot | null;
@@ -24,6 +25,8 @@ export function TimePicker({
   /** "Leo’s" / "your": shown as "Fits Leo’s usual free times". Leave out to hide stars. */
   fitsLabel?: string;
   days?: number;
+  /** A personal line above the suggestions ("You had a great first lesson…"), with an arrow to the soonest time. */
+  nudge?: string | null;
 }) {
   const dates = useMemo(() => Array.from({ length: days }, (_, i) => easternDateOffset(i)), [days]);
   const byDay = useMemo(() => {
@@ -31,7 +34,7 @@ export function TimePicker({
     for (const s of slots) m.set(s.date, [...(m.get(s.date) ?? []), s]);
     return m;
   }, [slots]);
-  const suggested = slots.find((s) => s.both) ?? slots[0] ?? null;
+  const suggested = useMemo(() => bestSlot(slots), [slots]);
   const [day, setDay] = useState<string | null>(value?.date ?? null);
   const activeDay = day && byDay.has(day) ? day : (value?.date ?? suggested?.date ?? null);
   const weeks = Math.ceil(days / 7);
@@ -39,6 +42,8 @@ export function TimePicker({
   const daySlots = (activeDay && byDay.get(activeDay)) || [];
   const shown = dates.slice(page * 7, page * 7 + 7);
   const quick = useMemo(() => quickPicks(slots), [slots]);
+  // The arrow stays until they choose something else.
+  const pointing = Boolean(nudge) && (!value || value.start === quick[0]?.start);
   const pickQuick = (s: OpenSlot) => {
     // Show it in the calendar too, so the days and times around it are right there.
     setDay(s.date);
@@ -48,11 +53,21 @@ export function TimePicker({
 
   return (
     <div className="min-w-0">
+      {nudge && (
+        <div className="mb-3 animate-rise">
+          <p className="rounded-xl bg-pine-50 px-3.5 py-3 text-[14px] font-semibold leading-snug text-pine-800">{nudge}</p>
+          {pointing && (
+            <p className="mt-2 flex items-center gap-1.5 pl-3 text-[13px] font-semibold text-pine-800">
+              <ArrowDown className="size-4 shrink-0" strokeWidth={2.5} aria-hidden /> {!quick.length ? "Pick a time below" : value ? "This one’s the soonest, and it’s picked for you" : "Tap this one, it’s the soonest"}
+            </p>
+          )}
+        </div>
+      )}
       {quick.length > 0 && (
         <div className="mb-4" role="group" aria-label="Suggested times">
-          <p className="mb-1.5 text-[13px] font-medium text-ink-2">Suggested</p>
+          <p className={cn("mb-1.5 text-[13px] font-medium text-ink-2", pointing && "sr-only")}>Suggested</p>
           <div className="grid grid-cols-3 gap-1.5">
-            {quick.map((s) => {
+            {quick.map((s, i) => {
               const on = value?.start === s.start;
               const star = s.both && Boolean(fitsLabel);
               return (
@@ -64,6 +79,7 @@ export function TimePicker({
                   className={cn(
                     "flex min-w-0 flex-col items-center rounded-xl border px-1 py-2 transition",
                     on ? "border-ink bg-ink text-cream" : star ? "border-pine-200 bg-pine-50 text-pine-800 hover:border-pine-600" : "border-line bg-card text-ink-2 hover:border-ink/30",
+                    pointing && i === 0 && "ring-2 ring-pine-600 ring-offset-2",
                   )}
                 >
                   <span className={cn("max-w-full truncate text-[12px]", on ? "text-white/80" : star ? "text-pine-800" : "text-muted")}>{friendlyDay(s.date)}</span>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatHours } from "@/lib/hours";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -40,7 +41,7 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
   const d = data as unknown as Person;
   const p = d.profile;
   const t = d.tutor;
-  const hours = t ? (t.verified_minutes / 60).toFixed(1).replace(/\.0$/, "") : null;
+  const hours = t ? formatHours(t.verified_minutes) : null;
 
   return (
     <div>

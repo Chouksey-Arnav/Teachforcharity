@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { reviewSessions } from "@/app/actions/review";
 import { attendanceEvidence } from "@/lib/attendance";
 import { SESSION_STATUS_LABEL } from "@/lib/constants";
+import { formatHours } from "@/lib/hours";
 import { formatDate, formatTime } from "@/lib/time";
 import { AttendanceBadge } from "@/components/dashboard/attendance-badge";
 import { Badge, sessionTone } from "@/components/ui/badge";
@@ -33,6 +34,9 @@ export type ReviewRow = {
   family_joined_at?: string | null;
 };
 
+/** Waiting for a person, or counted automatically and not looked at yet: either can be signed off or rejected. */
+const reviewable = (r: ReviewRow) => r.status === "confirmed" || (r.status === "verified" && r.verifier_name === "Automatic");
+
 /** `week`: the week on screen. After verifying, stay on it: otherwise the page jumps to the next week with work and the result is lost. */
 export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string }) {
   const router = useRouter();
@@ -48,8 +52,8 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
     rows.forEach((r) => m.set(r.tutor_id, [...(m.get(r.tutor_id) ?? []), r]));
     return [...m.values()];
   }, [rows]);
-  const selectable = rows.filter((r) => r.status === "confirmed");
-  const toCheck = selectable.filter((r) => !attendanceEvidence(r).solid).length;
+  const selectable = rows.filter(reviewable);
+  const toCheck = selectable.filter((r) => r.status === "confirmed" && !attendanceEvidence(r).solid).length;
   const minutes = rows.filter((r) => selected.has(r.session_id)).reduce((a, r) => a + r.duration_minutes, 0);
   const toggle = (id: string) => setSelected((s) => {
     const n = new Set(s);
@@ -89,7 +93,7 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
                   {t.tutor_school ? ` · ${t.tutor_school}` : ""}
                 </p>
               </div>
-              <p className="text-sm text-muted">{(list.filter((r) => r.status === "verified").reduce((a, r) => a + r.duration_minutes, 0) / 60).toFixed(2)} h verified this week</p>
+              <p className="text-sm text-muted">{formatHours(list.filter((r) => r.status === "verified").reduce((a, r) => a + r.duration_minutes, 0))} h verified this week</p>
             </header>
             <ul className="divide-y divide-line">
               {list.map((r) => (
@@ -97,7 +101,7 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
                   <input
                     type="checkbox"
                     className="mt-1 size-4 accent-[#1F5446]"
-                    disabled={r.status !== "confirmed"}
+                    disabled={!reviewable(r)}
                     checked={selected.has(r.session_id)}
                     onChange={() => toggle(r.session_id)}
                     aria-label={`Select lesson on ${formatDate(r.start_at)}`}
@@ -116,7 +120,7 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
                     </p>
                     {r.tutor_log_note && <p className="mt-1 text-xs text-ink-2">Tutor: “{r.tutor_log_note}”</p>}
                     {r.family_response_note && <p className="mt-1 text-xs text-ink-2">Family: “{r.family_response_note}”</p>}
-                    {r.verified_at && <p className="mt-1 text-xs text-muted">Reviewed by {r.verifier_name ?? "—"} on {formatDate(r.verified_at)}{r.review_note ? ` — “${r.review_note}”` : ""}</p>}
+                    {r.verified_at && <p className="mt-1 text-xs text-muted">{r.verifier_name === "Automatic" ? "Counted automatically when the family confirmed, not reviewed yet" : `Reviewed by ${r.verifier_name ?? "—"} on ${formatDate(r.verified_at)}`}{r.review_note ? ` — “${r.review_note}”` : ""}</p>}
                   </div>
                 </li>
               ))}
@@ -142,7 +146,7 @@ export function ReviewQueue({ rows, week }: { rows: ReviewRow[]; week: string })
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">
-                <strong>{selected.size}</strong> selected · {(minutes / 60).toFixed(2)} hours
+                <strong>{selected.size}</strong> selected · {formatHours(minutes)} hours
               </p>
               <div className="flex gap-2">
                 <Button variant="ghost" disabled={!selected.size} onClick={() => setRejecting(true)}>

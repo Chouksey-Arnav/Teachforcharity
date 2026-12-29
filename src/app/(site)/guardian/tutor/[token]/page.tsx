@@ -85,7 +85,7 @@ export default async function TutorGuardianPage({ params }: PageProps<"/guardian
                 { icon: EyeOff, t: "Never recorded", b: "The site has no recording, and tutors agree never to record or screenshot lessons." },
                 { icon: MessageSquareLock, t: "Monitored messages", b: "All messages stay on the site. Contact info is blocked and our safety scanner checks every message." },
                 { icon: Siren, t: "Reports pause tutors", b: "Any safety report from a family pauses the tutor instantly while the program team reviews it." },
-                { icon: ShieldCheck, t: "Verified volunteer hours", b: "Hours count only after the family confirms and our partner nonprofit verifies each lesson." },
+                { icon: ShieldCheck, t: "Verified volunteer hours", b: "Hours count only after the student’s side confirms the lesson happened." },
               ].map(({ icon: Icon, t, b }) => (
                 <li key={t} className="flex gap-3 px-4 py-3 sm:px-5">
                   <Icon className="mt-0.5 size-5 shrink-0 text-pine-700" strokeWidth={1.8} aria-hidden />

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatHours } from "@/lib/hours";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, BadgeCheck, CheckCircle2, ChevronDown, CircleAlert, Link2, MessageSquare } from "lucide-react";
@@ -51,7 +52,7 @@ export default async function AdminOverview() {
   const people = ov.people ?? {};
   const flagCount = ov.open_flags ?? {};
   const urgent = (flagCount.critical ?? 0) + (flagCount.high ?? 0);
-  const hrs = (ov.verified_minutes / 60).toFixed(1).replace(/\.0$/, "");
+  const hrs = formatHours(ov.verified_minutes);
 
   const attention: { text: string; href: string; tone: "danger" | "warn" }[] = [];
   if (ov.alert_recipients === 0) attention.push({ text: "Nobody receives safety alerts — add alert emails", href: "/admin/settings", tone: "danger" });

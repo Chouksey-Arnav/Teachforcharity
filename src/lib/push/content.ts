@@ -121,6 +121,13 @@ export function pushContent(template: string, p: Payload): PushContent | null {
         url: lessonUrl(p),
         tag: `lesson:${s(p.session_id)}`,
       };
+    case "rebook_reminder":
+      return {
+        title: `Time for ${p.self ? "your" : `${s(p.student_name)}’s`} next lesson`,
+        body: `Nothing is booked with ${s(p.other_name) || "your tutor"} yet. Tap to pick a time.`,
+        url: [p.tutor_id, p.student_id, p.subject_id].every((v) => uuid.test(s(v))) ? `/dashboard/tutors/${s(p.tutor_id)}?student=${s(p.student_id)}&subject=${s(p.subject_id)}#book` : "/dashboard/book",
+        tag: `rebook:${s(p.tutor_id)}`,
+      };
     case "session_confirm_request":
     case "confirm_reminder":
       return { title: `Did ${s(p.student_name)}’s lesson happen?`, body: "One tap to confirm, so the tutor’s hours count.", url: lessonUrl(p, "action"), tag: `confirm:${s(p.session_id)}` };

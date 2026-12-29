@@ -81,6 +81,9 @@ try {
   await tap(lesson.getByRole("button", { name: "Move", exact: true }));
   const picker = lesson.getByRole("radiogroup", { name: /^Start times/ });
   await picker.getByRole("radio").first().waitFor();
+  // The time it's already at isn't offered as a new one.
+  const already = await sql(`select to_char(start_at at time zone 'America/New_York', 'FMHH12:MI AM') from sessions where id = '${newest}'`);
+  expect(!(await picker.getByRole("radio").allInnerTexts()).includes(already), `offered to move the lesson to ${already}, where it already is`);
   await tap(picker.getByRole("radio").first());
   await lesson.getByText("Moves right away.").waitFor();
   await noSideScroll(fam, "move panel");

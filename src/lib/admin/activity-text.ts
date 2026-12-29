@@ -178,6 +178,7 @@ const TEMPLATES: Record<string, string> = {
   match_made: "Matched with a tutor",
   staff_message: "Message from the program",
   session_reminder: "Lesson reminder",
+  rebook_reminder: "Reminder to book the next lesson",
   session_declined: "Lesson declined",
   session_cancelled: "Lesson cancelled",
   session_confirm_request: "Please confirm the lesson",

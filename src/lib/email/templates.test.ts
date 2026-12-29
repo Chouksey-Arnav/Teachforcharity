@@ -19,6 +19,7 @@ const TEMPLATES = [
   "incident_reported", "incident_received", "new_sign_in",
   "tutor_guardian_request", "tutor_guardian_reminder", "tutor_guardian_approved", "tutor_guardian_withdrew", "waitlist_match", "weekly_digest",
   "practice_assigned", "session_expired", "session_nudge", "session_moved", "teachership_ended", "match_made", "tutor_request",
+  "rebook_reminder",
 ];
 
 describe("renderEmail", () => {
@@ -137,6 +138,22 @@ describe("renderEmail", () => {
     }
     expect(fresh.text).toMatch(/no account with this email yet/);
     expect(known.text).toMatch(/signs you in/);
+  });
+
+  it("asks for the next lesson in words for whoever reads it, and never mentions paying", () => {
+    const p = { recipient_first: "Leo", student_name: "Leo", other_name: "Maya R.", subject: "Clarinet", lessons: 1, self: true, tutor_id: "t1", student_id: "s1", subject_id: "c1" };
+    const student = renderEmail("rebook_reminder", p)!;
+    expect(student.subject).toBe("Ready for your next lesson with Maya?");
+    expect(student.text).toContain("You had a great first lesson with Maya. Let’s do another one!");
+    expect(student.html).toContain("/dashboard/tutors/t1?student=s1&amp;subject=c1#book");
+    const parent = renderEmail("rebook_reminder", { ...p, recipient_first: "Dana", self: false, lessons: 4 })!;
+    expect(parent.subject).toBe("Ready for Leo's next lesson with Maya?");
+    expect(parent.text).toContain("Leo had a great fourth lesson with Maya.");
+    // A parent whose child has their own account can't sign in to book: no button that leads to a sign-in page.
+    const guardian = renderEmail("rebook_reminder", { ...p, recipient_first: "Dana", guardian: true })!;
+    expect(guardian.subject).toBe("Leo has no next lesson booked yet");
+    expect(guardian.html).not.toContain("/dashboard/tutors/");
+    for (const r of [student, parent, guardian]) expect(r.text).not.toMatch(/\bpaid\b|\bpay\b/i);
   });
 
   it("never puts the Meet link in lesson emails or calendar invites, even if one is passed", () => {

@@ -241,12 +241,12 @@ export function AttendanceVerdicts({ verdicts }: { verdicts: AttendanceVerdict[]
               {present ? (
                 <>
                   <p className="display text-[22px] leading-tight text-pine-900">
-                    {v.status === "scheduled" ? "Your student confirmed you were there" : "You’re good to go — your hours have been verified"}
+                    {v.status === "scheduled" ? "Your student confirmed you were there" : v.status === "verified" ? "You’re good to go — your hours have been verified" : "Your student confirmed you were there"}
                   </p>
                   <p className="mt-1 text-[14px] text-pine-900/80">
                     {v.status === "scheduled"
                       ? `${v.student_name} said you were at the ${when}. Log the lesson under Lessons to add its ${v.duration_minutes} minutes.`
-                      : `${v.student_name} verified you were at the ${when}. ${v.duration_minutes} minutes are added to your dashboard; the partner nonprofit certifies them in its weekly review.`}
+                      : `${v.student_name} verified you were at the ${when}. ${v.duration_minutes} minutes are on your ${v.status === "verified" ? "verified hours" : "dashboard. The program reviews them next"}.`}
                   </p>
                 </>
               ) : (

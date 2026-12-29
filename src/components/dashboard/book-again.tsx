@@ -20,6 +20,7 @@ export function BookAgain({
   minutes,
   instant,
   pickHref,
+  firstLesson = false,
 }: {
   tutorFirst: string;
   studentId: string;
@@ -29,6 +30,7 @@ export function BookAgain({
   minutes: number;
   instant: boolean;
   pickHref: string;
+  firstLesson?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function BookAgain({
 
   return (
     <div className="rounded-xl bg-paper-2/60 px-3.5 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Book again</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{firstLesson ? "First lesson" : "Book again"} · soonest time</p>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[14px] font-semibold">
           {when} <span className="font-normal text-muted">· {minutes} min</span>

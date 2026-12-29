@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatHours } from "@/lib/hours";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
@@ -27,7 +28,7 @@ const GOOD = new Set(["Taking lessons", "First lesson booked", "Ready to teach",
 const STOPPED = new Set(["Removed", "Inactive", "Paused", "Needs a tutor", "Cancelled", "Declined", "Disputed"]);
 const tone = (s: string): Tone => (GOOD.has(s) ? "pine" : STOPPED.has(s) ? "clay" : "brass");
 const day = (iso: string) => formatDate(iso);
-const hours = (minutes: number) => (minutes / 60).toFixed(1).replace(/\.0$/, "");
+const hours = formatHours;
 
 function Table({ caption, head, rows, empty }: { caption: string; head: string[]; rows: ReactNode[][]; empty: string }) {
   if (!rows.length) return <p className="px-3.5 py-3 text-[13px] text-muted">{empty}</p>;

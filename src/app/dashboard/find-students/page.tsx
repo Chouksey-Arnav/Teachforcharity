@@ -101,7 +101,7 @@ export default async function GetStudentPage({ searchParams }: PageProps<"/dashb
     <>
       <PageHeader
         title="Get a student"
-        description="Everyone here has a parent’s approval. Request a student and we email them their own link. When they say yes, you can message and book right away."
+        description="Everyone here has a parent’s approval and still needs a tutor. Request a student and we email them their own link. When they say yes, you can message and book right away."
       />
       {blocked && (
         <Notice tone="warning" className="mb-6" action={<LinkButton href={me.acceptingStudents ? "/dashboard/profile" : "/dashboard"} size="sm" variant="secondary">Change it</LinkButton>}>

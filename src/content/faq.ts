@@ -132,7 +132,7 @@ export const FAQ_GROUPS: { id: FaqAudience; label: string; title: string; items:
       },
       {
         q: "Do the volunteer hours count for NHS, Tri-M or school?",
-        a: "Every hour is logged by you, confirmed by the family and reviewed weekly by our nonprofit partner, and you can print your record or share a verification link. Whether those hours count toward a specific school or honor society requirement is up to that organization, so check with your advisor before you count on them.",
+        a: "Every hour is logged by you, confirmed by the family and verified right away, and you can print your record or share a verification link. Whether those hours count toward a specific school or honor society requirement is up to that organization, so check with your advisor before you count on them.",
       },
       {
         q: "How many students do I have to take?",

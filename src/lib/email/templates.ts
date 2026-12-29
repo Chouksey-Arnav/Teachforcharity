@@ -1,6 +1,8 @@
 import { SITE } from "../site";
 import { buildIcs } from "./ics";
 import { signAnswerToken, signLessonToken, signRequestToken, type AnswerSide } from "../links";
+import { formatHours } from "../hours";
+import { bookNudge } from "../next-lesson";
 import { personalize } from "../outreach/csv";
 
 export interface RenderedEmail {
@@ -392,6 +394,32 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         note: "Need to cancel? Please do it from your dashboard as early as you can.",
       });
 
+    // Three days after a lesson with nothing booked: to the account, and to the parent of a student with their own account.
+    case "rebook_reminder": {
+      const tutor = str(p.other_name);
+      const tutorFirst = tutor.split(" ")[0] || "your tutor";
+      const student = str(p.student_name);
+      if (p.guardian) {
+        return make(`${student} has no next lesson booked yet`, {
+          heading: `Time for ${student}'s next lesson`,
+          paragraphs: [
+            hi(p),
+            `${esc(student)} has done ${Number(p.lessons) === 1 ? "their first lesson" : `${esc(p.lessons)} lessons`} with ${esc(tutor)}, and nothing is booked next. Regular lessons are what make the difference, and they're always free.`,
+            `${esc(student)} books from their own account, so a quick nudge from you is all it takes. We emailed them the link too.`,
+          ],
+        });
+      }
+      const line = bookNudge(Number(p.lessons) || 0, { reader: p.self ? "student" : "parent", student, tutor: tutorFirst }) ?? "Let’s book the next one!";
+      return make(p.self ? `Ready for your next lesson with ${tutorFirst}?` : `Ready for ${student}'s next lesson with ${tutorFirst}?`, {
+        heading: "Let's book the next one",
+        paragraphs: [hi(p), esc(line), `Nothing is booked yet. Pick one of ${esc(tutorFirst)}'s open times and we'll let them know. It takes two taps, and lessons are always free.`],
+        cta: {
+          label: "Pick a time",
+          href: link(`/dashboard/tutors/${encodeURIComponent(str(p.tutor_id))}?student=${encodeURIComponent(str(p.student_id))}&subject=${encodeURIComponent(str(p.subject_id))}#book`),
+        },
+      });
+    }
+
     case "session_declined":
       return make(`Lesson request not accepted — ${isSeries(p) ? str(p.weekly) : str(p.when)}`, {
         heading: "That time didn't work out",
@@ -433,7 +461,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           ...(p.practice
             ? [`<strong>What to practice</strong>, from ${esc(p.other_name)}:<br><span style="white-space:pre-line">${esc(p.practice)}</span>`]
             : []),
-          "Your confirmation is what lets our partner nonprofit verify the tutor's volunteer hours — unconfirmed lessons don't count.",
+          "Your confirmation is what makes the tutor's volunteer hours count. Unconfirmed lessons never do, so please only say yes if it really happened.",
         ],
         cta: { label: token ? "Yes, it happened — or report a problem" : "Confirm the lesson", href: confirmUrl },
         note: token ? "The button opens a short page with two choices. The link works for 30 days and only for this lesson." : undefined,
@@ -445,7 +473,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         heading: "Don't forget to log your lesson",
         paragraphs: [
           hi(p),
-          `Your ${esc(p.subject)} lesson with ${esc(p.student_name)} on ${esc(p.when)} hasn't been logged yet. Hours only count after you log the lesson and the family confirms it.`,
+          `Your ${esc(p.subject)} lesson with ${esc(p.student_name)} on ${esc(p.when)} hasn't been logged yet. Hours count as soon as you log the lesson and the family confirms it.`,
         ],
         cta: { label: "Log the lesson", href: lessonsLink(p) },
       });
@@ -709,7 +737,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         paragraphs: [
           `Hello ${esc(p.guardian_name) || "there"},`,
           `<strong>${esc(p.tutor_name)}</strong> listed you as their parent or guardian while signing up to volunteer as a music tutor with ${esc(SITE.name)}.`,
-          "Tutors teach middle schoolers for free over Google Meet. Lessons are never recorded, all messages stay on our platform and are filtered, and a parent of the student is reachable during every lesson. Volunteer hours are logged by the tutor, confirmed by the family, and verified by our partner nonprofit.",
+          "Tutors teach middle schoolers for free over Google Meet. Lessons are never recorded, all messages stay on our platform and are filtered, and a parent of the student is reachable during every lesson. Volunteer hours are logged by the tutor, confirmed by the family, and open to review by our partner nonprofit.",
           "No action is needed. If you did not expect this email or have concerns, please contact us and we will pause the account.",
         ],
         cta: { label: "Read how the program keeps everyone safe", href: link("/safety") },
@@ -753,10 +781,10 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
     }
 
     case "hours_verified": {
-      const hours = (Number(p.minutes) / 60).toFixed(2).replace(/\.?0+$/, "");
+      const hours = formatHours(Number(p.minutes));
       return make(`${hours} volunteer hours verified`, {
         heading: "Your hours were verified",
-        paragraphs: [hi(p), `Our partner nonprofit verified <strong>${esc(hours)} hours</strong> across ${esc(p.lessons)} lesson${Number(p.lessons) === 1 ? "" : "s"}.`],
+        paragraphs: [hi(p), `The program verified <strong>${esc(hours)} hours</strong> across ${esc(p.lessons)} lesson${Number(p.lessons) === 1 ? "" : "s"}.`],
         cta: { label: "See your hours record", href: link("/dashboard/hours") },
       });
     }

@@ -128,8 +128,8 @@ try {
     await tut.getByRole("button", { name: /^Log lesson/ }).click();
   };
   await log();
-  for (let i = 0; i < 20 && (await status(first)) !== "confirmed"; i++) await tut.waitForTimeout(300);
-  expect((await status(first)) === "confirmed", `after the log: ${await status(first)}`);
+  for (let i = 0; i < 20 && (await status(first)) !== "verified"; i++) await tut.waitForTimeout(300);
+  expect((await status(first)) === "verified", `after the log: ${await status(first)}`);
   expect((await confirmMails()).length === 1, "asked again after answering");
 
   // ---- Second session: the tutor logs first, the student confirms, and the open page updates by itself ----

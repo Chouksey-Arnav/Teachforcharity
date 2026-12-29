@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { ArrowRight, CalendarPlus } from "lucide-react";
 import { getPublicConfig, requireViewer, type Viewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { getMyStudents, getMyTeacherships } from "@/lib/data";
+import { getBookPairs, getMyStudents, getMyTeacherships } from "@/lib/data";
+import { bookNudge, homeNudge, mostDue } from "@/lib/next-lesson";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { RosterActions } from "@/components/dashboard/roster-actions";
 import { Avatar } from "@/components/ui/avatar";
@@ -15,13 +16,13 @@ import { formatWhen } from "@/lib/time";
 export const metadata: Metadata = { title: "Book a session" };
 
 /** "Book your next session": straight to the open times when there's only one person to book with. */
-export default async function BookPage() {
+export default async function BookPage({ searchParams }: PageProps<"/dashboard/book">) {
   const viewer = await requireViewer(["family", "tutor"]);
-  return viewer.role === "tutor" ? <TutorBook viewer={viewer} /> : <FamilyBook viewer={viewer} />;
+  return viewer.role === "tutor" ? <TutorBook viewer={viewer} asked={(await searchParams).student} /> : <FamilyBook viewer={viewer} />;
 }
 
 async function FamilyBook({ viewer }: { viewer: Viewer }) {
-  const [tutors, config] = await Promise.all([getMyTeacherships(await createClient()), getPublicConfig()]);
+  const [tutors, config, pairs] = await Promise.all([getMyTeacherships(await createClient()), getPublicConfig(), getBookPairs("family", viewer.id, "")]);
   const isStudent = viewer.profile.account_kind === "student";
   const href = (t: (typeof tutors)[number]) => `/dashboard/tutors/${t.tutor_id}?student=${t.student_id}&subject=${t.subject_id}#book`;
   if (tutors.length === 1) redirect(href(tutors[0]));
@@ -36,10 +37,12 @@ async function FamilyBook({ viewer }: { viewer: Viewer }) {
       </>
     );
   }
+  const due = mostDue(pairs);
+  const nudge = due && homeNudge(due, { reader: isStudent ? "student" : "parent", student: due.student, tutor: due.tutor });
   const manyStudents = new Set(tutors.map((t) => t.student_id)).size > 1;
   return (
     <>
-      <PageHeader title="Book your next session" description="Who is it with? Tap a tutor to see their open times." />
+      <PageHeader title="Book your next session" description={`${nudge && !due?.ahead ? `${nudge.title} ${nudge.detail} ` : ""}Who is it with? Tap a tutor to see their open times.`} />
       <ul className="grid gap-3 md:grid-cols-2">
         {tutors.map((t) => (
           <li key={t.teachership_id}>
@@ -61,9 +64,12 @@ async function FamilyBook({ viewer }: { viewer: Viewer }) {
   );
 }
 
-async function TutorBook({ viewer }: { viewer: Viewer }) {
-  const [all, config] = await Promise.all([getMyStudents(await createClient()), getPublicConfig()]);
+async function TutorBook({ viewer, asked }: { viewer: Viewer; asked: string | string[] | undefined }) {
+  const first = viewer.profile.full_name.split(" ")[0] || "there";
+  const [all, config, pairs] = await Promise.all([getMyStudents(await createClient()), getPublicConfig(), getBookPairs("tutor", viewer.id, first)]);
   const students = all.filter((s) => s.teachership_status === "active");
+  // Home links here for one student: theirs is the one that opens.
+  const open = students.length === 1 ? students[0].student_id : asked;
   const canRequest = Boolean(config?.tutor_requests || config?.self_matching);
   return (
     <>
@@ -87,7 +93,8 @@ async function TutorBook({ viewer }: { viewer: Viewer }) {
                 instantBook={s.instant_book}
                 tutorInstantBook={viewer.tutor?.instant_book ?? true}
                 active
-                startOpen={students.length === 1}
+                startOpen={s.student_id === open}
+                nudge={bookNudge(pairs.find((p) => p.studentId === s.student_id)?.done ?? 0, { reader: "tutor", student: s.first_name, tutor: first })}
               />
             </li>
           ))}

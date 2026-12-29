@@ -1,4 +1,5 @@
 import { BadgeCheck, ClipboardCheck, Clock3, UsersRound } from "lucide-react";
+import { formatHours } from "@/lib/hours";
 import type { Viewer } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -8,7 +9,7 @@ import { greeting } from "./greeting";
 const FLOW = [
   { icon: Clock3, title: "Tutor logs the lesson", text: "Right after it ends, with a short note." },
   { icon: UsersRound, title: "Family confirms it happened", text: "The student’s side taps “Yes” — or flags it." },
-  { icon: BadgeCheck, title: "You verify the week", text: "Approve in bulk, or reject with a reason." },
+  { icon: BadgeCheck, title: "The hours count", text: "Right away. Sign them off in bulk, or reject any with a reason." },
 ];
 
 export async function ReviewerHome({ viewer }: { viewer: Viewer }) {
@@ -30,7 +31,7 @@ export async function ReviewerHome({ viewer }: { viewer: Viewer }) {
         </div>
         <div className="rounded-2xl border border-line bg-card p-6">
           <BadgeCheck className="size-6 text-pine-700" />
-          <p className="display mt-3 text-5xl">{(verifiedMin / 60).toFixed(1)}</p>
+          <p className="display mt-3 text-5xl">{formatHours(verifiedMin)}</p>
           <p className="mt-1 text-sm text-muted">hours verified in the last 12 weeks</p>
         </div>
       </div>
@@ -49,7 +50,7 @@ export async function ReviewerHome({ viewer }: { viewer: Viewer }) {
             </li>
           ))}
         </ol>
-        <p className="mt-3 text-xs text-muted">Only lessons both sides agree on reach you. Disputed lessons go to the program team instead.</p>
+        <p className="mt-3 text-xs text-muted">Only lessons both sides agree on count. Disputed lessons go to the program team instead.</p>
       </section>
     </>
   );

@@ -65,15 +65,24 @@ function listenFor(id: string, ms = 12_000): Promise<"shown" | "refused" | "noth
   });
 }
 
-/** Where the computer or phone itself silences a browser. No website can see or change these. */
-function deviceHelp(): string {
+/** Where the computer or phone itself silences a browser, step by step. No website can see or change these. */
+function deviceSteps(): string[] {
   const ua = navigator.userAgent;
-  if (/iphone|ipad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "Open Settings → Notifications → Teach for a Cause, turn on Allow Notifications, and check that Focus is off.";
-  if (/android/i.test(ua)) return "Open Settings → Notifications → App notifications, allow your browser, and check that Do Not Disturb is off.";
-  if (/mac os x|macintosh/i.test(ua)) return "Open System Settings → Notifications, choose this site or your browser in the list, turn on Allow notifications, pick Banners or Alerts, and check that Focus is off.";
-  if (/windows/i.test(ua)) return "Open Settings → System → Notifications, turn on your browser, and check that Do not disturb is off.";
-  return "Check your computer’s notification settings for this browser, and that Do Not Disturb is off.";
+  if (/iphone|ipad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))
+    return ["Open Settings → Notifications → Teach for a Cause.", "Turn on Allow Notifications, and tick Banners.", "Swipe down from the top right and check that Focus (the moon) is off."];
+  if (/android/i.test(ua)) return ["Open Settings → Notifications → App notifications, and allow your browser.", "Check that Do Not Disturb is off."];
+  if (/mac os x|macintosh/i.test(ua))
+    return [
+      "Click the date and time at the top right of your screen. If the test is in that list, it arrived and your Mac just didn’t pop it up.",
+      "Open System Settings → Notifications, find Teach for a Cause (or your browser) in the list, turn on Allow notifications and choose Banners or Alerts. “None” means no pop-up.",
+      "In System Settings → Focus, check that Do Not Disturb is off. Sharing or recording your screen hides pop-ups too.",
+    ];
+  if (/windows/i.test(ua)) return ["Open Settings → System → Notifications, and turn on your browser.", "Check that Do not disturb is off."];
+  return ["Check your computer’s notification settings for this browser.", "Check that Do Not Disturb is off."];
 }
+
+/** Time to look away from this page before the second test: some computers hold a banner back for the window in front. */
+const LOOK_AWAY_MS = 8_000;
 
 /**
  * "Notify me on this device": lesson and message alerts as phone/desktop
@@ -82,6 +91,10 @@ function deviceHelp(): string {
 export function PushToggle({ publicKey, compact = false }: { publicKey: string; compact?: boolean }) {
   const [state, setState] = useState<State>("loading");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // After a test this device says it handled: "ask" if they saw it, "missed" for the steps when they didn't.
+  // Only the person can tell: a browser reports success even when the computer keeps the pop-up to itself.
+  const [seen, setSeen] = useState<"ask" | "missed" | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const [pending, start] = useTransition();
 
   useEffect(() => {
@@ -125,6 +138,7 @@ export function PushToggle({ publicKey, compact = false }: { publicKey: string; 
   const turnOff = () =>
     start(async () => {
       setMsg(null);
+      setSeen(null);
       const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
@@ -135,13 +149,17 @@ export function PushToggle({ publicKey, compact = false }: { publicKey: string; 
       setMsg({ ok: true, text: "Notifications are off for this device." });
     });
 
-  // "Sent" only means the push service took it. The test passes when this device reports showing it.
-  const test = () => {
+  // "Sent" only means the push service took it, and "shown" only that the browser handed it over. The person has the last word.
+  const test = ({ lookAway = false } = {}) => {
     // Outside the transition, so the last result clears right away instead of standing in for this one.
     setMsg(null);
+    setSeen(null);
+    setWaiting(lookAway);
     start(async () => {
       try {
         await updateWorker();
+        if (lookAway) await new Promise((done) => setTimeout(done, LOOK_AWAY_MS));
+        setWaiting(false);
         for (const lastTry of [false, true]) {
           const sub = lastTry ? await subscribe(publicKey, { fresh: true }) : await subscribe(publicKey);
           if (lastTry) {
@@ -153,8 +171,8 @@ export function PushToggle({ publicKey, compact = false }: { publicKey: string; 
           const r = await sendTestPush({ endpoint: sub.endpoint, id });
           if (r && !r.ok && r.error.code !== "GONE") return setMsg({ ok: false, text: r.error.message });
           const result = r?.ok ? await heard : "nothing";
-          if (result === "shown") return setMsg({ ok: true, text: `It works: this device just got the test. Didn’t see it pop up? Your device is hiding it. ${deviceHelp()}` });
-          if (result === "refused") return setMsg({ ok: false, text: `The test arrived, but this device wouldn’t show it. ${deviceHelp()}` });
+          if (result === "shown") return setSeen("ask");
+          if (result === "refused") return setSeen("missed");
           // Nothing came: register this device afresh and try once more.
         }
         setMsg({ ok: false, text: "The test was sent but never reached this device. Check your internet connection (a VPN or school network can block notifications) and try again. You’ll still get every alert by email." });
@@ -185,7 +203,7 @@ export function PushToggle({ publicKey, compact = false }: { publicKey: string; 
       )}
       {state === "on" && (
         <div className="flex flex-wrap gap-2">
-          <Button size={compact ? "sm" : "md"} variant="secondary" pending={pending} onClick={test}>
+          <Button size={compact ? "sm" : "md"} variant="secondary" pending={pending} onClick={() => test()}>
             <Send className="size-4" /> {pending ? "Checking this device…" : "Send a test"}
           </Button>
           {!compact && (
@@ -193,6 +211,38 @@ export function PushToggle({ publicKey, compact = false }: { publicKey: string; 
               <BellOff className="size-4" /> Turn off on this device
             </Button>
           )}
+        </div>
+      )}
+      {waiting && (
+        <p role="status" className="text-sm font-semibold text-ink">
+          Click on another app or your desktop now. The test arrives in a few seconds, at the top right on a Mac.
+        </p>
+      )}
+      {seen === "ask" && (
+        <div role="status" className="animate-fade rounded-xl bg-paper-2/60 px-3.5 py-3">
+          <p className="text-sm font-semibold">The test reached this device. Did you see it pop up?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => { setSeen(null); setMsg({ ok: true, text: "Great, notifications work on this device." }); }}>
+              Yes, I saw it
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setSeen("missed")}>
+              No, nothing showed
+            </Button>
+          </div>
+        </div>
+      )}
+      {seen === "missed" && (
+        <div role="status" className="animate-fade rounded-xl bg-paper-2/60 px-3.5 py-3 text-sm text-ink-2">
+          <p className="font-semibold text-ink">It arrived, but your device is hiding it. Only you can change that:</p>
+          <ol className="mt-1.5 list-decimal space-y-1 pl-5">
+            {deviceSteps().map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+          <Button size="sm" className="mt-3" pending={pending} onClick={() => test({ lookAway: true })}>
+            <Send className="size-4" /> Test again in a few seconds
+          </Button>
+          <p className="mt-1.5 text-[13px] text-muted">Switch to another app after you tap it: some computers don’t pop up alerts for the page you’re looking at.</p>
         </div>
       )}
       {msg && (
@@ -213,7 +263,7 @@ export function PushCard({ publicKey }: { publicKey?: string }) {
         <h2 id="home-push" className="flex items-center gap-2 text-[15px] font-semibold">
           <Bell className="size-4" aria-hidden /> Notifications on this device
         </h2>
-        <p className="mt-1 text-sm text-muted">Requests, messages, bookings and reminders, the moment they happen.</p>
+        <p className="mt-1 text-sm text-muted">Lesson requests, bookings and reminders as they happen, and a nudge when messages are waiting.</p>
       </div>
       <div className="min-w-0 sm:max-w-md">
         <PushToggle publicKey={publicKey} compact />

@@ -119,10 +119,10 @@ export const LEGAL_DOCS: LegalDoc[] = [
 
         <h2>5. Volunteer hours</h2>
         <p>
-          Hours are verified in two steps. After a lesson ends, the Tutor logs whether it happened, and the next time the Student’s
-          account (or their parent’s) opens the site, it asks whether the Tutor was there (step 1). Our nonprofit partner (or, until a
-          partner is confirmed, the Program administrator) then reviews student-verified lessons weekly and certifies them (step 2).
-          Only certified hours appear on a Tutor’s printable record and verification link. If the Student says the Tutor wasn’t there,
+          After a lesson ends, the Tutor logs whether it happened, and the Student’s account (or their parent’s) is asked whether the
+          Tutor was there. When both agree, the hours are verified automatically and appear on the Tutor’s printable record and
+          verification link. The Program and its nonprofit partner may review any lesson, before or after its hours are verified, and
+          may reject hours for a lesson that did not happen as logged. If the Student says the Tutor wasn’t there,
           the lesson does not count and is reviewed by the Program. The Program does not guarantee that any school, honor society, or
           other organization will accept these hours toward its requirements. Hours that are not confirmed, or that are rejected on
           review, are not counted. A Tutor may create a private link that lets an organization they

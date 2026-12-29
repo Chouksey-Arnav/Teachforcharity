@@ -7,14 +7,16 @@ import { createClient } from "@/lib/supabase/server";
 import { Logo } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { MobileChrome, SidebarNav } from "@/components/dashboard/nav";
-import { navFor } from "@/components/dashboard/nav-config";
+import { navFor, type NavCounts } from "@/components/dashboard/nav-config";
 import { NavTrail } from "@/components/dashboard/back-link";
+import { PushBanner } from "@/components/dashboard/push-banner";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { AskParentPopup } from "@/components/ask-parent-popup";
 import { AccountSwitch } from "@/components/account-switch";
 import { canSwitchFrom } from "@/lib/admin/switch";
 import { signOut } from "@/app/actions/auth";
-import { collapsePendingSeries, type MySession } from "@/lib/data";
+import { collapsePendingSeries, getBookPairs, getUnreadFromPeople, type MySession } from "@/lib/data";
+import { checkFirst, isIdle } from "@/lib/next-lesson";
 import { TermsBanner } from "@/components/dashboard/terms-banner";
 import { roleLabel } from "@/components/site/account";
 import { AttendanceCheckIn, AttendanceVerdicts, type AttendancePrompt, type AttendanceVerdict } from "@/components/dashboard/check-ins";
@@ -27,18 +29,21 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (viewer.role === "admin") redirect("/admin");
 
-  const counts = { action: 0, unread: 0, updates: 0 };
+  const counts: NavCounts = { action: 0, unread: 0, updates: 0 };
   let prompts: AttendancePrompt[] = [];
   let verdicts: AttendanceVerdict[] = [];
   // Fetched alongside the counts: it doesn't depend on them.
   const configP = getPublicConfig();
   if (viewer.role === "family" || viewer.role === "tutor") {
     // After a lesson: families are asked "was the tutor there?" on their next visit; tutors see the answer.
-    const [actions, threads, checkIns, updates] = await Promise.all([
+    const [actions, threads, checkIns, updates, fromPeople, pairs] = await Promise.all([
       supabase.rpc("my_sessions", { p_scope: "action", p_limit: 100 }),
       supabase.rpc("my_threads"),
       viewer.role === "family" ? supabase.rpc("my_attendance_prompts") : supabase.rpc("my_attendance_verdicts"),
       supabase.from("updates").select("id", { count: "exact", head: true }).is("read_at", null),
+      getUnreadFromPeople(),
+      // A tutor who is paused has nobody to book.
+      viewer.role === "tutor" && viewer.tutor?.status !== "active" ? [] : getBookPairs(viewer.role, viewer.id, viewer.role === "tutor" ? viewer.profile.full_name.split(" ")[0] || "there" : ""),
     ]);
     if (viewer.role === "family") prompts = (checkIns.data ?? []) as AttendancePrompt[];
     else verdicts = (checkIns.data ?? []) as AttendanceVerdict[];
@@ -46,6 +51,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     counts.action = collapsePendingSeries((actions.data ?? []) as MySession[]).length;
     counts.unread = (threads.data ?? []).filter((t) => t.unread).length;
     counts.updates = updates.count ?? 0;
+    counts.first = checkFirst({ unread: fromPeople, idle: pairs.some((p) => isIdle(p)) });
   }
   // Existing users accept revised Terms here; new users accept them during onboarding.
   const config = await configP;
@@ -108,6 +114,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <AttendanceCheckIn prompts={prompts} isStudent={viewer.profile.account_kind === "student"} />
       {askParent && <AskParentPopup who="tutor" parentName={askParent.name} parentEmail={askParent.email} sentAt={askParent.sentAt} />}
       <LiveRefresh userId={viewer.id} />
+      <PushBanner />
       <NavTrail />
     </div>
   );

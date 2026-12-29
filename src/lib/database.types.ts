@@ -189,6 +189,7 @@ export type Database = {
       }
       app_settings: {
         Row: {
+          auto_verify_hours: boolean
           admin_emails: string[]
           consent_version: string
           id: boolean
@@ -201,6 +202,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          auto_verify_hours?: boolean
           admin_emails?: string[]
           consent_version?: string
           id?: boolean
@@ -213,6 +215,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          auto_verify_hours?: boolean
           admin_emails?: string[]
           consent_version?: string
           id?: boolean
@@ -1450,6 +1453,7 @@ export type Database = {
       }
       sessions: {
         Row: {
+          verified_auto: boolean
           asked_at: string | null
           booked_instantly: boolean
           cancel_reason: string | null
@@ -1499,6 +1503,7 @@ export type Database = {
           verified_by: string | null
         }
         Insert: {
+          verified_auto?: boolean
           asked_at?: string | null
           booked_instantly?: boolean
           cancel_reason?: string | null
@@ -1548,6 +1553,7 @@ export type Database = {
           verified_by?: string | null
         }
         Update: {
+          verified_auto?: boolean
           asked_at?: string | null
           booked_instantly?: boolean
           cancel_reason?: string | null

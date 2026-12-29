@@ -23,6 +23,7 @@ export function RosterActions({
   tutorInstantBook,
   active,
   startOpen = false,
+  nudge,
 }: {
   teachershipId: string;
   studentId: string;
@@ -34,6 +35,8 @@ export function RosterActions({
   active: boolean;
   /** Open the times straight away (the Book page, with one student). */
   startOpen?: boolean;
+  /** A personal line above the times (see bookNudge). */
+  nudge?: string | null;
 }) {
   const [panel, setPanel] = useState<Panel>(startOpen && active && subjectId ? "propose" : null);
   const [message, setMessage] = useState<string | null>(null);
@@ -66,7 +69,7 @@ export function RosterActions({
       {message && <Notice tone="success" className="mt-3">{message}</Notice>}
 
       {panel === "propose" && subjectId && (
-        <ProposePanel studentId={studentId} studentName={studentName} subjectId={subjectId} onClose={() => setPanel(null)} onDone={(m) => { setMessage(m); setPanel(null); }} />
+        <ProposePanel studentId={studentId} studentName={studentName} subjectId={subjectId} nudge={nudge} onClose={() => setPanel(null)} onDone={(m) => { setMessage(m); setPanel(null); }} />
       )}
 
       {panel === "settings" && (
@@ -136,7 +139,7 @@ export function EndPanel({ name, onClose, onConfirm, pending, error }: { name: s
 
 const WEEKS = Array.from({ length: MAX_UPCOMING }, (_, i) => i + 1);
 
-export function ProposePanel({ studentId, studentName, subjectId, onClose, onDone }: { studentId: string; studentName: string; subjectId: string; onClose: () => void; onDone: (m: string) => void }) {
+export function ProposePanel({ studentId, studentName, subjectId, nudge, onClose, onDone }: { studentId: string; studentName: string; subjectId: string; nudge?: string | null; onClose: () => void; onDone: (m: string) => void }) {
   const [data, setData] = useState<LessonSlots | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
@@ -198,7 +201,7 @@ export function ProposePanel({ studentId, studentName, subjectId, onClose, onDon
             </div>
           )}
           {slots.length ? (
-            <TimePicker slots={slots} value={picked} onChange={setPicked} fitsLabel={`${studentName}’s`} days={21} />
+            <TimePicker slots={slots} value={picked} onChange={setPicked} fitsLabel={`${studentName}’s`} days={21} nudge={nudge} />
           ) : (
             <p className="rounded-xl bg-paper-2/60 px-4 py-4 text-[13px] text-muted">
               No open times in the next three weeks. Add more free times in your <Link href="/dashboard/profile" className="underline underline-offset-2">profile</Link>.

@@ -165,12 +165,12 @@ export function LessonCard({ s, focus, asked = false }: { s: MySession; focus?: 
           {s.status === "completed" && isTutor && <p className="mt-2 text-[13.5px] text-muted">Waiting for {s.student_name} to confirm you were there. We emailed them a link.</p>}
           {s.status === "confirmed" && (
             <p className="mt-2 flex items-center gap-1.5 text-[13.5px] text-pine-800">
-              <BadgeCheck className="size-4" /> {isTutor ? `${s.student_name} verified you were there` : "You verified this lesson"} — step 1 of 2. The partner nonprofit certifies the hours weekly.
+              <BadgeCheck className="size-4" /> {isTutor ? `${s.student_name} verified you were there` : "You verified this lesson"}.{isTutor && " The program reviews the hours next."}
             </p>
           )}
           {s.status === "verified" && (
             <p className="mt-2 flex items-center gap-1.5 text-[13.5px] text-pine-800">
-              <BadgeCheck className="size-4" /> Student-verified and certified{s.verifier_org ? ` by ${s.verifier_org}` : ""}
+              <BadgeCheck className="size-4" /> {isTutor ? `${s.student_name} confirmed it, so ${s.duration_minutes} minutes are on your verified hours.` : "You confirmed this lesson."}
             </p>
           )}
           {s.status === "disputed" && (
