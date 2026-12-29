@@ -618,22 +618,24 @@ export function NewTimePanel({
  * the Meet in a new tab. The server hands out the link only inside the lesson
  * window and records the confirmation.
  */
-function JoinPanel({ sessionId, isTutor, studentName, onClose }: { sessionId: string; isTutor: boolean; studentName: string; onClose: () => void }) {
+export function JoinPanel({ sessionId, isTutor, studentName, onClose }: { sessionId: string; isTutor: boolean; studentName: string; /** Omit inside another card (Home’s next step): always open, and no border of its own. */ onClose?: () => void }) {
   const [ack, setAck] = useState(false);
   return (
     <form
       method="post"
       action={`/dashboard/lessons/${sessionId}/join`}
       target="_blank"
-      className="animate-fade space-y-3 border-t border-line px-4 py-4 sm:px-5"
-      onSubmit={() => setTimeout(onClose, 500)}
+      className={cn("animate-fade space-y-3", onClose && "border-t border-line px-4 py-4 sm:px-5")}
+      onSubmit={() => onClose && setTimeout(onClose, 500)}
     >
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold">Before you join</p>
-        <button type="button" onClick={onClose} className="rounded-full p-1 text-muted hover:bg-paper-2" aria-label="Close">
-          <X className="size-4" />
-        </button>
-      </div>
+      {onClose && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-semibold">Before you join</p>
+          <button type="button" onClick={onClose} className="rounded-full p-1 text-muted hover:bg-paper-2" aria-label="Close">
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
       <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-paper-2/60 p-3 text-sm leading-snug text-ink-2">
         <input type="checkbox" name="ack" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 size-4 accent-pine-700" />
         <span>
@@ -644,7 +646,7 @@ function JoinPanel({ sessionId, isTutor, studentName, onClose }: { sessionId: st
       </label>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted">Keep chat on this site — the Meet chat isn’t monitored, so don’t share contact info there.</p>
-        <Button type="submit" size="sm" disabled={!ack}>
+        <Button type="submit" size={onClose ? "sm" : "lg"} className={onClose ? undefined : "w-full sm:w-auto"} disabled={!ack}>
           <Video className="size-4" /> Open Google Meet
         </Button>
       </div>

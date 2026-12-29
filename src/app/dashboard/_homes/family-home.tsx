@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, HandHeart, ListChecks, MessageCircle, ShieldAlert, Sparkles, UserRound } from "lucide-react";
+import { ArrowRight, CalendarDays, HandHeart, ListChecks, MessageCircle, ShieldAlert, UserRound } from "lucide-react";
 import type { Viewer } from "@/lib/viewer";
 import { getPublicConfig } from "@/lib/viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -15,15 +15,18 @@ import { NextLessonSection, YourTutors, type MyTutor } from "./family-sections";
 import { matchTutors } from "@/lib/matching";
 import { LEVEL_INFO } from "@/lib/constants";
 import { PageHeader } from "@/components/dashboard/page-header";
-import { LessonCard } from "@/components/dashboard/lesson-card";
+import { JoinPanel, LessonCard } from "@/components/dashboard/lesson-card";
 import { TutorCard } from "@/components/dashboard/tutor-card";
 import { CauseCard } from "@/components/site/sections";
 import { causeReady } from "@/lib/cause";
 import { Notice } from "@/components/ui/notice";
-import { Empty } from "@/components/ui/empty";
 import { LinkButton } from "@/components/ui/button";
 import { greeting } from "./greeting";
-import { SetupSteps, type SetupStep } from "@/components/dashboard/setup-steps";
+import type { SetupStep } from "@/components/dashboard/setup-steps";
+import { NextStepCard } from "@/components/dashboard/next-step";
+import { FreeTimesForm } from "@/components/dashboard/next-step-forms";
+import { CheckFirst } from "@/components/dashboard/check-first";
+import { familyNextStep } from "@/lib/next-step";
 import { AnswerRequest } from "@/components/dashboard/answer-request";
 import { PushCard } from "@/components/dashboard/push-toggle";
 import { signRequestToken } from "@/lib/links";
@@ -81,11 +84,8 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         return { student: s, target, matches: picked.map((p) => ({ ...p, slots: slots.get(p.t.tutorId) ?? [] })), hasTutor: current.length > 0 };
       }),
   );
-  // Approved, with an instrument, and nobody to teach it yet: the program team is on it.
-  const waiting = selfMatching ? [] : students.filter((s) => s.consent && s.subjects.length && !offers.some((o) => o.student_id === s.id) && !teacherships.some((t) => t.student_id === s.id));
   const matched = teacherships.length > 0;
   const needsConsent = isStudent ? [] : students.filter((s) => !s.consent);
-  const awaitingParent = isStudent && students.some((s) => !s.consent);
   const deleteOn = formatDate(new Date(new Date(viewer.profile.created_at).getTime() + 14 * 86400000));
   const first = viewer.profile.full_name.split(" ")[0] || "there";
   // Each tutor a student works with, and the next lesson to suggest: the soonest open day, at their usual time if it's open.
@@ -147,62 +147,60 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
   const hadLesson = history.some((s) => ["completed", "confirmed", "verified"].includes(s.status));
   const steps: SetupStep[] = isStudent
     ? [
-        { label: "Make your music profile", detail: "Tell us your instrument and when you’re free.", done: students.some((s) => s.subjects.length), href: "/dashboard/students", cta: "Finish profile" },
+        { label: "Make your music profile", detail: "Tell us your instrument and when you’re free.", done: students.some((s) => s.subjects.length), href: "/dashboard/students" },
         { label: "Parent approves", detail: "Your parent opens the email we sent and taps one button.", done: verified },
         ...(selfMatching
-          ? [{ label: "Request a lesson", detail: "Pick a tutor you like and ask for a time.", done: requested, href: "/dashboard/tutors", cta: "Find tutors" }]
+          ? [{ label: "Request a lesson", detail: "Pick a tutor you like and ask for a time.", done: requested, href: "/dashboard/tutors" }]
           : [
-              { label: "Get your tutor", detail: "Say yes when a tutor asks to teach you, or the program team matches you. You’ll get an email.", done: matched || requested, ...(offers.length ? { href: "#requests", cta: "Answer" } : matched ? { href: "/dashboard/tutors" } : {}) },
-              { label: "Book a lesson", detail: "Open your tutor and tap a time that works.", done: requested, ...(matched ? { href: "/dashboard/tutors", cta: "Pick a time" } : {}) },
+              { label: "Get your tutor", detail: "Say yes when a tutor asks to teach you, or the program team matches you. You’ll get an email.", done: matched || requested, ...(offers.length ? { href: "#requests" } : matched ? { href: "/dashboard/tutors" } : {}) },
+              { label: "Book a lesson", detail: "Open your tutor and tap a time that works.", done: requested, ...(matched ? { href: "/dashboard/tutors" } : {}) },
             ]),
-        { label: "Have your first lesson", detail: "Join from Lessons when it’s time. Afterward, we’ll ask you here if your tutor was there.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
+        { label: "Have your first lesson", detail: "Join from Lessons when it’s time. Afterward, we’ll ask you here if your tutor was there.", done: hadLesson, href: "/dashboard/lessons" },
       ]
     : [
-        { label: "Add your student", detail: "Their grade, instrument and level.", done: students.length > 0, href: "/dashboard/students/new", cta: "Add a student" },
-        { label: "Approve lessons", detail: "Read the short list and tap once. Lessons can’t be booked until you do.", done: consented, href: "/dashboard/students", cta: "Approve" },
+        { label: "Add your student", detail: "Their grade, instrument and level.", done: students.length > 0, href: "/dashboard/students/new" },
+        { label: "Approve lessons", detail: "Read the short list and tap once. Lessons can’t be booked until you do.", done: consented, href: "/dashboard/students" },
         ...(selfMatching
-          ? [{ label: "Request a lesson", detail: "Open a matched tutor and pick a time — they’re emailed right away.", done: requested, href: "/dashboard/tutors", cta: "Find tutors" }]
+          ? [{ label: "Request a lesson", detail: "Open a matched tutor and pick a time — they’re emailed right away.", done: requested, href: "/dashboard/tutors" }]
           : [
-              { label: "Get a tutor", detail: "Say yes when a tutor asks to teach your student, or the program team matches them. You’ll get an email.", done: matched || requested, ...(offers.length ? { href: "#requests", cta: "Answer" } : matched ? { href: "/dashboard/tutors" } : {}) },
-              { label: "Book a lesson", detail: "Open the tutor and tap a time. They’re emailed right away.", done: requested, ...(matched ? { href: "/dashboard/tutors", cta: "Pick a time" } : {}) },
+              { label: "Get a tutor", detail: "Say yes when a tutor asks to teach your student, or the program team matches them. You’ll get an email.", done: matched || requested, ...(offers.length ? { href: "#requests" } : matched ? { href: "/dashboard/tutors" } : {}) },
+              { label: "Book a lesson", detail: "Open the tutor and tap a time. They’re emailed right away.", done: requested, ...(matched ? { href: "/dashboard/tutors" } : {}) },
             ]),
-        { label: "First lesson", detail: "After the lesson, the site asks whether the tutor was there — your answer is how their hours count.", done: hadLesson, href: "/dashboard/lessons", cta: "See lessons" },
+        { label: "First lesson", detail: "After the lesson, the site asks whether the tutor was there — your answer is how their hours count.", done: hadLesson, href: "/dashboard/lessons" },
       ];
 
-  const setupSteps = <SetupSteps title={isStudent ? "Getting started" : "Getting your student started"} steps={steps} />;
+  const step = familyNextStep({
+    isStudent,
+    students: students.map((x) => ({ id: x.id, name: x.first_name, hasInstrument: x.subjects.length > 0, approved: x.consentActive, hasTimes: x.availability.length > 0 })),
+    offers: offers.map((o) => o.tutor_name.split(" ")[0]),
+    matched,
+    selfMatching,
+    action,
+    upcoming,
+    book: nudge && due && !due.ahead ? nudge : null,
+  });
+  // Answered right in the card above, so it isn't listed a second time.
+  const attention = action.filter((x) => x.id !== step?.lessonId);
 
   return (
     <>
       <PageHeader eyebrow={greeting()} title={`Hi, ${first}`} description={isStudent ? "Everything you need is on this page." : "Everything about lessons is on this page."} />
 
-      {welcome && (
-        <Notice tone="success" className="mb-6" title="You’re all set up!">
-          {!selfMatching
-            ? `Your profile is ready. ${awaitingParent ? "Once your parent approves, the" : "The"} program team will match ${isStudent ? "you" : "your student"} with a tutor and email you.`
-            : awaitingParent
-            ? "Your profile is ready. Below are tutors who match you best — you can request a lesson as soon as your parent approves."
-            : "Your profile is ready. Below are your best tutor matches."}
-        </Notice>
+      {welcome && <Notice tone="success" className="mb-6" title="You’re all signed up!">From here on, this page always tells you what to do next.</Notice>}
+
+      {step && (
+        <NextStepCard step={step} steps={steps} when={step.key === "book" ? nudge?.when : null} badge={step.key === "book" && start === "book" && <CheckFirst />}>
+          {step.key === "parent" && <GuardianStatus guardian={guardian} deleteOn={deleteOn} />}
+          {step.key === "times" && <FreeTimesForm key={step.studentId} studentId={step.studentId} />}
+          {step.key === "join" && <JoinPanel sessionId={step.lessonId!} isTutor={false} studentName="" />}
+        </NextStepCard>
       )}
 
-      {awaitingParent && <GuardianStatus guardian={guardian} deleteOn={deleteOn} />}
-
-      {/* Nobody to book with yet: what to do next comes before everything else. */}
-      {!matched && !selfMatching && setupSteps}
-
       <HomeStart
-        canBook={matched || selfMatching}
+        canBook={(matched || selfMatching) && step?.key !== "book" && step?.key !== "find"}
         nudge={nudge}
         first={start === "book"}
-        detail={
-          !matched
-            ? selfMatching
-              ? "Pick a tutor and a time. We email them right away."
-              : "This opens as soon as there’s a tutor to book with."
-            : tutors.length === 1
-              ? `Tap one of ${tutors[0].name.split(" ")[0]}’s open times, and we email them right away.`
-              : "Pick a tutor, then tap a time. We email them right away."
-        }
+        detail={tutors.length === 1 ? `Tap one of ${tutors[0].name.split(" ")[0]}’s open times, and we email them right away.` : "Pick a tutor, then tap a time. We email them right away."}
         tiles={[
           { href: "/dashboard/lessons", label: "Lessons", hint: action.length ? "Waiting for your answer" : "Booked and past", icon: CalendarDays, badge: action.length },
           { href: "/dashboard/messages", label: "Messages", hint: "Talk with your tutor", icon: MessageCircle, badge: unread, first: start === "messages" },
@@ -210,14 +208,6 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
           { href: "/dashboard/students", label: isStudent ? "My music profile" : "Students & consent", hint: isStudent ? "Instruments and free times" : "Details and approval", icon: UserRound },
         ]}
       />
-
-      {waiting.length > 0 && (
-        <Notice tone="info" className="mb-6" title={isStudent ? "We’re finding you a tutor" : `We’re finding ${waiting.map((s) => s.first_name).join(" and ")} a tutor`}>
-          {config?.tutor_requests
-            ? `Tutors who play ${isStudent ? "your" : "the same"} instrument can ask to teach ${isStudent ? "you" : "them"}, and the program team can match you too. You’ll get an email either way.`
-            : `The program team picks someone who teaches ${isStudent ? "your" : "the same"} instrument and has room. You’ll get an email as soon as you’re matched.`}
-        </Notice>
-      )}
 
       {offers.length > 0 && (
         <section id="requests" className="mb-10 scroll-mt-20" aria-labelledby="requests-title">
@@ -256,7 +246,8 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         </section>
       )}
 
-      {needsConsent.length > 0 && (
+      {/* One child is ready and another isn’t: the card above is about the one who is. */}
+      {needsConsent.length > 0 && step?.key !== "consent" && (
         <Notice
           tone="warning"
           className="mb-6"
@@ -267,7 +258,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         </Notice>
       )}
 
-      {action.length > 0 && (
+      {attention.length > 0 && (
         <section className="mb-10">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -278,7 +269,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
             </Link>
           </div>
           <div className="grid gap-4">
-            {action.slice(0, 3).map((s) => (
+            {attention.slice(0, 3).map((s) => (
               <LessonCard key={s.id} s={s} />
             ))}
           </div>
@@ -287,8 +278,6 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
 
       {(selfMatching || matched || upcoming.length > 0) && <NextLessonSection upcoming={upcoming} isStudent={isStudent} />}
       <YourTutors tutors={tutors} isStudent={isStudent} multipleStudents={students.length > 1} />
-
-      {(matched || selfMatching) && setupSteps}
 
       {selfMatching && students.filter((s) => s.subjects.length && s.consent).slice(0, 1).map((s) => <BetterMatches key={s.id} student={s} isStudent={isStudent} />)}
 
@@ -306,12 +295,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
         </section>
       )}
 
-      {students.length === 0 ? (
-        <Empty icon={<Sparkles className="size-5" />} title="Add your student" action={<LinkButton href="/dashboard/students/new">Add a student</LinkButton>}>
-          {selfMatching ? "Tell us about your middle schooler to see their tutor matches." : "Tell us about your middle schooler, and we’ll match them with a tutor."}
-        </Empty>
-      ) : (
-        matchSets.filter((x) => x.matches.length || !x.hasTutor).map(({ student, target, matches, hasTutor }) => (
+      {matchSets.filter((x) => x.matches.length || !x.hasTutor).map(({ student, target, matches, hasTutor }) => (
           <section key={student.id} className="mb-10">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -339,8 +323,7 @@ export async function FamilyHome({ viewer, welcome }: { viewer: Viewer; welcome?
               </Notice>
             )}
           </section>
-        ))
-      )}
+        ))}
 
       <UpdatesPreview items={updates} />
 

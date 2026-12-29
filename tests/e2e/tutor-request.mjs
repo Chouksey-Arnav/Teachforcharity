@@ -74,10 +74,11 @@ try {
   await fits(tut, "tutor home");
   await accessible(tut, "tutor home");
   await shot(tut, "request-01-tutor-home");
+  await tut.locator("#next-step summary").click();
   await tut.getByRole("listitem").getByRole("link", { name: /First lesson/ }).click();
   await tut.waitForURL("**/dashboard/lessons");
   await tut.goto(`${BASE}/dashboard`);
-  await tut.getByRole("listitem").getByRole("link", { name: /Get a student/ }).first().click();
+  await tut.locator("#next-step").getByRole("link", { name: "See students" }).click();
   await tut.waitForURL("**/dashboard/find-students");
   step("the tutor's Home steps are links: First lesson and Get a student open their pages");
 

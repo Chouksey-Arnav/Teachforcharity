@@ -1,5 +1,5 @@
 // Reusable user journeys for the browser tests.
-import { BASE, PW, codeIn, login, shot, sql, waitForEmail } from "./common.mjs";
+import { BASE, PW, codeIn, expect, login, shot, sql, waitForEmail } from "./common.mjs";
 
 /** Walks a tutor account (already created by setup.sql) through onboarding. */
 export async function tutorOnboard(b, email, { instrumentQuery, instrumentName, levels, school, meet, guardian, name, shots = false, ownAlias }) {
@@ -28,20 +28,28 @@ export async function tutorOnboard(b, email, { instrumentQuery, instrumentName, 
   if (shots) await shot(page, "tutor-agreement");
   await page.getByRole("button", { name: /Agree & ask my parent/ }).click();
   try {
-    await page.getByText("You’re all set up!").waitFor({ timeout: 20000 });
+    await page.getByText("You’re all signed up!").waitFor({ timeout: 20000 });
   } catch (e) {
     await shot(page, `tutor-onboard-failed-${email.split("@")[0]}`);
     throw e;
   }
   if (shots) await shot(page, "tutor-done", false);
 
-  // Finish setup from the dashboard: the checklist leads to free times, then the Meet link.
+  // Finish setup right on Home: free times in one tap, then the Meet link takes its place.
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("link", { name: "Add free times" }).click();
-  await page.waitForURL("**/dashboard/profile**");
+  const next = page.locator("#next-step");
+  await next.getByRole("heading", { name: "Add the times you’re free" }).waitFor();
+  await next.getByRole("button", { name: "Weekday evenings" }).click();
+  await next.getByRole("button", { name: "Save my times" }).click();
+  await next.getByRole("heading", { name: "Add your Google Meet link" }).waitFor();
+  await page.goto(`${BASE}/dashboard/messages`);
+  await page.getByRole("link", { name: /Do this next: Add your Google Meet link/ }).click();
+  // Google's share button copies a whole sentence, not just the link.
+  await next.getByLabel("Meet link").fill(`To join the video meeting, click this link: ${meet}`);
+  await next.getByRole("button", { name: "Save my link" }).click();
+  await next.getByRole("heading", { name: "Add your Google Meet link" }).waitFor({ state: "hidden" });
+  await page.goto(`${BASE}/dashboard/profile`);
   const card = (id) => page.locator(id);
-  await card("#free-times").getByRole("button", { name: /Thursday evening/ }).click();
-  await card("#free-times").getByRole("button", { name: "+ Weekday evenings" }).click();
   await card("#free-times").getByRole("button", { name: /Saturday morning/ }).click();
   await card("#free-times").getByRole("button", { name: /Save/ }).click();
   await card("#free-times").getByText("Saved").waitFor();
@@ -52,11 +60,7 @@ export async function tutorOnboard(b, email, { instrumentQuery, instrumentName, 
   await card("#teaching").getByRole("button", { name: "3", exact: true }).click();
   await card("#teaching").getByRole("button", { name: /Save/ }).click();
   await card("#teaching").getByText("Saved").waitFor();
-  await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("link", { name: "Add Meet link" }).click();
-  await page.getByLabel("Meet link").fill(meet);
-  await card("#meet").getByRole("button", { name: /Save/ }).click();
-  await card("#meet").getByText("Saved").waitFor();
+  expect((await card("#meet").getByLabel("Meet link").inputValue()).endsWith(meet.split("/").pop()), "the Meet link saved on Home isn't in Profile");
   await ctx.close();
 }
 

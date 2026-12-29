@@ -35,7 +35,7 @@ try {
   // ---------- The family, on a phone ----------
   const { ctx: fctx, page: fam } = await login(b, mom, PHONE);
   await fam.goto(`${BASE}/dashboard`);
-  const start = fam.locator("section[aria-labelledby=home-start]");
+  const start = fam.locator("#next-step");
   await start.getByRole("heading", { name: "Leo just did their first lesson!" }).waitFor();
   await start.getByText("Let’s get the second one booked now.").waitFor();
   expect((await start.getByText("Check here first").count()) === 1, "the booking card isn't marked");
