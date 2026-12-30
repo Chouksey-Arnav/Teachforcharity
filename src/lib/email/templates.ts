@@ -712,6 +712,18 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
       });
     }
 
+    // Admin alert: someone answered the program's message. The text stays on the site.
+    case "staff_reply": {
+      const role = { tutor: "tutor", student: "student", parent: "parent" }[str(p.audience)];
+      const who = `${str(p.sender_first) || "Someone"}${role ? ` (${role})` : ""}`;
+      return make(`${who} answered your message`, {
+        heading: "You have an answer",
+        paragraphs: [`${esc(who)} answered in Messages.`],
+        cta: { label: "Read and reply", href: link(p.staff_thread_id ? `/admin/communications/${encodeURIComponent(str(p.staff_thread_id))}` : "/admin/communications") },
+        note: "Message details are only shown on the site.",
+      });
+    }
+
     case "weekly_digest": {
       type Past = { when: string; subject: string; tutor: string; status: string; practice?: string | null };
       type Next = { when: string; subject: string; tutor: string };

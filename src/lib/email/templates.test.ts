@@ -276,6 +276,14 @@ describe("renderEmail", () => {
     expect(r.html).toContain("/admin/inbox");
   });
 
+  it("tells an admin who answered, without the answer", () => {
+    const r = renderEmail("staff_reply", { sender_first: "Maya", audience: "tutor", staff_thread_id: "th-9", body: "secret text" })!;
+    expect(r.subject).toBe("Maya (tutor) answered your message");
+    expect(r.html).toContain("/admin/communications/th-9");
+    expect(r.html).not.toContain("secret text");
+    expect(renderEmail("staff_reply", { sender_first: "<b>x</b>" })!.html).not.toContain("<b>x</b>");
+  });
+
   it("returns null for unknown templates so the worker can mark them failed", () => {
     expect(renderEmail("nope", base)).toBeNull();
   });

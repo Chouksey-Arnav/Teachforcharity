@@ -20,6 +20,7 @@ The migrations in `migrations/` are the source of truth for the production proje
 - `20261223015500_overview_open_spots` — in the overview, an instrument is covered only when a tutor has an open spot, and only needs a tutor when a student is waiting for one
 - `20261228000100_admin_matching` — the admin matches students with tutors (`/admin/match`); families and tutors can't find each other themselves, and program messages reach tutors too. The matching algorithm (`src/lib/matching/`) and its pages are kept but off. To turn them back on: `update public.app_settings set self_matching = true;`. Covered by `tests/v17_admin_matching_test.sql`
 - `20270104000100_admin_messages_everyone` — the admin can write to every person one at a time: parents with an account even before their child is approved, and parents without one (a tutor’s, or a student account’s) by email, in a conversation (`to_guardian`) the child can never see. `admin_comms_people()` lists everyone. Covered by `tests/v25_admin_messages_everyone_test.sql`
+- `20270105000100_reply_alerts` — when someone answers the program, every admin is emailed that there’s an answer (`staff_reply`: who, never the text; at most one per conversation every 10 minutes). Run it after the site that has the email is live. Covered by `tests/v26_reply_alerts_test.sql`
 
 ## Seeing everything in one place
 
