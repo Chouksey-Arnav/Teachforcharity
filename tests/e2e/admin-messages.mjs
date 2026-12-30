@@ -55,6 +55,10 @@ try {
   await tut.getByRole("log").getByText("Doing it tonight!").waitFor();
   await noSideScroll(tut, "sign-up page with a message");
   await shot(tut, "messages-01-tutor-signup");
+  const alert = await waitForEmail("e2e-admin@tfac-e2e.test", /^Maya \(tutor\) answered your message$/);
+  expect(!alert.text.includes("Doing it tonight"), "the answer is quoted in the admin's alert");
+  const thread = await sql("select t.id from public.admin_communication_threads t join public.profiles p on p.id = t.family_id where p.email = 'e2e-tutor@tfac-e2e.test' and not t.to_guardian");
+  expect(alert.text.includes(`/admin/communications/${thread}`), "the admin's alert doesn't open the conversation");
   await page.getByRole("link", { name: /Maya Rodriguez.*New.*Doing it tonight!/ }).waitFor({ timeout: 10000 });
   await shot(page, "messages-02-admin-live");
   await page.getByRole("link", { name: /Maya Rodriguez.*Doing it tonight!/ }).click();

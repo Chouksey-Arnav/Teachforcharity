@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { toActionError, type ActionState } from "@/lib/errors";
 import { MESSAGE_MAX, messageViolation } from "@/lib/moderation";
 import { kickSafetyScan } from "@/lib/safety/scanner";
+import { kickEmails } from "@/lib/email/kick";
 
 const uuid = z.string().uuid();
 
@@ -23,6 +24,7 @@ export async function replyFamilyCommunication(threadId: string, text: string): 
   if (error) return { ok: false, error: toActionError(error) };
   if (!data) return { ok: false, error: { message: `Not sent. For everyone’s safety, messages can’t include ${messageViolation(body, "family") ?? "restricted content"}.` } };
   kickSafetyScan();
+  kickEmails();
   revalidatePath("/dashboard/messages");
   return { ok: true };
 }
