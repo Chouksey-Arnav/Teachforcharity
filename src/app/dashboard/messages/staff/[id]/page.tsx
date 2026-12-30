@@ -4,8 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireViewer } from "@/lib/viewer";
-import { formatWhen } from "@/lib/time";
 import { PANE } from "../../[id]/pane";
+import { StaffMessages } from "./messages";
 import { Reply } from "./reply";
 
 export default async function StaffConversation({ params }: { params: Promise<{ id: string }> }) {
@@ -27,14 +27,7 @@ export default async function StaffConversation({ params }: { params: Promise<{ 
       </header>
       <div role="log" aria-label="Messages from Teach for a Cause" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto bg-paper/50 p-4">
         <p className="mb-4 text-center text-xs text-muted">This conversation is separate from your lesson messages. Please keep contact on Teach for a Cause.</p>
-        <div className="mx-auto max-w-2xl space-y-3">
-          {messages.map((message) => <div key={message.id} className={`flex ${message.sender_side === "family" ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[85%] rounded-2xl px-4 py-2 ${message.sender_side === "family" ? "bg-pine-700 text-white" : "bg-card text-ink ring-1 ring-line"}`}>
-              <p className="text-xs font-semibold">{message.sender_name}</p><p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>
-              <p className="mt-1 text-xs opacity-70">{formatWhen(message.created_at)}</p>
-            </div>
-          </div>)}
-        </div>
+        <StaffMessages messages={messages} />
       </div>
       <Reply threadId={id} />
     </div>

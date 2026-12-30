@@ -153,6 +153,7 @@ export type Database = {
           family_read_at: string | null
           id: string
           student_id: string | null
+          to_guardian: boolean
         }
         Insert: {
           admin_read_at?: string | null
@@ -161,6 +162,7 @@ export type Database = {
           family_read_at?: string | null
           id?: string
           student_id?: string | null
+          to_guardian?: boolean
         }
         Update: {
           admin_read_at?: string | null
@@ -169,6 +171,7 @@ export type Database = {
           family_read_at?: string | null
           id?: string
           student_id?: string | null
+          to_guardian?: boolean
         }
         Relationships: [
           {
@@ -2393,7 +2396,11 @@ export type Database = {
       admin_unmatch: { Args: { p_id: string; p_reason: string }; Returns: number }
       admin_comms_threads: {
         Args: { p_limit?: number; p_offset?: number }
-        Returns: { thread_id: string; student_id: string | null; student_name: string | null; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; total_count: number }[]
+        Returns: { thread_id: string; student_id: string | null; student_name: string | null; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; total_count: number; audience: string }[]
+      }
+      admin_comms_people: {
+        Args: never
+        Returns: { grp: string; audience: string; id: string; name: string; about: string | null; email: string; can_message: boolean }[]
       }
       admin_comms_student_threads: {
         Args: { p_students: string[] }
@@ -2401,7 +2408,7 @@ export type Database = {
       }
       admin_comms_thread: {
         Args: { p_thread: string }
-        Returns: { thread_id: string; student_id: string | null; student_name: string | null; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; can_reply: boolean }[]
+        Returns: { thread_id: string; student_id: string | null; student_name: string | null; family_name: string; last_message_at: string; last_body: string; unread_admin: boolean; can_reply: boolean; audience: string; contact: string | null }[]
       }
       guardian_comms: {
         Args: { p_token: string }

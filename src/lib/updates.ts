@@ -88,10 +88,11 @@ export function describeUpdate(row: UpdateRow, viewer: Viewer): UpdateView {
     case "message": {
       const sender = s(p.sender_name) || (viewer.role === "tutor" ? "A family" : "Your tutor");
       const k = Math.max(1, row.count);
+      const staff = p.staff === true;
       return {
         title: k > 1 ? `${sender} sent you ${k} messages` : `${sender} sent you a message`,
-        detail: row.preview ? `“${row.preview}”` : `About ${viewer.isStudent && viewer.role !== "tutor" ? "your" : `${student}’s`} lessons`,
-        href: id(p.thread_id) ? `/dashboard/messages/${id(p.thread_id)}` : "/dashboard/messages",
+        detail: staff ? (s(p.student_name) && !viewer.isStudent ? `About ${student}` : "From the program team") : row.preview ? `“${row.preview}”` : `About ${viewer.isStudent && viewer.role !== "tutor" ? "your" : `${student}’s`} lessons`,
+        href: staff && id(p.staff_thread_id) ? `/dashboard/messages/staff/${id(p.staff_thread_id)}` : id(p.thread_id) ? `/dashboard/messages/${id(p.thread_id)}` : "/dashboard/messages",
         cta: "Read",
         icon: "message",
         tone: "neutral",

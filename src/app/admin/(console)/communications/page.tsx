@@ -5,37 +5,42 @@ import { CommunicationsCompose } from "@/components/admin/communications-compose
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { getBoard } from "@/lib/admin/board";
-import { communicationsDb } from "./data";
+import { byEmail, communicationsDb, withLabel, type Person } from "./data";
 
 export const metadata: Metadata = { title: "Messages" };
 const PAGE_SIZE = 50;
 
-/** Write to a family, a tutor or everyone, and read what they answered. */
+const choice = (p: Person) => ({ value: `${p.audience}:${p.id}`, label: `${p.name || p.email}${byEmail(p.audience) ? ` (${p.about || "their child"}’s parent)` : p.about ? ` (${p.about})` : ""}` });
+const list = (people: Person[]) => people.map(choice).sort((a, b) => a.label.localeCompare(b.label));
+
+/** Write to a tutor, a student, a parent or everyone, and read what they answered. */
 export default async function CommunicationsPage({ searchParams }: PageProps<"/admin/communications">) {
   const sp = await searchParams;
   const n = Number(sp.page);
   const page = Number.isSafeInteger(n) && n > 0 && n < 10_000 ? n : 1;
   const db = await communicationsDb();
-  const [board, threads] = await Promise.all([getBoard(), db.threads(PAGE_SIZE, (page - 1) * PAGE_SIZE)]);
-  const choices = {
-    families: (board?.students ?? []).filter((s) => s.can_message).map((s) => ({ value: `family:${s.id}`, label: `${s.family_name || s.family_email} (${s.name})` })).sort((a, b) => a.label.localeCompare(b.label)),
-    tutors: (board?.tutors ?? []).map((t) => ({ value: `tutor:${t.id}`, label: t.name || t.email })),
-  };
+  const [everybody, threads] = await Promise.all([db.people(), db.threads(PAGE_SIZE, (page - 1) * PAGE_SIZE)]);
+  const people = (everybody.data ?? []).filter((p) => p.can_message);
+  const groups = [
+    { label: "Tutors", options: list(people.filter((p) => p.grp === "tutors")) },
+    { label: "Students", options: list(people.filter((p) => p.grp === "students")) },
+    { label: "Parents", options: list(people.filter((p) => p.grp === "parents" && !byEmail(p.audience))) },
+    { label: "Parents without an account (by email)", options: list(people.filter((p) => byEmail(p.audience))) },
+  ].filter((g) => g.options.length);
   const asked = typeof sp.to === "string" ? sp.to : "";
-  const initial = [...choices.families, ...choices.tutors].some((c) => c.value === asked) ? asked : "";
-  const unreachable = (board?.students ?? []).filter((s) => !s.can_message).length;
+  const initial = groups.some((g) => g.options.some((c) => c.value === asked)) ? asked : "";
+  const unreachable = (everybody.data ?? []).length - people.length;
   const rows = threads.data ?? [];
   const pages = Math.ceil(Number(rows[0]?.total_count ?? 0) / PAGE_SIZE);
 
   return (
-    <AdminPage title="Messages" description="Write to families and tutors, and read their answers.">
+    <AdminPage title="Messages" description="Write to any tutor, student or parent, and read their answers.">
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Panel title="New message">
-          {board ? <CommunicationsCompose key={initial} choices={choices} initial={initial} /> : <Notice tone="danger">Couldn’t load the list of people. Refresh the page to try again.</Notice>}
+          {everybody.data ? <CommunicationsCompose key={initial} groups={groups} families={people.filter((p) => p.audience === "family").length} tutors={people.filter((p) => p.audience === "tutor").length} initial={initial} /> : <Notice tone="danger">Couldn’t load the list of people. Refresh the page to try again.</Notice>}
           {unreachable > 0 && (
             <p className="mt-3 text-[12.5px] text-muted">
-              {unreachable} student{unreachable === 1 ? " isn’t" : "s aren’t"} listed because a parent hasn’t approved yet.
+              {unreachable} student{unreachable === 1 ? " isn’t" : "s aren’t"} listed because a parent hasn’t approved yet. You can write to the parent.
             </p>
           )}
         </Panel>
@@ -52,7 +57,7 @@ export default async function CommunicationsPage({ searchParams }: PageProps<"/a
                     <span className="flex items-center justify-between gap-3">
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate font-semibold">{t.family_name || "Unnamed"}</span>
-                        <span className="shrink-0 text-muted">{t.student_id ? `about ${t.student_name}` : "Tutor"}</span>
+                        <span className="truncate text-muted">{withLabel(t)}</span>
                         {t.unread_admin && <Badge tone="brass" dot>New</Badge>}
                       </span>
                       <span className="shrink-0 text-xs text-muted">{ago(t.last_message_at)}</span>

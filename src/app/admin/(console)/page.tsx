@@ -72,7 +72,7 @@ export default async function AdminOverview() {
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <BigStep href="/admin/match#match" icon={<Link2 />} title="Match students" n={todo.waiting} label={todo.waiting ? `waiting for a tutor${todo.match ? ` · ${todo.match} can be matched now` : ""}` : "Nobody is waiting"} />
         <BigStep href="/admin/match#approve" icon={<BadgeCheck />} title="Approve tutors" n={todo.approve} label={todo.approve ? "ready for your approval" : todo.unapproved ? `${todo.unapproved} still finishing sign-up` : "Nobody is waiting"} />
-        <BigStep href="/admin/communications" icon={<MessageSquare />} title="Messages" n={todo.unread} label={todo.unread ? "unread" : "Write to families and tutors"} />
+        <BigStep href="/admin/communications" icon={<MessageSquare />} title="Messages" n={todo.unread} label={todo.unread ? "unread" : "Write to tutors, students and parents"} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

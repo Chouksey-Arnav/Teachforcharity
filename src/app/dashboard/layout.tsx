@@ -39,7 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   let setup: NextStep | null = null;
   if (viewer.role === "family" || viewer.role === "tutor") {
     // After a lesson: families are asked "was the tutor there?" on their next visit; tutors see the answer.
-    const [actions, threads, checkIns, updates, fromPeople, pairs] = await Promise.all([
+    const [actions, threads, checkIns, updates, fromPeople, pairs, program] = await Promise.all([
       supabase.rpc("my_sessions", { p_scope: "action", p_limit: 100 }),
       supabase.rpc("my_threads"),
       viewer.role === "family" ? supabase.rpc("my_attendance_prompts") : supabase.rpc("my_attendance_verdicts"),
@@ -47,12 +47,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
       getUnreadFromPeople(),
       // A tutor who is paused has nobody to book.
       viewer.role === "tutor" && viewer.tutor?.status !== "active" ? [] : getBookPairs(viewer.role, viewer.id, viewer.role === "tutor" ? viewer.profile.full_name.split(" ")[0] || "there" : ""),
+      supabase.rpc("family_comms_threads"),
     ]);
     if (viewer.role === "family") prompts = (checkIns.data ?? []) as AttendancePrompt[];
     else verdicts = (checkIns.data ?? []) as AttendanceVerdict[];
     // A pending weekly request is one thing to answer, not one per week.
     counts.action = collapsePendingSeries((actions.data ?? []) as MySession[]).length;
-    counts.unread = (threads.data ?? []).filter((t) => t.unread).length;
+    counts.unread = [...(threads.data ?? []), ...(program.data ?? [])].filter((t) => t.unread).length;
     counts.updates = updates.count ?? 0;
     // Someone they can book with means setup is done, so most visits skip the extra query.
     if (viewer.role === "tutor" && viewer.tutor) {

@@ -16,7 +16,7 @@ type Item = { href: string; label: string; icon: typeof House; exact?: boolean; 
 const EVERYDAY: Item[] = [
   { href: "/admin", label: "Home", icon: House, exact: true, hint: "What needs you right now" },
   { href: "/admin/match", label: "Match & approve", icon: Link2, badge: "match", hint: "Give students a tutor, and approve tutors" },
-  { href: "/admin/communications", label: "Messages", icon: MessageSquare, badge: "unread", hint: "Write to families and tutors" },
+  { href: "/admin/communications", label: "Messages", icon: MessageSquare, badge: "unread", hint: "Write to tutors, students and parents" },
   { href: "/admin/people", label: "People", icon: Users, hint: "Students, parents, tutors, reviewers" },
 ];
 const MORE: { label: string; items: Item[] }[] = [

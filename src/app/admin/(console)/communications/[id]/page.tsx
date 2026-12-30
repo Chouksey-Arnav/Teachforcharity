@@ -7,7 +7,7 @@ import { CommunicationsCompose } from "@/components/admin/communications-compose
 import { CommunicationsRead } from "@/components/admin/communications-read";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/cn";
-import { communicationsDb } from "../data";
+import { byEmail, communicationsDb, withLabel } from "../data";
 
 export const metadata: Metadata = { title: "Conversation" };
 
@@ -27,7 +27,7 @@ export default async function CommunicationThreadPage({ params }: PageProps<"/ad
       {failed ? (
         <Notice tone="danger">Couldn’t load this conversation. Refresh the page to try again.</Notice>
       ) : (
-        <AdminPage title={thread.family_name || "Conversation"} description={thread.student_id ? `Family account, about ${thread.student_name}` : "Tutor"}>
+        <AdminPage title={thread.family_name || "Conversation"} description={[withLabel(thread).replace(/^a/, "A"), byEmail(thread.audience) && thread.contact].filter(Boolean).join(" · ")}>
           {thread.unread_admin && <CommunicationsRead threadId={id} />}
           <Panel>
             {messagesResult.data?.length ? (
@@ -48,9 +48,9 @@ export default async function CommunicationThreadPage({ params }: PageProps<"/ad
             )}
             <div className="mt-4 border-t border-line pt-4">
               {thread.can_reply ? (
-                <CommunicationsCompose to={`thread:${id}`} />
+                <CommunicationsCompose to={`thread:${id}`} email={byEmail(thread.audience)} tutor={thread.audience === "tutor"} />
               ) : (
-                <Notice tone="info">You can’t reply here right now: the account was removed, moved to another family, or a parent’s approval ended.</Notice>
+                <Notice tone="info">You can’t reply here right now: the account was removed, moved to another family, a parent’s approval ended, or there’s no parent email any more.</Notice>
               )}
             </div>
           </Panel>

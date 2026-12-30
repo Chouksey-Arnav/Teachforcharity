@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/brand/logo";
 import { signOut } from "@/app/actions/auth";
+import { ProgramMessages } from "./program-messages";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -15,7 +16,10 @@ export default function OnboardingLayout({ children }: { children: React.ReactNo
           </form>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-24 pt-8 sm:px-6 sm:pt-14">{children}</main>
+      <main className="mx-auto max-w-3xl px-4 pb-24 pt-8 sm:px-6 sm:pt-14">
+        <ProgramMessages />
+        {children}
+      </main>
     </div>
   );
 }
