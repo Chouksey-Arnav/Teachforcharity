@@ -73,6 +73,9 @@ describe("describeUpdate", () => {
   });
 
   it("never builds a link from untrusted ids", () => {
+    const staff = describeUpdate(row("message", { staff: true, sender_name: "Teach for a Cause", student_name: null, staff_thread_id: sid }), parent);
+    expect(staff.href).toBe(`/dashboard/messages/staff/${sid}`);
+    expect(staff.detail).toBe("From the program team");
     const v = describeUpdate(row("message", { thread_id: "../../evil.com" }), parent);
     expect(v.href).toBe("/dashboard/messages");
     expect(describeUpdate(row("session_booked", { session_id: "https://evil.com" }), parent).href).toBe("/dashboard/lessons");

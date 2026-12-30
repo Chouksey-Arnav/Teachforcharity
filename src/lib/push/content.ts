@@ -44,6 +44,13 @@ export function pushContent(template: string, p: Payload): PushContent | null {
         tag: "messages",
       };
     }
+    case "staff_message":
+      return {
+        title: "New message from Teach for a Cause",
+        body: "Tap to read and answer.",
+        url: uuid.test(s(p.staff_thread_id)) ? `/dashboard/messages/staff/${s(p.staff_thread_id)}` : "/dashboard/messages",
+        tag: "staff-messages",
+      };
     case "practice_assigned":
       return {
         title: `New practice from ${s(p.tutor_name) || "your tutor"}`,

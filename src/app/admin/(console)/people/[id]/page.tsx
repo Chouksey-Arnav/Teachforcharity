@@ -70,6 +70,15 @@ export default async function PersonPage({ params }: PageProps<"/admin/people/[i
               Message{d.students.length > 1 ? ` about ${s.first_name}` : ""}
             </LinkButton>
           ))}
+          {p.kind === "parent" && !d.students.some((s) => s.is_active && s.consent_ok) && (
+            <LinkButton href={`/admin/communications?to=parent:${p.id}`} size="sm" variant="secondary">Message</LinkButton>
+          )}
+          {t && t.status !== "removed" && t.guardian_email && (
+            <LinkButton href={`/admin/communications?to=tutor_parent:${p.id}`} size="sm" variant="secondary">Message parent</LinkButton>
+          )}
+          {p.kind === "student" && d.students.filter((s) => s.is_active && s.guardian).map((s) => (
+            <LinkButton key={s.id} href={`/admin/communications?to=student_parent:${s.id}`} size="sm" variant="secondary">Message parent</LinkButton>
+          ))}
           {t && parentStep({ status: t.status as "pending", parent_approved: Boolean(t.guardian_approved_at), parent_email: t.guardian_email }) === "remind" && <RemindParentButton tutorId={p.id} />}
           {t && <TutorActions tutorId={p.id} status={t.status} onboarded={Boolean(p.onboarded_at)} />}
           <EraseAccount userId={p.id} name={p.full_name || p.email} />

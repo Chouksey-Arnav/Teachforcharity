@@ -112,6 +112,12 @@ const sideOf = (p: P): AnswerSide | null => (p.role === "family" || p.role === "
 /** Said to the parent of a student with their own account, who gets the same question. */
 const firstAnswer = (p: P) => (p.guardian ? [`${esc(p.student_name)} was asked too. The first answer counts, and we tell the other one.`] : []);
 
+/** Where replies go, when the site has an inbox for them. */
+function replyInbox(): string | undefined {
+  const to = (process.env.EMAIL_REPLY_TO ?? "").trim();
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) ? to : undefined;
+}
+
 function make(subject: string, b: Omit<Block, "textLines"> & { textLines?: string[] }, attachments?: RenderedEmail["attachments"]): RenderedEmail {
   const textLines =
     b.textLines ?? b.paragraphs.map((p) => p.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"'));
@@ -366,6 +372,19 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
 
     // The program wrote to someone. The email says so without the text; only a tutor's own parent gets a copy of it.
     case "staff_message":
+      // To a parent without an account, so the email is the message. They answer by replying (when an inbox is set) or on the contact page.
+      if (p.direct) {
+        const inbox = replyInbox();
+        return {
+          ...make(`A message from ${SITE.name}`, {
+            heading: `A message from ${SITE.name}`,
+            paragraphs: [hi(p), `The ${SITE.name} team wrote to you as ${p.child_first ? `${esc(p.child_first)}’s` : "a"} parent:`, `“${esc(p.body).replace(/\n/g, "<br>")}”`],
+            cta: { label: "Answer us", href: link("/contact") },
+            note: inbox ? "You can also just reply to this email." : undefined,
+          }),
+          replyTo: inbox,
+        };
+      }
       if (p.guardian)
         return make(`A copy of our message to ${str(p.tutor_first)}`, {
           heading: `We wrote to ${str(p.tutor_first)}`,
@@ -1090,13 +1109,12 @@ function renderOutreach(p: P): RenderedEmail {
   </td></tr></table>
 </body></html>`;
   const text = [body, "", "--", ...footerLines, ...(unsub ? [`Unsubscribe: ${unsub}`] : [])].join("\n");
-  const replyTo = (process.env.EMAIL_REPLY_TO ?? "").trim();
   return {
     subject: test ? `[Test] ${subject}` : subject,
     html,
     text,
     // One-click unsubscribe (RFC 8058): mail apps show their own unsubscribe button.
     headers: token ? { "List-Unsubscribe": `<${link(`/api/unsubscribe?t=${encodeURIComponent(token)}`)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined,
-    replyTo: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(replyTo) ? replyTo : undefined,
+    replyTo: replyInbox(),
   };
 }

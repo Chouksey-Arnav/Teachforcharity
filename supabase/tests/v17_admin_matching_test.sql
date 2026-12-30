@@ -78,7 +78,7 @@ begin
       'select public.admin_message_send(''tutors'', null, ''hi'')'] loop
       if pg_temp.hint_of(q) <> 'FORBIDDEN' then raise exception 'FAIL non-admin allowed: %', q; end if;
     end loop;
-    if pg_temp.hint_of('select private.comms_deliver(null, null, null)') not like '42501%' then raise exception 'FAIL private helper callable'; end if;
+    if pg_temp.hint_of('select private.comms_deliver(null, null, null, false)') not like '42501%' then raise exception 'FAIL private helper callable'; end if;
   end loop;
   execute 'reset role';
   if has_function_privilege('anon', 'public.admin_match(uuid,uuid,uuid)', 'execute') then raise exception 'FAIL anon can call admin_match'; end if;

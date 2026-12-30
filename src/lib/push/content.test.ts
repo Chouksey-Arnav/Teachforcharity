@@ -18,6 +18,13 @@ describe("pushContent", () => {
     expect(r.url.startsWith("/dashboard/lessons")).toBe(true);
   });
 
+  it("a program message opens its conversation without its text, and never buzzes a child about their parent's", () => {
+    const c = pushContent("staff_message", { staff_thread_id: sid, body: "secret text" })!;
+    expect(c.url).toBe(`/dashboard/messages/staff/${sid}`);
+    expect(JSON.stringify(c)).not.toContain("secret text");
+    expect(pushContent("staff_message", { guardian: true, direct: true, body: "secret text" })).toBeNull();
+  });
+
   it("one notification per message bundle", () => {
     const c = pushContent("new_message", { sender_name: "Maya R.", total: 4, threads: [{}], thread_id: sid })!;
     expect(c.title).toBe("4 new messages from Maya R.");

@@ -115,6 +115,21 @@ describe("renderEmail", () => {
     expect(parent.html).toContain("Line one<br>&lt;script&gt;");
   });
 
+  it("a message to a parent without an account carries its text and a way to answer", () => {
+    const p = { recipient_first: "Gale", guardian: true, direct: true, child_first: "Maya", body: `Line one\n${evil}` };
+    vi.stubEnv("EMAIL_REPLY_TO", "");
+    const r = renderEmail("staff_message", p)!;
+    expect(r.subject).toBe("A message from Teach for a Cause");
+    expect(r.html).toContain("Line one<br>&lt;script&gt;");
+    expect(r.html).toContain("/contact");
+    expect(r.text).toContain("as Maya’s parent");
+    expect(r.replyTo).toBeUndefined();
+    expect(r.text).not.toContain("reply to this email");
+    vi.stubEnv("EMAIL_REPLY_TO", "hello@example.org");
+    expect(renderEmail("staff_message", p)!.replyTo).toBe("hello@example.org");
+    vi.unstubAllEnvs();
+  });
+
   it("a match the program ended doesn't blame the other person", () => {
     const r = renderEmail("teachership_ended", { ...base, by: "program", other_name: "Maya R.", student_name: "Leo", cancelled: 2, reason: "" })!;
     expect(r.text).toContain("The program team ended the match between Leo and Maya R.");

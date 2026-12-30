@@ -103,7 +103,8 @@ describe.skipIf(!LOCAL)("admin console lock and outreach (local stack)", { timeo
       expect(JSON.stringify(r)).not.toMatch(/email sign-up/i);
       expect(jar.has("tfac_admin")).toBe(false);
       const { missingAdminDbUpdates } = await import("@/lib/admin/setup");
-      expect((await missingAdminDbUpdates())?.map((u) => u.marker)).toEqual(["admin_gate_allowed"]);
+      // Without an admin's token the check can't see admin-only functions either, so only this one is certain.
+      expect((await missingAdminDbUpdates())?.map((u) => u.marker)).toContain("admin_gate_allowed");
     } finally {
       sql(`alter function public.admin_gate_allowed_hidden(text) rename to admin_gate_allowed`);
       await reload();

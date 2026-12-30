@@ -40,9 +40,10 @@ export async function remindTutorParent(tutorId: string): Promise<ActionState> {
   return error ? { ok: false, error: toActionError(error) } : done("Reminder sent to their parent.");
 }
 
-/** `to` is "families", "tutors", "family:<student id>", "tutor:<id>" or "thread:<id>". */
+/** `to` is "families", "tutors", "thread:<id>", or one person: "family:<student id>", "tutor:<id>", "parent:<account id>",
+ * and by email "tutor_parent:<tutor id>" or "student_parent:<student id>". */
 export async function sendProgramMessage(input: { to: string; body: string }): Promise<ActionState> {
-  const m = /^(?:(families|tutors)|(family|tutor|thread):([0-9a-f-]{36}))$/.exec(typeof input?.to === "string" ? input.to : "");
+  const m = /^(?:(families|tutors)|(family|tutor|parent|tutor_parent|student_parent|thread):([0-9a-f-]{36}))$/.exec(typeof input?.to === "string" ? input.to : "");
   if (!m) return bad("Choose who to message.");
   const body = typeof input.body === "string" ? input.body.trim() : "";
   if (!body || body.length > MESSAGE_MAX) return bad(`Write a message of up to ${MESSAGE_MAX} characters.`);

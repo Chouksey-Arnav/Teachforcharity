@@ -25,7 +25,7 @@ describe("admin setup checks", () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ paths: { "/rpc/admin_signin_promote": {} } }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const missing = await missingAdminDbUpdates();
-    expect(missing?.map((u) => u.marker)).toEqual(["admin_gate_allowed", "admin_outreach_test", "admin_match_board", "admin_data_checks"]);
+    expect(missing?.map((u) => u.marker)).toEqual(["admin_gate_allowed", "admin_outreach_test", "admin_match_board", "admin_data_checks", "admin_comms_people"]);
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe("https://example.supabase.co/rest/v1/");
   });
 
@@ -36,7 +36,7 @@ describe("admin setup checks", () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       const auth = new Headers(init?.headers).get("Authorization");
       // The server sees its own sign-in helpers; the admin sees the admin-only functions.
-      const paths = auth === "Bearer service-key" ? { "/rpc/admin_signin_promote": {}, "/rpc/admin_gate_allowed": {} } : { "/rpc/admin_outreach_test": {}, "/rpc/admin_match_board": {}, "/rpc/admin_data_checks": {} };
+      const paths = auth === "Bearer service-key" ? { "/rpc/admin_signin_promote": {}, "/rpc/admin_gate_allowed": {} } : { "/rpc/admin_outreach_test": {}, "/rpc/admin_match_board": {}, "/rpc/admin_data_checks": {}, "/rpc/admin_comms_people": {} };
       return new Response(JSON.stringify({ paths }), { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -49,6 +49,6 @@ describe("admin setup checks", () => {
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 500 })));
     expect(await missingAdminDbUpdates()).toBeNull();
-    expect(ADMIN_DB_UPDATES).toHaveLength(5);
+    expect(ADMIN_DB_UPDATES).toHaveLength(6);
   });
 });
