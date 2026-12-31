@@ -20,7 +20,7 @@ const REASONS = ["Teaches clarinet, the exact instrument", "Wants to teach devel
  */
 export function Previews() {
   return (
-    <div className="grid gap-10 lg:grid-cols-2 lg:gap-8">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-8">
       {/* Sample tutor profile: the header of /dashboard/tutors/[id]. */}
       <figure className="rv relative">
         <SampleTag>Sample profile · not a real tutor</SampleTag>

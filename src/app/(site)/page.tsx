@@ -16,7 +16,13 @@ import { JsonLd, webPageJsonLd } from "@/lib/seo/json-ld";
 import { DEFAULT_OG_IMAGE } from "@/lib/seo/meta";
 import { StatTiles, type StatTile } from "@/components/landing/stat-tiles";
 import { Cause, HoursChain, HowSteps, SafetyPoints } from "@/components/landing/sections";
+import { TiltWords } from "@/components/landing/tilt-words";
+import { Decode } from "@/components/landing/decode";
+import { HowScene } from "@/components/landing/how-scene";
+import { SoundRing } from "@/components/landing/sound-ring";
+import { CardFan } from "@/components/landing/card-fan";
 import s from "@/components/landing/landing.module.css";
+import m from "@/components/landing/motion.module.css";
 
 // The root layout deliberately sets no canonical, so a page that forgets its own can never claim to be the home page.
 export const metadata: Metadata = {
@@ -51,7 +57,7 @@ export default async function HomePage() {
       ) : (
         <section className={s.hero}>
           <div className={cn("lm-sky", s.heroPanel)}>
-            <svg className={s.staff} viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden>
+            <svg className={cn(s.staff, m.staffDraw)} viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden>
               {[60, 80, 100, 120, 140].map((y) => (
                 <path key={y} d={`M0 ${y} C 260 ${y - 34}, 520 ${y + 30}, 760 ${y} S 1080 ${y - 26}, 1200 ${y + 6}`} fill="none" stroke="currentColor" strokeWidth="1" />
               ))}
@@ -61,9 +67,7 @@ export default async function HomePage() {
                 <p className="lm-eyebrow animate-rise">
                   Volunteer-run<span className="max-[400px]:hidden"> · Online</span> · North Carolina
                 </p>
-                <h1 className={cn("lm-h1 animate-rise text-ink [animation-delay:60ms]", s.heroTitle)}>
-                  Free music lessons from someone who was <em>just in your seat.</em>
-                </h1>
+                <TiltWords className={cn("lm-h1 text-ink", s.heroTitle)} text="Free music lessons from someone who was" em="just in your seat." />
                 <p className={cn("lm-sub animate-rise [animation-delay:120ms]", s.lead)}>
                   High school band and orchestra players teach middle schoolers one-on-one over Google Meet — matched by instrument and level, with a
                   parent’s OK before anything happens.
@@ -87,23 +91,19 @@ export default async function HomePage() {
       <InstrumentFinder supply={supply} />
 
       {/* How it works */}
-      <section id="how" className={cn(s.sec, "scroll-mt-20")}>
-        <div className="lm-wrap">
-          <div className={s.head}>
-            <p className="lm-eyebrow rv">How it works</p>
-            <h2 className="lm-h2 rv rv-d1">
-              Tell us what you play. <em>Meet</em> who can teach it.
-            </h2>
-            <p className="lm-sub rv rv-d2">No auditions, no fees, no guesswork — a few quick questions, a parent’s yes, and a tutor who plays your instrument.</p>
-          </div>
-          <HowSteps />
-          <div className="rv mt-10 text-center">
-            <Link href="/how-it-works" className="text-[15px] font-semibold text-ink underline decoration-1 underline-offset-4">
-              The full details
-            </Link>
-          </div>
+      <HowScene>
+        <div className={cn(s.head, m.intro)}>
+          <p className="lm-eyebrow rv">How it works</p>
+          <h2 className="lm-h2 rv rv-d1">
+            Tell us what you play. <em>Meet</em> who can teach it.
+          </h2>
+          <p className="lm-sub rv rv-d2">No auditions, no fees, no guesswork — a few quick questions, a parent’s yes, and a tutor who plays your instrument.</p>
+          <Link href="/how-it-works" className={cn(m.more, "rv rv-d3")}>
+            The full details
+          </Link>
         </div>
-      </section>
+        <HowSteps className={m.steps} />
+      </HowScene>
 
       {/* See it before you sign up: a sample tutor profile and a sample Sunday email. */}
       <section id="preview" className={cn(s.sec, "scroll-mt-20 pt-0!")}>
@@ -126,7 +126,10 @@ export default async function HomePage() {
           <div className={s.head}>
             <p className="lm-eyebrow rv">Safety &amp; transparency</p>
             <h2 className="lm-h2 rv rv-d1">
-              Safety isn’t a policy here. <em>It’s the code.</em>
+              Safety isn’t a policy here.{" "}
+              <em>
+                <Decode text="It’s the code." />
+              </em>
             </h2>
             <p className="lm-sub rv rv-d2">
               Everyone in a lesson is a minor, so the site itself enforces the rules. Phone numbers, emails, links, social apps and invitations to meet up
@@ -147,10 +150,11 @@ export default async function HomePage() {
 
       {/* Numbers that never change */}
       <section className={cn(s.sec, s.stats, "mt-[clamp(64px,8vw,112px)]")}>
+        <SoundRing />
         <div className="lm-wrap relative z-10">
           <div className={s.head}>
             <p className="lm-eyebrow rv">Why families trust it</p>
-            <h2 className="lm-h2 rv rv-d1 text-[#f8f6ee]">
+            <h2 className={cn("lm-h2 rv text-cream", m.lit)}>
               Free lessons. Real hours. <em>No shortcuts.</em>
             </h2>
             <p className={cn("lm-sub rv rv-d2", s.lead)}>
@@ -232,8 +236,9 @@ export default async function HomePage() {
 
       {/* Closing CTA */}
       <section className={cn(s.panelOuter, "pb-[clamp(16px,2vw,28px)]")}>
-        <div className={cn("lm-sky lm-sky-gold", s.panel, s.cta)}>
-          <div className={cn(s.notch, "rv")}>
+        <div className={cn("lm-sky lm-sky-gold", s.panel, s.cta, m.closing)}>
+          <CardFan />
+          <div className={cn(s.notch, m.closingCard, "rv")}>
             <p className="lm-eyebrow">Ready when you are</p>
             <h2 className="lm-h2 mt-4">
               The next great player is <em>one lesson</em> away.

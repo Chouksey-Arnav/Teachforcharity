@@ -1,0 +1,326 @@
+/* Landing page motion, adapted from the web motion recipes to this page's tokens.
+   Every hidden starting state sits behind "scripts run and motion is welcome", so
+   nothing is ever stuck invisible. See MUST_READ.md §4 for where each one may be used. */
+
+/* ------------------------------------------------- hero: words swing up */
+@media (prefers-reduced-motion: no-preference) {
+  .word {
+    display: inline-block;
+    transform-origin: 0 100%;
+    animation:
+      wordIn 1s cubic-bezier(0.19, 1, 0.22, 1) calc(var(--i) * 0.05s) both,
+      wordFade 0.5s ease calc(var(--i) * 0.05s) both;
+  }
+  /* The five staff lines write themselves in from the left. */
+  .staffDraw {
+    animation: drawAcross 2s 0.35s var(--lm-ease) both;
+  }
+}
+@keyframes wordIn {
+  from { transform: translateY(70%) rotate(9deg); }
+}
+@keyframes wordFade {
+  from { opacity: 0; }
+}
+@keyframes drawAcross {
+  from { clip-path: inset(-20% 100% -20% 0); }
+  to { clip-path: inset(-20% 0 -20% 0); }
+}
+
+/* ------------------------------------------- how it works: a sideways walk */
+.how {
+  padding-block: clamp(64px, 8vw, 112px);
+  scroll-margin-top: 80px;
+}
+.track {
+  width: min(1220px, 100% - 2 * clamp(16px, 3vw, 40px));
+  margin-inline: auto;
+}
+.howStaff {
+  display: none;
+}
+/* Must match PINNED in how-scene.tsx. All sizes are worked out here, so the
+   section has its final height before any script runs. */
+@media (min-width: 1024px) and (min-height: 660px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .how {
+    --lead: max(40px, (100vw - 1220px) / 2);
+    --intro: min(540px, 40vw);
+    --card: min(480px, 36vw, (100svh - 410px) * 4 / 3);
+    --gap: 7vw;
+    --tail: 24vw;
+    --track: calc(var(--lead) + var(--intro) + 3 * var(--card) + 3 * var(--gap) + var(--tail));
+    --far: max(0px, var(--track) - 100vw);
+    --bar: 72px; /* the site header, which stays above the scene */
+    height: calc(100svh - var(--bar) + var(--far) * 1.1);
+    margin-top: clamp(64px, 8vw, 112px);
+    padding: 0;
+    scroll-margin-top: var(--bar);
+  }
+  .view {
+    position: sticky;
+    top: var(--bar);
+    height: calc(100svh - var(--bar));
+    overflow: clip;
+    border-radius: clamp(24px, 3vw, 36px) clamp(24px, 3vw, 36px) 0 0;
+    background: color-mix(in oklab, var(--lm-cream) calc(var(--room, 0) * 100%), var(--lm-ink));
+  }
+  .track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: var(--track);
+    height: 100%;
+    margin: 0;
+    padding: 0 var(--tail) 0 var(--lead);
+    transform: translate3d(calc(var(--far) * -1 * var(--p, 0)), 0, 0);
+    will-change: transform;
+  }
+  .howStaff {
+    position: absolute;
+    left: calc(var(--lead) + var(--intro) + var(--gap) * 0.4);
+    top: calc(50% - 14svh);
+    display: block;
+    width: calc(100% - var(--lead) - var(--intro) - var(--gap) * 0.4);
+    height: 42svh;
+    opacity: 0.4;
+    color: color-mix(in oklab, var(--lm-forest) calc(var(--room, 0) * 100%), var(--lm-glow));
+    /* The line is written just ahead of you. */
+    clip-path: inset(-10% calc((1 - var(--p, 0)) * 62%) -10% 0);
+  }
+  .how .intro {
+    flex: none;
+    width: var(--intro);
+    max-width: none;
+    margin: 0;
+    text-align: left;
+    color: var(--lm-cream);
+    opacity: var(--intro-on, 1);
+  }
+  .how .intro :global(.lm-eyebrow) {
+    color: var(--lm-glow);
+  }
+  .how .intro :global(.lm-sub) {
+    margin-inline: 0;
+    color: rgb(248 246 238 / 0.76);
+  }
+  .how .intro .more {
+    color: var(--lm-cream);
+  }
+  .how .steps {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--gap);
+    margin: 0 0 0 var(--gap);
+    container-type: normal;
+  }
+  .how .steps > span {
+    display: none; /* the staff joins the steps instead of the arrows */
+  }
+  .how .steps > article {
+    flex: none;
+    width: var(--card);
+    box-shadow: 0 40px 80px -40px rgb(12 20 16 / 0.7);
+  }
+  .how .steps > article:nth-of-type(1) { translate: 0 -14px; }
+  .how .steps > article:nth-of-type(2) { translate: 0 16px; }
+  .how .steps > article:nth-of-type(3) { translate: 0 -8px; }
+  .how .steps img {
+    filter: grayscale(1) contrast(0.8) brightness(0.8);
+    transition: filter 0.8s var(--lm-ease);
+  }
+  .how .steps > article[data-lit] img {
+    filter: none;
+  }
+}
+.more {
+  display: inline-block;
+  margin-top: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* ------------------------------------------------- safety: decoding words */
+.decode {
+  position: relative;
+  display: inline-block;
+}
+.noise {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* ------------------------------------- numbers: a ring of sound, and light */
+.soundRing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--lm-glow);
+  /* Clear behind the words: the ring lives at the edges. */
+  mask-image: radial-gradient(ellipse 46% 78% at 50% 50%, transparent 42%, #000 100%);
+  -webkit-mask-image: radial-gradient(ellipse 46% 78% at 50% 50%, transparent 42%, #000 100%);
+}
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .lit {
+    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(100deg, currentColor 38%, var(--lm-glow) 47%, var(--lm-glow) 50%, rgb(248 246 238 / 0.16) 60%);
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    background-clip: text;
+    -webkit-background-clip: text;
+  }
+  .lit:global(.in) {
+    background-position: 0 0;
+    transition:
+      opacity 0.7s,
+      transform 0.7s var(--lm-ease),
+      background-position 1.8s 0.15s cubic-bezier(0.3, 0.1, 0.3, 1);
+  }
+  /* The stage lights come up on the band. */
+  .dawn img {
+    filter: brightness(0.06);
+    scale: 1.08;
+  }
+  .dawn:global(.in) img {
+    filter: none;
+    scale: 1;
+    transition:
+      filter 1.5s 0.1s ease-out,
+      scale 1.9s 0.1s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+}
+
+/* --------------------------------------- hours: three wires, one light each */
+.wires {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  max-width: 560px;
+  margin-top: 32px;
+}
+.wires > svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.wires g path {
+  fill: none;
+  stroke: var(--lm-forest);
+  stroke-width: 1.5;
+  opacity: 0.25;
+}
+.wires g .pulse {
+  display: none;
+  stroke: var(--color-brass-600);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.14 1;
+  stroke-dashoffset: 0.15;
+  opacity: 1;
+}
+.wires ul {
+  display: grid;
+  gap: 10px;
+}
+.wireNode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 8px;
+  border: 1px solid var(--lm-line);
+  border-radius: 999px;
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  font-size: 14.5px;
+  color: var(--lm-soft);
+  white-space: nowrap;
+}
+.wireHub {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px 18px;
+  border-radius: 22px;
+  background: var(--lm-ink);
+  color: var(--lm-glow);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: var(--shadow-lift);
+}
+.wireHub span {
+  color: var(--lm-cream);
+}
+@media (max-width: 480px) {
+  .wires { gap: 26px; }
+  .wireNode { padding-right: 12px; gap: 8px; font-size: 13.5px; }
+  .wireHub { padding: 16px 12px; font-size: 13px; }
+}
+@media (max-width: 359px) {
+  .wires { gap: 16px; }
+  .wireNode { gap: 6px; padding: 6px 10px 6px 6px; font-size: 13px; }
+  .wireHub { padding: 14px 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wires[data-active] g .pulse {
+    display: inline;
+    animation: pulseRun 3s cubic-bezier(0.5, 0, 0.5, 1) calc(var(--i) * 0.45s) infinite both;
+  }
+}
+@keyframes pulseRun {
+  0% { stroke-dashoffset: 0.15; }
+  65%, 100% { stroke-dashoffset: -1.01; }
+}
+
+/* ------------------------------------------ closing: a hand of five photos */
+.closing {
+  flex-direction: column;
+}
+/* Tucked behind the card, so the fan opens out of it. */
+.fan {
+  --w: clamp(84px, 14vw, 190px);
+  position: relative;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin-bottom: calc(var(--w) * -0.32);
+}
+.fan > div {
+  position: relative;
+  grid-area: 1 / 1;
+  overflow: hidden;
+  width: var(--w);
+  aspect-ratio: 3 / 4.2;
+  z-index: var(--z);
+  border: 3px solid var(--color-card);
+  border-radius: clamp(12px, 1.6vw, 22px);
+  background: var(--color-paper-3);
+  box-shadow: var(--shadow-lift);
+  transform: translateX(calc(var(--k) * var(--open, 1) * 66%))
+    translateY(calc(var(--k) * var(--k) * var(--open, 1) * 3.6% + (1 - var(--open, 1)) * 46%))
+    rotate(calc(var(--k) * var(--open, 1) * 7.5deg));
+}
+.fan img {
+  object-fit: cover;
+}
+.closing .closingCard {
+  position: relative;
+  z-index: 1;
+  background: var(--color-card);
+}
