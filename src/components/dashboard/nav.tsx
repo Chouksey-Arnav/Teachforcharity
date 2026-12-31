@@ -34,7 +34,6 @@ import { CheckFirst } from "./check-first";
 import { LogoMark } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/button";
-import { AccountSwitch, QuickSwitch } from "@/components/account-switch";
 import { signOut } from "@/app/actions/auth";
 import { cn } from "@/lib/cn";
 
@@ -167,7 +166,7 @@ function HeaderBell({ n, active }: { n: number; active: boolean }) {
  * "Report" and a menu button), up to four bottom tabs, and a "More" sheet that
  * lists every page, the account, and sign-out.
  */
-export function MobileChrome({ nav, account, alsoAdmin = false }: { nav: Nav; account: Account; alsoAdmin?: boolean }) {
+export function MobileChrome({ nav, account }: { nav: Nav; account: Account }) {
   const pathname = usePathname();
   const title = useCurrentTitle(nav);
   const tabs = allItems(nav).filter((i) => i.tab).slice(0, 4);
@@ -195,16 +194,14 @@ export function MobileChrome({ nav, account, alsoAdmin = false }: { nav: Nav; ac
           <LogoMark className="size-7" />
         </Link>
         <p className="min-w-0 flex-1 truncate text-[16px] font-semibold tracking-[-0.012em]">{title}</p>
-        {alsoAdmin && <QuickSwitch to="admin" />}
         {updates && <HeaderBell n={updates.badge ?? 0} active={isActive(pathname, updates)} />}
         {!pathname.startsWith("/dashboard/report") && allItems(nav).some((i) => i.href === "/dashboard/report") && (
           <Link
             href="/dashboard/report"
             aria-label="Report a concern"
-            className={cn("flex shrink-0 items-center justify-center gap-1 rounded-full border border-clay-500/25 bg-white/60 text-xs font-semibold text-clay-700 hover:bg-clay-50", alsoAdmin ? "size-9" : "px-3 py-1.5")}
+            className="flex shrink-0 items-center justify-center gap-1 rounded-full border border-clay-500/25 bg-white/60 px-3 py-1.5 text-xs font-semibold text-clay-700 hover:bg-clay-50"
           >
-            {/* The account switch needs the room, so the flag stands alone beside it. */}
-            <Flag className="size-3.5" /> {!alsoAdmin && "Report"}
+            <Flag className="size-3.5" /> Report
           </Link>
         )}
         <button type="button" onClick={() => setOpen(true)} className="-mr-1 shrink-0 rounded-full p-1 hover:bg-paper-2" aria-haspopup="dialog">
@@ -278,8 +275,6 @@ export function MobileChrome({ nav, account, alsoAdmin = false }: { nav: Nav; ac
               <X className="size-5" />
             </button>
           </div>
-
-          {alsoAdmin && <AccountSwitch here="tutor" className="mt-3" />}
 
           {nav.groups.map((g) => (
             <div key={g.label} className="mt-5">

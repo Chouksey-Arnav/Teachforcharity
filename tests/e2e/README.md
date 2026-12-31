@@ -4,7 +4,7 @@ Drive the real site in Chromium against the **local** Supabase stack (they read 
 
 | Test | Covers |
 |---|---|
-| `admin-signin.mjs` | admin sign-in: right-click on empty space opens it, a non-admin email is refused, wrong password refused, the password opens the console and it connects live, creating your own admin account with the password and an emailed code |
+| `admin-signin.mjs` | admin sign-in: the footer line is the only way in (nothing about the console shows at the top of the public site, even to an admin), wrong password refused, the password opens the console and it connects live, creating your own admin account with the password and an emailed code |
 | `admin-matching.mjs` | the admin does the matching, with tutor requests switched off: a family waiting on a phone, one-tap approval (refused without the parent's), remind a parent, match in two taps, message one tutor and every family, a reply, and ending the match closes the conversation |
 | `admin-messages.mjs` | the admin writes to one person at a time: a tutor and a parent still signing up read and answer on the sign-up page (live both ways, contact info refused), a student, and parents without an account by email, which the child never sees; the console on a phone |
 | `admin-people.mjs` | the admin pages agree with each other: children a parent added are on the Students tab, a test profile on an admin's account isn't counted, the same totals in All in one place, reminding a tutor's parent from People (once an hour at most), an approval showing up live, and the data checks |
@@ -13,7 +13,7 @@ Drive the real site in Chromium against the **local** Supabase stack (they read 
 | `book-next.mjs` | needs `CRON_SECRET`: the whole loop on a 375 px phone. “Book your next session” on Home, the tutor's yes from the email, the confirm link after the session (with and without the tutor's log), the tutor's verified hours going up on an open page, a chat message about booking emailed, and a sign-in code |
 | `next-lesson.mjs` | run right after a fresh `journey.mjs`, on its own (it cancels the booked lessons; needs `CRON_SECRET`): Home and the booking form name the last lesson and point at the soonest time, “Check here first” on Book a session after 3 idle days and on Messages when a person wrote, a waiting request under Coming up, the 3-day reminder email and its button, and a student with a tutor not offered to anyone else |
 | `contact.mjs` | the public contact form on a phone, signed out: every topic is saved with “I am a…” left blank, and admins are emailed |
-| `account-switch.mjs` | one person who is both tutor and admin: prove both once, then one tap each way (sidebar, phone header, links into the other account); signing out, a lost console cookie and "sign out everywhere" all end it |
+| `account-switch.mjs` | one person who is both tutor and admin: prove both once, then one tap each way (from the console menu, back through the footer line, links into the other account); signing out, a lost console cookie and "sign out everywhere" all end it |
 | `admin-live.mjs` | no browser needed (needs `NEXT_PUBLIC_SUPABASE_ANON_KEY`): only a two-factor admin can join the console's live channel, a family account and a password-only admin are refused, and a change reaches the admin in under a second with no row data |
 | `student-signup.mjs` | a sixth grader on a 375 px phone: the register buttons, sign-up with a code, locked until the parent's one tap (opening the link or pressing it as the student approves nothing), grade and instrument, one matching question at a time, signing back in with a code |
 | `ask-parent.mjs` | the "Go tell your parent right now" pop-up on a 375 px phone (student) and a laptop (tutor): opens once the parent is emailed, stays closed on the same visit, returns on a new visit, an hour later and after another email, waits while someone types, fixes a wrong address, shares a text with no approval link, and goes away when the parent approves |
@@ -40,5 +40,7 @@ npm i --no-save playwright @axe-core/playwright
 psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f tests/e2e/cleanup.sql -f tests/e2e/setup.sql
 node tests/e2e/journey.mjs                # then safety.mjs, student-experience.mjs, teachership.mjs, practice.mjs, landing.mjs, a11y.mjs, updates.mjs, sync.mjs and easy-booking.mjs  (in this order)
 ```
+
+When Supabase turns the server away (a rate limit on Vercel's shared addresses), the browser finishes the sign-in. To test that, start the server with `NODE_OPTIONS="--require ./tests/e2e/block-verify.cjs"`: `admin-signin.mjs`, `account-switch.mjs`, `auth.mjs` and `student-signup.mjs` must pass with it on and off.
 
 Run `cleanup.sql` + `setup.sql` before each of the other tests. Test accounts are on `@tfac-e2e.test` with password `E2eTest-2026`. If Chromium isn't found, set `CHROME_PATH`.

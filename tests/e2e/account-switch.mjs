@@ -25,7 +25,18 @@ const unlock = async (page) => {
   await page.getByLabel("Admin password").fill(ADMIN_PW);
   await page.getByRole("button", { name: "Open the console" }).click();
 };
-const toAdmin = (page) => page.getByRole("button", { name: "Switch to Admin" }).filter({ visible: true }).first();
+/** Nothing in the tutor's account or on the public site mentions the console: the footer line is the only door. */
+const footerDoor = async (page) => {
+  expect((await page.getByText(/\badmin\b/i).filter({ visible: true }).count()) === 0, `"Admin" shows on ${page.url()}`);
+  await page.goto(`${BASE}/`);
+  expect((await page.getByText(/\badmin\b/i).filter({ visible: true }).count()) === 0, '"Admin" shows on the home page');
+  await page.getByText("Not affiliated with or endorsed by any school").click();
+  await page.waitForURL(at("/admin/login"));
+};
+const toAdmin = async (page) => {
+  await footerDoor(page);
+  await page.getByRole("button", { name: "Switch to Admin" }).click();
+};
 const toTutor = (page) => page.getByRole("button", { name: "Switch to Tutor" }).filter({ visible: true }).first();
 const noSideScroll = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scrolls sideways");
 
@@ -43,10 +54,10 @@ try {
     await toTutor(page).click();
     await page.waitForURL(at("/dashboard"));
     if (!i) await shot(page, "switch-02-tutor", false);
-    await toAdmin(page).click();
+    await toAdmin(page);
     await page.waitForURL(at("/admin"));
   }
-  step("the password is asked for once; after that one tap goes back and forth");
+  step("the password is asked for once; after that one tap goes back and forth, and only the footer line leads to the console");
   const open_sessions = await sql(`select count(*) from auth.sessions s join auth.users u on u.id = s.user_id where u.email = 'e2e-admin@tfac-e2e.test'`);
   expect(open_sessions === "1", `left ${open_sessions} admin sessions open`);
 
@@ -56,7 +67,7 @@ try {
   await shot(page, "switch-03-tutor-link", false);
   await page.getByRole("button", { name: "Switch to Tutor and open it" }).click();
   await page.waitForURL((u) => u.pathname === "/dashboard/lessons" && u.search === "?x=1");
-  await toAdmin(page).click();
+  await toAdmin(page);
   await page.waitForURL(at("/admin"));
   await page.goto(`${BASE}/dashboard`);
   await page.waitForURL(at("/switch"));
@@ -77,8 +88,7 @@ try {
   await toTutor(page).click();
   await page.waitForURL(at("/dashboard"));
   await ctx.clearCookies({ name: "tfac_admin" });
-  await toAdmin(page).click();
-  await page.waitForURL(at("/admin/login"));
+  await footerDoor(page);
   await unlock(page);
   await page.waitForURL(at("/admin"));
   step("without the console cookie the admin password is asked for again");
@@ -110,14 +120,14 @@ try {
   await signInTutor(m.page);
   await noSideScroll(m.page);
   await shot(m.page, "switch-06-phone-tutor", false);
-  await toAdmin(m.page).click();
+  await toAdmin(m.page);
   await m.page.waitForURL(at("/admin"));
   await noSideScroll(m.page);
   await shot(m.page, "switch-07-phone-admin", false);
   await m.page.getByRole("button", { name: "Open admin menu" }).click();
   await shot(m.page, "switch-08-phone-menu", false);
   await m.page.keyboard.press("Escape");
-  step("on a phone: add the tutor account from the console menu, then switch from the header");
+  step("on a phone: add the tutor account from the console menu, then switch from the footer line");
 
   // "Sign out everywhere" on another device, for either account, ends the switch this phone remembers.
   const mark = (email, on) => sql(`update auth.users set raw_app_meta_data = (raw_app_meta_data - 'switch_valid_after') || ${on ? "jsonb_build_object('switch_valid_after', extract(epoch from now())::bigint + 1)" : "'{}'::jsonb"} where email = '${email}'`);

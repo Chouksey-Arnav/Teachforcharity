@@ -26,7 +26,7 @@ import { greeting } from "@/app/dashboard/_homes/greeting";
 import { getPublicConfig } from "@/lib/viewer";
 import { allItems, navFor, type NavIcon } from "@/components/dashboard/nav-config";
 import { Avatar } from "@/components/ui/avatar";
-import { siteAccount } from "@/components/site/account";
+import type { SiteAccount } from "@/components/site/account";
 import { cn } from "@/lib/cn";
 import s from "./landing.module.css";
 
@@ -72,15 +72,13 @@ function statusLine(viewer: Viewer, g: Glance): string {
   if (g.next) return `Your next lesson is ${startsIn(g.next.start_at)} — ${formatWhen(g.next.start_at)}.`;
   if (viewer.role === "tutor") return "You’re all caught up. Your students, lessons and hours are one tap away.";
   if (viewer.role === "reviewer") return "This week’s confirmed lessons are ready for you to verify.";
-  if (viewer.role === "admin") return "Everything happening across the program is in the admin console.";
   return viewer.profile.account_kind === "student"
     ? "You’re all caught up. Your tutor, lessons and practice are one tap away."
     : "You’re all caught up. Check on your student’s lessons any time.";
 }
 
 /** The landing page's top for someone already signed in: their name, what's waiting, and one tap back to their account. */
-export async function WelcomeHero({ viewer }: { viewer: Viewer }) {
-  const account = siteAccount(viewer);
+export async function WelcomeHero({ viewer, account }: { viewer: Viewer; account: SiteAccount }) {
   const [g, config] = await Promise.all([getGlance(viewer), getPublicConfig()]);
   const links = viewer.onboarded
     ? allItems(navFor(viewer.role, { action: g.action, unread: g.unread }, viewer.profile.account_kind, config?.self_matching, config?.tutor_requests))

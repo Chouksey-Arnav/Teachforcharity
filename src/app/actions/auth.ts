@@ -4,7 +4,6 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionError, ActionState } from "@/lib/errors";
 import { kickEmails } from "@/lib/email/kick";
-import { syncTermsVersion } from "@/lib/legal-version";
 import { safeNext } from "@/lib/redirect";
 import { messageViolation } from "@/lib/moderation";
 import { sameMailbox } from "@/lib/auth/mailbox";
@@ -24,7 +23,9 @@ import { botReason, makePageToken } from "@/lib/auth/form-guard";
 import { PAGE_TOKEN, TOO_SOON, TOUCHED, TRAP } from "@/lib/auth/form-guard-fields";
 import { forgetVerifiedEmail, rememberVerifiedEmail, verifiedEmail } from "@/lib/auth/verified-email";
 import { LEAKED_PASSWORD_MESSAGE, isLeakedPassword } from "@/lib/auth/pwned";
+import { handOff, redeemToken, serverRefused, type HandOff } from "@/lib/auth/hand-off";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
+import { startAccount } from "@/lib/auth/start-account";
 import { logAppEvent } from "@/lib/audit";
 import { cookies } from "next/headers";
 import { adminOnThisBrowser, endEarlierLinks, forgetSwitch, rememberTutor } from "@/lib/admin/switch";
@@ -184,7 +185,7 @@ async function finishSignUp(d: SignUp): Promise<{ ok: false; error: ActionError 
     // They signed up again instead of signing in. The inbox is proven, so let them in; nothing about the account changes.
     await clearEmailCode(email, "signup");
     await forgetVerifiedEmail();
-    if (!(await startSession(email))) return { ok: false, error: { message: "We couldn’t sign you in just now. Please ask for a new code." } };
+    if (!(await startSession(email, { next: "/dashboard", log: SIGNED_IN }))) return { ok: false, error: { message: "We couldn’t sign you in just now. Please ask for a new code." } };
     await logAppEvent(existing.id, "auth.sign_in", "profile", existing.id, { method: "code" });
     redirect("/dashboard");
   }
@@ -211,35 +212,23 @@ async function finishSignUp(d: SignUp): Promise<{ ok: false; error: ActionError 
   await clearEmailCode(email, "signup");
   await forgetVerifiedEmail();
 
-  const supabase = await startSession(email);
+  const supabase = await startSession(email, {
+    next: "/onboarding",
+    newAccount: d.role === "student" ? { role: d.role, fullName: d.fullName, guardianName: d.guardianName, guardianEmail: d.guardianEmail } : { role: d.role },
+  });
   if (!supabase) redirect("/login?created=1");
-  // The box they checked covers the Terms (and, for a parent, being 18+ and the guardian).
-  // If either call fails, onboarding asks again: it won't finish without them.
-  await syncTermsVersion();
-  if (d.role === "student") {
-    const { error } = await supabase.rpc("student_start", {
-      p_first_name: d.fullName,
-      p_guardian_name: d.guardianName,
-      p_guardian_email: d.guardianEmail,
-    });
-    if (error) console.error("[auth] student_start failed:", error.code, error.message);
-    kickEmails();
-  } else {
-    const { error } = await supabase.rpc("accept_terms", { p_kind: "terms" });
-    if (error) console.error("[auth] accept_terms failed:", error.message);
-    if (d.role === "family") {
-      const { error: attestErr } = await supabase.rpc("attest_guardian");
-      if (attestErr) console.error("[auth] attest_guardian failed:", attestErr.message);
-    }
-  }
+  await startAccount(supabase, d);
   redirect("/onboarding");
 }
 
 /**
  * Signs this browser in to an account whose inbox was just proven with a code.
  * A one-time token is made and spent on the server; it is never emailed or shown.
+ * If Supabase turns the server away, this redirects and the browser finishes: `after`
+ * is what the caller does once signed in, for the browser's turn to do instead.
  */
-async function startSession(email: string) {
+const SIGNED_IN = { action: "auth.sign_in", target: "profile", data: { method: "code" } };
+async function startSession(email: string, after: Pick<HandOff, "next" | "log" | "newAccount">) {
   const admin = serviceOrNull();
   if (!admin) return null;
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
@@ -249,13 +238,13 @@ async function startSession(email: string) {
   }
   const supabase = await createClient();
   const adminHere = await adminOnThisBrowser();
-  const { data: signedIn, error: otpErr } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: data.properties.hashed_token });
-  if (otpErr || !signedIn.user) {
-    console.error("[auth] could not start a session:", otpErr?.message);
-    return null;
-  }
-  if (adminHere) await rememberTutor(adminHere, signedIn.user.id);
-  await recordSignInDevice(signedIn.user.id);
+  const userId = data.user.id;
+  const token = { userId, tokenHash: data.properties.hashed_token, type: "magiclink" as const };
+  const redeemed = await redeemToken(supabase, token);
+  if (redeemed === "refused") await handOff({ ...token, ...after, ...(adminHere ? { pair: { adminId: adminHere, tutorId: userId } } : {}) });
+  if (redeemed !== "ok") return null;
+  if (adminHere) await rememberTutor(adminHere, userId);
+  await recordSignInDevice(userId);
   return supabase;
 }
 
@@ -328,7 +317,7 @@ export async function signInWithCode(_: ActionState, form: FormData): Promise<Ac
   }
   // The code proves the inbox, which also confirms any old never-verified account.
   if (!user.confirmed) await admin.auth.admin.updateUserById(user.id, { email_confirm: true });
-  const supabase = await startSession(email);
+  const supabase = await startSession(email, { next: safeNext(form.get("next")), log: SIGNED_IN });
   if (!supabase) return { ok: false, error: { message: "We couldn’t sign you in just now. Please ask for a new code." } };
   await logAppEvent(user.id, "auth.sign_in", "profile", user.id, { method: "code" });
   redirect(safeNext(form.get("next")));
@@ -341,6 +330,8 @@ export async function signIn(_: ActionState<{ email: string }>, form: FormData):
   const supabase = await createClient();
   const adminHere = await adminOnThisBrowser();
   const { data: signedIn, error } = await supabase.auth.signInWithPassword({ email, password });
+  // Not a wrong password: Supabase turned our server away before checking it.
+  if (serverRefused(error)) return { ok: false, error: { message: "Password sign-in is busy right now. Use a code instead, or try again in a few minutes." }, data: { email } };
   await logAppEvent(signedIn?.user?.id ?? null, error ? "auth.sign_in_failed" : "auth.sign_in", "profile", signedIn?.user?.id ?? null, error ? { email } : {});
   if (error) {
     const msg = /not confirmed/i.test(error.message)

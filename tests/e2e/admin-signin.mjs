@@ -51,6 +51,19 @@ try {
   await page.goto(`${BASE}/admin/activity`);
   await page.locator("li", { hasText: "Admin signed in" }).first().waitFor();
   step("sign-in recorded in the activity log");
+  // Signed in as an admin, the public site still doesn't show it: only the footer line leads there.
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const path of ["/", "/how-it-works"]) {
+      await page.goto(`${BASE}${path}`);
+      if (width < 1024) await page.getByRole("button", { name: "Open menu" }).click();
+      const text = await page.locator("body").innerText();
+      expect(!/\badmin\b/i.test(text), `"admin" shows on ${path} at ${width}px`);
+      expect((await page.locator('a[href^="/admin"]').count()) === 1, `more than the footer line links to the console on ${path}`);
+    }
+    await shot(page, `admin-06-public-${width}`, false);
+  }
+  step("an admin on the public site sees no sign of the console above the footer");
   await ctx.close();
 
   // ---- Create your own admin account, on a phone ----
