@@ -2444,7 +2444,12 @@ export type Database = {
       family_comms_send: { Args: { p_thread: string; p_body: string }; Returns: string | null }
       family_comms_mark_read: { Args: { p_thread: string }; Returns: undefined }
       answer_move: {
-        Args: { p_accept: boolean; p_session: string }
+        Args: {
+          p_accept: boolean
+          p_minutes?: number
+          p_session: string
+          p_start?: string
+        }
         Returns: string
       }
       answer_tutor_request: {

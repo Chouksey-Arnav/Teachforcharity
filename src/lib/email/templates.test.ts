@@ -318,6 +318,37 @@ describe("teachership emails", () => {
     expect(ics).toMatch(/SEQUENCE:\d+/);
   });
 
+  const dates = [{ start_iso: "2026-10-03T21:00:00Z", end_iso: "2026-10-03T21:45:00Z", session_id: base.session_id }];
+  it.each(["session_cancelled", "teachership_ended"])("%s attaches a file that takes the lesson off the calendar", (t) => {
+    const r = renderEmail(t, { ...base, dates })!;
+    const ics = Buffer.from(r.attachments![0].content, "base64").toString();
+    expect(ics).toContain("METHOD:CANCEL");
+    expect(ics).toContain("UID:00000000-0000-0000-0000-000000000001@teachforacause");
+    expect(ics).toMatch(/SEQUENCE:\d+/);
+    expect(r.html).toContain("Open the attached file to take it off");
+    // A request that was never booked, and emails queued before dates were sent.
+    for (const none of [[], null, undefined]) expect(renderEmail(t, { ...base, dates: none })!.attachments ?? []).toHaveLength(0);
+  });
+
+  it.each([
+    ["session_cancelled", {}],
+    ["session_cancelled", { count: 3 }],
+    ["session_moved", { outcome: "moved", from: "Thu 5:00 PM" }],
+    ["teachership_ended", {}],
+  ])("%s sends a parent without a sign-in to a page they can open %o", (t, extra) => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
+    const r = renderEmail(t, { ...base, ...extra, guardian: true, dates })!;
+    expect(r.html).not.toContain("/dashboard");
+    expect(r.html).toMatch(t === "teachership_ended" ? /\/guardian"/ : /\/lesson\/[^"]+"/);
+    vi.unstubAllEnvs();
+  });
+
+  it("tells a student's own parent who stopped the lessons", () => {
+    const p = { ...base, role: "family", guardian: true, student_name: "Leo", other_name: "Maya R.", reason: "" };
+    expect(renderEmail("teachership_ended", { ...p, by_student: true })!.text).toContain("Leo stopped lessons with Maya R.");
+    expect(renderEmail("teachership_ended", { ...p, by_student: false })!.text).toContain("Maya R. stopped Leo's lessons.");
+  });
+
   it("asking to move says the lesson stays at the old time, and attaches nothing", () => {
     const r = renderEmail("session_moved", { ...base, outcome: "requested", from: "Thu 5:00 PM", respond_by: "Wed 5:00 PM" })!;
     expect(r.html).toContain("stays booked at the old time");

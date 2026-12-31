@@ -32,7 +32,7 @@ const JOIN_ERRORS: Record<string, string> = {
 const JUST_DONE: Record<string, [string, string]> = {
   countered: ["New time sent.", "We let them know. You’ll see their answer here and in Updates."],
   declined: ["Declined.", "We let them know, so they can pick another time or tutor."],
-  cancelled: ["Cancelled.", "We let them know. It’s listed under Past."],
+  cancelled: ["Cancelled.", "We let them know. It’s listed under Past. If it’s in your calendar, delete it there too."],
   moved: ["Moved!", "The lesson is at its new time, and we let them know."],
   "move-asked": ["Asked!", "Your lesson stays at the old time until they say yes. We’ll tell you either way."],
   kept: ["Kept the old time.", "The lesson stays where it was, and we let them know."],

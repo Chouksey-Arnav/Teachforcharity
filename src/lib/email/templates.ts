@@ -40,6 +40,12 @@ interface Block {
   textLines: string[];
 }
 
+const footerLink = (path: string, label: string) => `<a href="${esc(link(path))}" style="color:#1F5446">${label}</a>`;
+const PROMISES = "Lessons are free, online only over Google Meet, and never recorded. A parent or guardian stays reachable during every lesson.<br>";
+const accountFooter = () => `${PROMISES}Change email settings in your ${footerLink("/dashboard/profile", "profile")}. If something doesn’t feel right, ${footerLink("/dashboard/report", "report a concern")}.`;
+/** The parent of a student with their own account has no sign-in, so the dashboard's pages are dead ends for them. */
+const guardianFooter = () => `${PROMISES}You’re getting this because you’re listed as this student’s parent or guardian. See every lesson and message, report a concern or withdraw consent on ${footerLink("/guardian", "your parent page")}.`;
+
 function layout(b: Block): { html: string; text: string } {
   const details = b.details?.length
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:20px 0;border-collapse:collapse;border:1px solid #E2DCCF;border-radius:10px">
@@ -70,9 +76,7 @@ function layout(b: Block): { html: string; text: string } {
         </td></tr>
         <tr><td style="padding:18px 8px;font:400 12px/1.6 Arial,sans-serif;color:#7A847F">
           ${
-            b.footer ??
-            `Lessons are free, online only over Google Meet, and never recorded. A parent or guardian stays reachable during every lesson.<br>
-          Change email settings in your <a href="${esc(link("/dashboard/profile"))}" style="color:#1F5446">profile</a>. If something doesn’t feel right, <a href="${esc(link("/dashboard/report"))}" style="color:#1F5446">report a concern</a>.`
+            b.footer ?? accountFooter()
           }
         </td></tr>
       </table>
@@ -108,6 +112,27 @@ function answerCta(p: P, side: AnswerSide | null, label = "Confirm or decline"):
   if (token) return { cta: { label, href: link(`/lesson/${encodeURIComponent(token)}`) }, note: NO_FORWARD };
   return who === "guardian" ? {} : { cta: { label, href: lessonsLink(p) } };
 }
+/** "See the lesson": a parent of a student with their own account can't sign in, so theirs is their own signed link. */
+const lessonCta = (p: P, label = "View lesson"): Block["cta"] => (p.guardian ? answerCta(p, "guardian", label).cta : { label, href: lessonsLink(p) });
+
+/** A calendar file that takes cancelled lessons off again. Null when none of them was ever booked (a request has no invite). */
+function cancelInvite(p: P): { note: string; attachments: NonNullable<RenderedEmail["attachments"]> } | null {
+  const dates = Array.isArray(p.dates) ? (p.dates as { start_iso: string; end_iso: string; session_id: string }[]) : [];
+  if (!dates.length) return null;
+  const sequence = Math.floor(Date.now() / 1000);
+  const ics = buildIcs({
+    method: "CANCEL",
+    events: dates.map((d) => ({ uid: d.session_id, start: d.start_iso, end: d.end_iso, sequence })),
+    summary: `Cancelled: ${str(p.subject) || "music"} lesson · ${SITE.name}`,
+    description: "This lesson was cancelled.",
+    location: link("/dashboard/lessons"),
+  });
+  const many = dates.length > 1;
+  return {
+    note: `${many ? "Are these lessons" : "Is this lesson"} in your calendar? Open the attached file to take ${many ? "them" : "it"} off, or delete ${many ? "them" : "it"} there yourself.`,
+    attachments: [{ name: "cancelled.ics", content: Buffer.from(ics).toString("base64") }],
+  };
+}
 const sideOf = (p: P): AnswerSide | null => (p.role === "family" || p.role === "tutor" ? p.role : null);
 /** Said to the parent of a student with their own account, who gets the same question. */
 const firstAnswer = (p: P) => (p.guardian ? [`${esc(p.student_name)} was asked too. The first answer counts, and we tell the other one.`] : []);
@@ -126,6 +151,11 @@ function make(subject: string, b: Omit<Block, "textLines"> & { textLines?: strin
 }
 
 export function renderEmail(template: string, p: P): RenderedEmail | null {
+  const email = render(template, p);
+  return email && p.guardian ? { ...email, html: email.html.replace(accountFooter(), guardianFooter()) } : email;
+}
+
+function render(template: string, p: P): RenderedEmail | null {
   switch (template) {
     case "session_proposed": {
       return make(
@@ -312,7 +342,7 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
           paragraphs: [hi(p), body, ...(p.note ? [`Their note: “${esc(p.note)}”`] : []), ...(outcome === "requested" ? firstAnswer(p) : [])],
           ...(outcome === "requested"
             ? answerCta(p, sideOf(p), "Move it or keep the old time")
-            : { cta: { label: "View lesson", href: lessonsLink(p) }, note: dates.length ? "An updated calendar invite is attached." : undefined }),
+            : { cta: lessonCta(p), note: dates.length ? "An updated calendar invite is attached." : undefined }),
         },
         ics ? [{ name: "lesson.ics", content: Buffer.from(ics).toString("base64") }] : undefined,
       );
@@ -321,15 +351,18 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
     case "teachership_ended": {
       const forTutor = str(p.role) === "tutor";
       const n = Number(p.cancelled) || 0;
+      const invite = cancelInvite(p);
       return make(`Lessons ${forTutor ? `with ${str(p.student_name)}` : `with ${str(p.other_name)}`} have stopped`, {
         heading: "Lessons together have stopped",
         paragraphs: [
           hi(p),
-          `${str(p.by) === "program" ? `The program team ended the match between ${forTutor ? `you and ${esc(p.student_name)}` : `${esc(p.student_name)} and ${esc(p.other_name)}`}.` : `${esc(p.other_name)} stopped ${forTutor ? "lessons with you" : `${esc(p.student_name)}'s lessons`}.`}${n ? ` ${n} upcoming lesson${n === 1 ? " was" : "s were"} cancelled.` : ""}${p.reason ? ` Their note: “${esc(p.reason)}”` : ""}`,
+          `${str(p.by) === "program" ? `The program team ended the match between ${forTutor ? `you and ${esc(p.student_name)}` : `${esc(p.student_name)} and ${esc(p.other_name)}`}.` : p.by_student ? `${esc(p.student_name)} stopped lessons with ${esc(p.other_name)}.` : `${esc(p.other_name)} stopped ${forTutor ? "lessons with you" : `${esc(p.student_name)}'s lessons`}.`}${n ? ` ${n} upcoming lesson${n === 1 ? " was" : "s were"} cancelled.` : ""}${p.reason ? ` Their note: “${esc(p.reason)}”` : ""}`,
           forTutor ? "Your past lessons and hours stay on your record." : "The program team can match you with another tutor.",
         ],
-        cta: forTutor ? { label: "Open My students", href: link("/dashboard/my-students") } : { label: "Open your dashboard", href: link("/dashboard") },
-      });
+        // A student's own parent has no sign-in to open.
+        cta: p.guardian ? { label: "Open your parent page", href: link("/guardian") } : forTutor ? { label: "Open My students", href: link("/dashboard/my-students") } : { label: "Open your dashboard", href: link("/dashboard") },
+        note: invite?.note,
+      }, invite?.attachments);
     }
 
     // The program team matched a student with a tutor, or the student said yes to a tutor's request (by: "request"). Sent to the tutor, the family, and a student's own parent.
@@ -450,7 +483,8 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
         cta: { label: "Pick another time", href: lessonsLink(p) },
       });
 
-    case "session_cancelled":
+    case "session_cancelled": {
+      const invite = cancelInvite(p);
       return make(Number(p.count) > 1 ? `Cancelled: ${str(p.count)} ${str(p.subject)} lessons from ${str(p.when)}` : `Cancelled: ${str(p.subject)} lesson, ${str(p.when)}`, {
         heading: Number(p.count) > 1 ? "Lessons were cancelled" : "A lesson was cancelled",
         paragraphs: [
@@ -459,8 +493,10 @@ export function renderEmail(template: string, p: P): RenderedEmail | null {
             ? `${esc(p.count)} ${esc(p.subject)} lessons${p.student_name ? ` for ${esc(p.student_name)}` : ""}, starting <strong>${esc(p.when)}</strong>, were cancelled${p.other_name ? ` by ${esc(p.other_name)}` : ""}.${p.reason ? ` Note: “${esc(p.reason)}”` : ""}`
             : `The ${esc(p.subject)} lesson${p.student_name ? ` for ${esc(p.student_name)}` : ""} on <strong>${esc(p.when)}</strong> was cancelled${p.other_name ? ` by ${esc(p.other_name)}` : ""}.${p.reason ? ` Note: “${esc(p.reason)}”` : ""}`,
         ],
-        cta: Number(p.count) > 1 ? { label: "See your lessons", href: link("/dashboard/lessons") } : { label: "See the lesson", href: lessonsLink(p) },
-      });
+        cta: p.guardian || Number(p.count) <= 1 || !p.count ? lessonCta(p, "See the lesson") : { label: "See your lessons", href: link("/dashboard/lessons") },
+        note: invite?.note,
+      }, invite?.attachments);
+    }
 
     case "session_confirm_request":
     case "confirm_reminder": {

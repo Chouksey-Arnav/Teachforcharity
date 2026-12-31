@@ -146,7 +146,8 @@ try {
     await noSideScroll("tutor profile");
     // The form comes right after who the tutor is. Scrolled past it, into the details, a Book bar stays in reach and jumps back.
     // (Scroll again if the page change reset the scroll position under us.)
-    const bar = page.getByRole("link", { name: "Book", exact: true });
+    // (Not the "Book" tab at the bottom, which goes to another page.)
+    const bar = page.getByRole("link", { name: "Book", exact: true }).and(page.locator('[href="#book"]'));
     for (let i = 0; i < 10 && !(await bar.isVisible()); i++) {
       await page.mouse.wheel(0, 5000);
       await page.waitForTimeout(500);

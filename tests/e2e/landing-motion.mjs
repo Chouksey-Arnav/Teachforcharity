@@ -52,7 +52,7 @@ try {
     const { top, height } = await how(page);
     assert.ok(height > 1700, `the scene should be pinned on a desktop (height ${height})`);
     await jump(page, top);
-    assert.equal((await how(page)).p, 0, "starts at the first step");
+    assert.ok((await how(page)).p < 0.001, "starts at the first step"); // the scroll position is rounded to a pixel
     await jump(page, top + height - DESKTOP.height);
     const end = await how(page);
     assert.equal(end.p, 1, "ends at the last step");
@@ -65,7 +65,7 @@ try {
     await page.waitForTimeout(1500);
     const link = await page.getByRole("link", { name: "The full details" }).boundingBox();
     assert.ok(link.x >= 0 && link.y >= 0 && link.y < DESKTOP.height, "a focused link is on screen");
-    assert.equal((await how(page)).p, 0, "the scene runs backwards");
+    assert.ok((await how(page)).p < 0.001, "the scene runs backwards");
     assert.ok((await sideScroll(page)) <= 0, "no sideways scroll");
     assert.deepEqual(errors, []);
     await ctx.close();

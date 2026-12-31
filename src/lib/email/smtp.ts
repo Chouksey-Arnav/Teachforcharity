@@ -38,11 +38,12 @@ export async function sendSmtp(
       text: email.text,
       ...(email.replyTo ? { replyTo: email.replyTo } : {}),
       headers: { ...email.headers, ...headers },
-      attachments: email.attachments?.map((a) => ({
-        filename: a.name,
-        content: Buffer.from(a.content, "base64"),
-        contentType: a.name.endsWith(".ics") ? "text/calendar; charset=utf-8; method=PUBLISH" : undefined,
-      })),
+      attachments: email.attachments?.map((a) => {
+        const content = Buffer.from(a.content, "base64");
+        // The type has to name the same method as the file, or some mail apps ignore it.
+        const method = a.name.endsWith(".ics") ? (content.toString().match(/^METHOD:([A-Z]+)/m)?.[1] ?? "PUBLISH") : null;
+        return { filename: a.name, content, contentType: method ? `text/calendar; charset=utf-8; method=${method}` : undefined };
+      }),
     });
   } catch (e) {
     if (started && e instanceof Error) handedOver.add(e);
