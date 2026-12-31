@@ -7,6 +7,7 @@ import { SITE } from "@/lib/site";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { HeroDoors } from "@/components/landing/hero-doors";
 import { WelcomeHero } from "@/components/landing/welcome-hero";
+import { siteAccount } from "@/components/site/account";
 import { InstrumentFinder } from "@/components/landing/instrument-finder";
 import { PreviewNote, Previews } from "@/components/landing/previews";
 import { getInstrumentSupply } from "@/lib/supply";
@@ -33,6 +34,7 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const [config, viewer, supply] = await Promise.all([getPublicConfig(), getViewer(), getInstrumentSupply()]);
+  const account = siteAccount(viewer);
   const stats = config?.stats;
   // Real numbers only once there are enough to mean something; until then, the rules the system enforces.
   const tiles: StatTile[] =
@@ -52,8 +54,8 @@ export default async function HomePage() {
     <>
       <JsonLd data={webPageJsonLd({ path: "/", name: "Free music lessons across North Carolina", description: SITE.description })} />
       {/* Hero: what this is, who it's for, and a way in for each of them — or, signed in, the way back to your account. */}
-      {viewer ? (
-        <WelcomeHero viewer={viewer} />
+      {viewer && account ? (
+        <WelcomeHero viewer={viewer} account={account} />
       ) : (
         <section className={s.hero}>
           <div className={cn("lm-sky", s.heroPanel)}>

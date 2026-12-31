@@ -6,7 +6,7 @@ export interface SiteAccount {
   first: string;
   avatarPath: string | null;
   roleLabel: string;
-  /** Where their account lives: setup if they haven't finished it, the admin console for admins, else the dashboard. */
+  /** Where their account lives: setup if they haven't finished it, else the dashboard. */
   href: string;
   /** Short label for that destination ("Your dashboard"), for the header. */
   cta: string;
@@ -22,14 +22,17 @@ export function roleLabel(viewer: Pick<Viewer, "role" | "profile">): string {
   return viewer.profile.account_kind === "student" ? "Student" : ROLE_LABEL[viewer.role];
 }
 
-export function siteAccount(viewer: Viewer): SiteAccount {
+/**
+ * Null for a signed-out visitor, and for an admin: the public site never shows that an
+ * admin console exists. The only way in is the line at the very bottom of the footer.
+ */
+export function siteAccount(viewer: Viewer | null): SiteAccount | null {
+  if (!viewer || viewer.role === "admin") return null;
   const name = viewer.profile.full_name?.trim() || viewer.email;
   const first = viewer.profile.full_name?.trim().split(/\s+/)[0] || "";
   const [href, cta, go] = !viewer.onboarded
     ? ["/onboarding", "Finish setup", "Finish setting up"]
-    : viewer.role === "admin"
-      ? ["/admin", "Admin console", "Open the admin console"]
-      : ["/dashboard", "Your dashboard", "Go to your dashboard"];
+    : ["/dashboard", "Your dashboard", "Go to your dashboard"];
   return {
     name,
     first,

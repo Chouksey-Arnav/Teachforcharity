@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "../supabase/server";
 import { createServiceClient } from "../supabase/admin";
+import { handOff, redeemToken } from "../auth/hand-off";
 import { ADMIN_COOKIE, LINK_COOKIE, adminCookieKey, adminCookieOptions, makeLinkCookie, readAdminCookie, readLinkCookie, type AccountLink } from "./gate";
 
 /**
@@ -48,6 +49,9 @@ export async function consoleStillUnlocked(): Promise<boolean> {
   return !!link && readAdminCookie((await cookies()).get(ADMIN_COOKIE)?.value, adminCookieKey()) === link.adminId;
 }
 
+/** What the activity log says about a switch to each side. */
+export const SWITCH_LOG = { admin: { action: "admin.switch_in", target: "admin" }, tutor: { action: "admin.switch_out", target: "profile" } } as const;
+
 /** An account's email, role and sign-out mark. The service key can't read profiles itself, so the role comes from a database function. */
 async function lookUp(db: NonNullable<ReturnType<typeof createServiceClient>>, userId: string) {
   const { data } = await db.auth.admin.getUserById(userId);
@@ -85,9 +89,10 @@ export async function endEarlierLinks(userId: string) {
  * Swaps this browser's session to the other account in the link. Returns the
  * account switched to, or null if it can't (the caller then falls back to the
  * normal sign-in for that side). The current session is only given up once the
- * new one works.
+ * new one works. If Supabase turns the server away, this redirects and the
+ * browser finishes the switch, then goes to `next`.
  */
-export async function switchAccount(to: "tutor" | "admin"): Promise<string | null> {
+export async function switchAccount(to: "tutor" | "admin", next: string): Promise<string | null> {
   const link = await currentLink();
   const db = createServiceClient();
   if (!link || !db) return null;
@@ -106,11 +111,10 @@ export async function switchAccount(to: "tutor" | "admin"): Promise<string | nul
     console.error("[switch] could not make a sign-in token:", linkErr?.message);
     return null;
   }
-  const { data: verified, error } = await supabase.auth.verifyOtp({ type: "email", token_hash: made.properties.hashed_token });
-  if (error || verified.user?.id !== target) {
-    console.error("[switch] could not switch accounts:", error?.message);
-    return null;
-  }
+  const token = { userId: target, tokenHash: made.properties.hashed_token, type: "email" as const };
+  const redeemed = await redeemToken(supabase, token);
+  if (redeemed === "refused") await handOff({ ...token, next, log: SWITCH_LOG[to], leaving: old.session?.access_token });
+  if (redeemed !== "ok") return null;
   // Close the session just left (only that one), so switching doesn't leave open sessions behind.
   if (old.session) await db.auth.admin.signOut(old.session.access_token, "local").catch(() => {});
   return target;

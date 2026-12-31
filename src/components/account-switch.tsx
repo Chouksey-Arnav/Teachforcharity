@@ -28,7 +28,8 @@ function OtherSide({ side }: { side: Side }) {
 
 /**
  * Tutor | Admin, for the one person who is both: the side you're on is filled
- * in, tapping the other takes you there. In the same place in both menus. In
+ * in, tapping the other takes you there. Only the console shows it: the tutor
+ * dashboard never mentions the console (the way back is the footer line). In
  * the console, `linked` is false until they've signed in to their tutor account once.
  */
 export function AccountSwitch({ here, linked = true, className }: { here: Side; linked?: boolean; className?: string }) {

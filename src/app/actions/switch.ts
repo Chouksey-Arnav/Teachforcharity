@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { switchAccount } from "@/lib/admin/switch";
+import { SWITCH_LOG, switchAccount } from "@/lib/admin/switch";
 import { logAppEvent } from "@/lib/audit";
 import { safeNext } from "@/lib/redirect";
 
@@ -10,9 +10,9 @@ const inside = (next: string, root: string) => next === root || next.startsWith(
 export async function switchToAdmin(form: FormData) {
   const raw = safeNext(form.get("next"), "/admin");
   const next = inside(raw, "/admin") ? raw : "/admin";
-  const id = await switchAccount("admin");
+  const id = await switchAccount("admin", next);
   if (!id) redirect(`/admin/login?password=1&next=${encodeURIComponent(next)}`);
-  await logAppEvent(id, "admin.switch_in", "admin", id);
+  await logAppEvent(id, SWITCH_LOG.admin.action, SWITCH_LOG.admin.target, id);
   redirect(next);
 }
 
@@ -20,8 +20,8 @@ export async function switchToAdmin(form: FormData) {
 export async function switchToTutor(form: FormData) {
   const raw = safeNext(form.get("next"));
   const next = inside(raw, "/dashboard") ? raw : "/dashboard";
-  const id = await switchAccount("tutor");
+  const id = await switchAccount("tutor", next);
   if (!id) redirect(`/login?add=tutor&next=${encodeURIComponent(next)}`);
-  await logAppEvent(id, "admin.switch_out", "profile", id);
+  await logAppEvent(id, SWITCH_LOG.tutor.action, SWITCH_LOG.tutor.target, id);
   redirect(next);
 }

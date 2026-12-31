@@ -12,6 +12,7 @@ import { SITE } from "@/lib/site";
 import { adminDb, requireAdmin } from "@/lib/admin/session";
 import { createClient } from "@/lib/supabase/server";
 import { logAppEvent } from "@/lib/audit";
+import { handOff, redeemToken } from "@/lib/auth/hand-off";
 import { recordSignInDevice } from "@/lib/auth/sign-in-device";
 import { safeNext } from "@/lib/redirect";
 import { adminEmails } from "@/lib/admin/state";
@@ -210,11 +211,17 @@ async function makeAdminAndOpen({ svc, key }: Extract<Gate, { ok: true }>, userI
   }
   const supabase = await createClient();
   const wasSignedInAs = await signedInUserId();
-  const { data: verified, error: verifyErr } = await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash });
-  if (verifyErr || verified.user?.id !== userId) {
-    console.error("[admin] could not sign the admin account in:", verifyErr?.message);
-    return { ok: false, error: ADMIN_SETUP.auth };
-  }
+  const token = { userId, tokenHash, type: "email" as const };
+  const redeemed = await redeemToken(supabase, token);
+  if (redeemed === "refused")
+    await handOff({
+      ...token,
+      next: adminNext(form.get("next")) ?? "/admin",
+      console: true,
+      log: { action: "admin.login", target: "admin" },
+      ...(wasSignedInAs ? { pair: { adminId: userId, tutorId: wasSignedInAs } } : {}),
+    });
+  if (redeemed !== "ok") return { ok: false, error: ADMIN_SETUP.auth };
 
   // Opened from a tutor's own session: from now on, one tap switches between the two.
   await rememberTutor(userId, wasSignedInAs);
