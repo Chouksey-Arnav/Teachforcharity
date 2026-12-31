@@ -40,6 +40,10 @@ export function etDate(daysAhead) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
 }
 export const step = (s) => console.log("•", s);
+/** Fails the test with `msg` unless `cond` holds. */
+export function expect(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
 
 /** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) for a base32 secret — what an authenticator app shows. */
 export async function totp(secret, at = Date.now()) {
@@ -65,7 +69,7 @@ export async function inbox(to) {
   return Promise.all(
     messages.map(async (m) => {
       const full = await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json();
-      return { subject: m.Subject, text: full.Text ?? "", html: full.HTML ?? "" };
+      return { id: m.ID, attachments: full.Attachments ?? [], subject: m.Subject, text: full.Text ?? "", html: full.HTML ?? "" };
     }),
   );
 }

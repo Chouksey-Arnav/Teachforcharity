@@ -100,7 +100,8 @@ async function tutor() {
   const dad = `e2e-ask-dad-${stamp}@tfac-e2e.test`;
   const uid = `(select id from profiles where email = '${mail}')`;
   // Signed up a while ago and waiting.
-  await sql(`update tutor_profiles set guardian_name = 'Rosa Rodriguez', guardian_email = '${dad}', grade = 11, school = 'Green Level High School' where user_id = ${uid};
+  await sql(`update tutor_profiles set guardian_name = 'Rosa Rodriguez', guardian_email = '${dad}', grade = 11, school = 'Green Level High School',
+      availability = '{mon_evening}', meet_url = 'https://meet.google.com/abc-defg-hij' where user_id = ${uid};
     update tutor_profiles set guardian_last_invited_at = now() - interval '5 minutes', guardian_invite_count = 1, status = 'pending' where user_id = ${uid};
     update profiles set full_name = 'Maya Rodriguez', onboarded_at = now(), terms_version = (select terms_version from app_settings) where id = ${uid}`);
   const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });

@@ -144,7 +144,8 @@ export function LessonCard({ s, focus, asked = false }: { s: MySession; focus?: 
               <CalendarClock className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 {moveForMe ? `${otherFirst} asked to move this to ` : "You asked to move this to "}
-                <strong className="font-semibold">{formatWhen(s.move_start_at)}</strong>.{" "}
+                <strong className="font-semibold">{formatWhen(s.move_start_at)}</strong>
+                {s.move_minutes && s.move_minutes !== s.duration_minutes ? ` for ${s.move_minutes} minutes` : ""}.{" "}
                 {moveForMe
                   ? `It stays at the old time unless you say yes${s.move_respond_by ? ` by ${formatWhen(s.move_respond_by)}` : ""}.`
                   : `It stays at the old time until ${otherFirst} says yes.`}
@@ -200,7 +201,7 @@ export function LessonCard({ s, focus, asked = false }: { s: MySession; focus?: 
               pending={pending && panel === null}
               onClick={() =>
                 run(async () => {
-                  const r = await respondLesson({ sessionId: s.id, action: "accept", shownStart: s.start_at });
+                  const r = await respondLesson({ sessionId: s.id, action: "accept", shownStart: s.start_at, shownMinutes: s.duration_minutes });
                   // Accepting moves the lesson out of "Needs you", which unmounts this card and its message,
                   // so Lessons shows "Booked!" instead (and the card doesn't repeat it if it survives).
                   if (!r?.ok) return r;
@@ -232,7 +233,7 @@ export function LessonCard({ s, focus, asked = false }: { s: MySession; focus?: 
               pending={pending && panel === null}
               onClick={() =>
                 run(async () => {
-                  const r = await answerMove({ sessionId: s.id, accept: true });
+                  const r = await answerMove({ sessionId: s.id, accept: true, shownStart: s.move_start_at ?? undefined, shownMinutes: s.move_minutes ?? undefined });
                   if (!r?.ok) return r;
                   router.push(`/dashboard/lessons?tab=upcoming&focus=${s.id}&done=moved`);
                   return { ok: true } as ActionState;

@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { toActionError, type ActionState } from "@/lib/errors";
+import { toActionError, type ActionError, type ActionState } from "@/lib/errors";
 import { easternToUtc, validateSlot } from "@/lib/time";
 import { messageViolation } from "@/lib/moderation";
 import { kickEmails } from "@/lib/email/kick";
@@ -31,6 +31,13 @@ function done(message?: string): ActionState {
   kickEmails();
   revalidatePath("/dashboard", "layout");
   return { ok: true, message };
+}
+
+/** A refused answer. When the time changed under them, the page also refreshes to show the new one. */
+function refused(error: Parameters<typeof toActionError>[0]): { ok: false; error: ActionError } {
+  const e = toActionError(error);
+  if (e.code === "CHANGED" || e.code === "NOT_PENDING") revalidatePath("/dashboard", "layout");
+  return { ok: false, error: e };
 }
 
 const requestSchema = z.object({
@@ -83,8 +90,9 @@ const respondSchema = z.object({
   date: z.string().optional(),
   time: z.string().optional(),
   minutes: z.coerce.number().optional(),
-  /** Accepting: the time on the person's screen. */
+  /** Accepting: the time and length on the person's screen. The database refuses if either changed since. */
   shownStart: z.string().optional(),
+  shownMinutes: z.number().int().optional(),
   note,
 });
 
@@ -101,22 +109,14 @@ export async function respondLesson(input: z.input<typeof respondSchema>): Promi
     start = slot.iso;
   }
   const supabase = await createClient();
-  if (p.data.action === "accept" && p.data.shownStart) {
-    // Nobody confirms a time they haven't seen: a parent or another tab may have changed it since.
-    const { data: now } = await supabase.from("sessions").select("start_at").eq("id", p.data.sessionId).maybeSingle();
-    if (now && Date.parse(now.start_at) !== Date.parse(p.data.shownStart)) {
-      revalidatePath("/dashboard", "layout");
-      return { ok: false, error: { message: "The time changed since you opened this. Please check the new time, then answer.", code: "CHANGED" } };
-    }
-  }
   const { error } = await supabase.rpc("respond_session", {
     p_session: p.data.sessionId,
     p_action: p.data.action,
-    p_start: start,
-    p_minutes: p.data.action === "counter" ? p.data.minutes : undefined,
+    p_start: p.data.action === "accept" ? p.data.shownStart : start,
+    p_minutes: p.data.action === "counter" ? p.data.minutes : p.data.action === "accept" ? p.data.shownMinutes : undefined,
     p_note: p.data.note || undefined,
   });
-  if (error) return { ok: false, error: toActionError(error) };
+  if (error) return refused(error);
   return done(
     p.data.action === "accept" ? "Booked! Confirmation emails are on their way." : p.data.action === "decline" ? "Declined." : "New time sent.",
   );
@@ -389,11 +389,16 @@ export async function moveLesson(input: { sessionId: string; date: string; time:
 }
 
 /** Answer a request to move a lesson (or take back your own). */
-export async function answerMove(input: { sessionId: string; accept: boolean }): Promise<ActionState> {
+export async function answerMove(input: { sessionId: string; accept: boolean; shownStart?: string; shownMinutes?: number }): Promise<ActionState> {
   if (!uuid.safeParse(input.sessionId).success) return { ok: false, error: { message: "Lesson not found." } };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("answer_move", { p_session: input.sessionId, p_accept: input.accept });
-  if (error) return { ok: false, error: toActionError(error) };
+  const { data, error } = await supabase.rpc("answer_move", {
+    p_session: input.sessionId,
+    p_accept: input.accept,
+    p_start: input.accept ? input.shownStart : undefined,
+    p_minutes: input.accept ? input.shownMinutes : undefined,
+  });
+  if (error) return refused(error);
   return done(data === "moved" ? "Moved! We let them know." : "OK. The lesson stays at its original time.");
 }
 

@@ -4,7 +4,7 @@ function icsDate(iso: string): string {
 }
 /** Escapes a TEXT value: backslash, semicolon, comma and newlines (RFC 5545 §3.3.11). */
 export function icsText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 function fold(line: string): string {
   const out: string[] = [];
@@ -35,6 +35,7 @@ export function buildIcs(opts: {
   method?: "PUBLISH" | "CANCEL";
 }): string {
   const stamp = icsDate(new Date().toISOString());
+  const cancel = opts.method === "CANCEL";
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -52,12 +53,8 @@ export function buildIcs(opts: {
       `DESCRIPTION:${icsText(opts.description)}`,
       `LOCATION:${icsText(opts.location)}`,
       `URL:${opts.location}`,
-      opts.method === "CANCEL" ? "STATUS:CANCELLED" : "STATUS:CONFIRMED",
-      "BEGIN:VALARM",
-      "TRIGGER:-PT30M",
-      "ACTION:DISPLAY",
-      "DESCRIPTION:Lesson in 30 minutes",
-      "END:VALARM",
+      cancel ? "STATUS:CANCELLED" : "STATUS:CONFIRMED",
+      ...(cancel ? [] : ["BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Lesson in 30 minutes", "END:VALARM"]),
       "END:VEVENT",
     ]),
     "END:VCALENDAR",

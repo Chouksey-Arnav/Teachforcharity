@@ -4,7 +4,7 @@
 //   the tutor asks to move one and the family says yes · the tutor switches instant booking off and
 //   the family sees "Request" instead · a request nobody answers ends and the family is told.
 // Every screen is checked for sideways scrolling.
-import { BASE, browser, login, shot, sql, step, waitForEmail } from "./common.mjs";
+import { BASE, MAILPIT, browser, login, shot, sql, step, waitForEmail } from "./common.mjs";
 
 const expect = (cond, msg) => {
   if (!cond) throw new Error(msg);
@@ -15,6 +15,14 @@ const drain = () => fetch(`${BASE}/api/cron/email`, { headers: { authorization: 
 const mom = await sql(`select email from profiles where email like 'e2e-journey-mom-%' order by created_at desc limit 1`);
 expect(mom, "run journey.mjs first");
 const MAYA = "e2e-tutor@tfac-e2e.test";
+/** The calendar file attached to an email, as it arrived. */
+const calendarFile = async (mail) => {
+  const a = (mail.attachments ?? []).find((x) => /\.ics$/.test(x.FileName));
+  expect(a, `no calendar file on "${mail.subject}"`);
+  const body = await (await fetch(`${MAILPIT}/api/v1/message/${mail.id}/part/${a.PartID}`)).text();
+  expect(a.ContentType.startsWith("text/calendar"), `sent as ${a.ContentType}`);
+  return body.replace(/\r\n /g, "");
+};
 const PHONE = { width: 375, height: 812 };
 
 // Maya teaches Leo (the journey booked and held lessons); she's free every evening and books instantly.
@@ -114,10 +122,29 @@ try {
   const ask = fam.locator(`#lesson-${newest}`);
   await ask.getByText(/asked to move this to/).waitFor();
   await shot(fam, "teachership-03-family-asked-to-move", false);
+  // The time changes between the family reading it and their yes arriving: nothing moves, and the card shows the new time.
+  let changed = false;
+  await fam.route("**/dashboard/lessons**", async (route) => {
+    if (route.request().method() === "POST" && !changed) {
+      changed = true;
+      await sql(`update sessions set move_start_at = move_start_at - interval '30 minutes' where id = '${newest}'`);
+    }
+    await route.continue();
+  });
+  await ask.getByRole("button", { name: "Yes, move it" }).click();
+  await ask.getByText("The time changed since you opened this").waitFor();
+  expect((await sql(`select start_at <> '${asked}'::timestamptz and move_start_at is not null from sessions where id = '${newest}'`)) === "t", "a yes to an old time moved the lesson");
+  const shown = await sql(`select to_char(move_start_at at time zone 'America/New_York', 'FMHH12:MI AM') from sessions where id = '${newest}'`);
+  await ask.getByText(shown).first().waitFor();
+  await fam.unroute("**/dashboard/lessons**");
+  await sql(`update sessions set move_start_at = '${asked}' where id = '${newest}'`);
+  await fam.reload();
   await ask.getByRole("button", { name: "Yes, move it" }).click();
   await fam.getByText("Moved!").first().waitFor();
   expect((await sql(`select start_at = '${asked}'::timestamptz and move_start_at is null from sessions where id = '${newest}'`)) === "t", "accepted move not applied");
   await waitForEmail("e2e-tutor@tfac-e2e.test", /^Lesson moved to/);
+  // The family said yes, so their calendar gets the new time too.
+  expect((await calendarFile(await waitForEmail(mom, /^Lesson moved to/))).includes(`UID:${newest}@`), "the family's calendar wasn't sent the new time");
   step("tutor asked to move a lesson (it stayed booked meanwhile); the family said yes; Maya was told");
 
   // ---------- 4. The roster: instant booking off for Leo → the family sees "Request" ----------
@@ -150,6 +177,17 @@ try {
   await fam.getByText(/No answer from Maya/).first().waitFor();
   await noSideScroll(fam, "updates");
   step("a request nobody answered ended; the family got an email, an Update and a plain 'Ran out of time'");
+
+  // ---------- 6. A cancelled lesson comes off the tutor's calendar ----------
+  await fam.goto(`${BASE}/dashboard/lessons?tab=upcoming&focus=${newest}`);
+  await lesson.getByRole("button", { name: "Cancel lesson" }).click();
+  await lesson.getByRole("button", { name: "Confirm cancel" }).click();
+  const until = Date.now() + 20000;
+  while ((await sql(`select status from sessions where id = '${newest}'`)) !== "cancelled" && Date.now() < until) await fam.waitForTimeout(250);
+  const off = await waitForEmail(MAYA, /^Cancelled:/);
+  const file = await calendarFile(off);
+  expect(file.includes("METHOD:CANCEL") && file.includes(`UID:${newest}@`), "the cancellation can't take the lesson off a calendar");
+  step("the family cancelled; Maya's email takes the lesson off her calendar");
 
   await fctx.close();
   await tctx.close();
