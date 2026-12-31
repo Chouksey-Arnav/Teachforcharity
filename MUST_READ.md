@@ -48,6 +48,18 @@ HeyLemon motion is soft and springy, never flashy. Use only these:
 | Spring hover lift (`--lm-spring`, built into `Button`) | Anything pressable: `hover:-translate-y-px`, `active:scale-[0.97]`. |
 | Scroll reveal (`.rv`, `src/components/landing/reveal.tsx`) | Public-site sections only. |
 | Landing demo motion (`landing.module.css`: `pop`, `fadeUp`, `hlSweep`, caret blink) | Landing/product demos only. |
+| Landing scenes (`src/components/landing/motion.module.css`, table below) | The home page only, one of each. |
+
+The home page's scenes, each with one job. Don't add a second pinned scene or a second canvas: two big effects compete and neither gets noticed.
+
+| Scene | Where | What it says |
+|---|---|---|
+| `TiltWords`, `staffDraw`, `useLean` | Hero | Headline words swing up, the staff writes itself in, the example leans toward the mouse. |
+| `HowScene` | How it works | The one pinned scene: scrolling walks sideways through the three steps, dark room to light. Phones and short windows get the plain grid. |
+| `Decode` | "It's the code." | Letters flicker like code, then lock. |
+| `SoundRing`, `lit` | Dark numbers section | The one canvas: a ring of sound. Light crosses the headline once. |
+| `dawn`, `HourWires` | For tutors | Stage lights come up on the band; three people's wires meet at one verified hour. |
+| `CardFan` | Last section | Instrument photos open like a hand of cards. |
 
 Every animation must respect `prefers-reduced-motion` (handled globally in `globals.css`; don't override it).
 
@@ -57,6 +69,7 @@ Every animation must respect `prefers-reduced-motion` (handled globally in `glob
 - [ ] Only theme tokens; no new hex colors, fonts or shadows.
 - [ ] Buttons are the shared pill `Button`; inputs are the shared `Field` components.
 - [ ] Entry animation is `animate-rise` or `animate-fade`, and reduced motion still works.
+- [ ] On the home page, `tests/e2e/landing-motion.mjs` passes.
 - [ ] It looks right at 375px wide with no horizontal scroll, and in print where relevant.
 - [ ] Text contrast is AA or better (run `tests/e2e/a11y.mjs`).
 

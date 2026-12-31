@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/cn";
 import s from "./landing.module.css";
+import { useLean } from "./use-lean";
 import { useActive, useReducedMotion, useSteps } from "./use-demo";
 
 /**
@@ -53,6 +54,8 @@ const BEATS = [
 
 export function HeroDemo() {
   const ref = useRef<HTMLDivElement>(null);
+  const face = useRef<HTMLDivElement>(null);
+  useLean(ref, face);
   const reduced = useReducedMotion();
   const active = useActive(ref);
   const [i, setI] = useState(0);
@@ -68,7 +71,7 @@ export function HeroDemo() {
         Example: a clarinet student’s answers are matched with a high school clarinet tutor who is free at the same time, and a Thursday lesson
         request is sent.
       </p>
-      <div aria-hidden>
+      <div ref={face} aria-hidden>
         <div className={cn("lm-glass", s.pill)}>
           <LogoMark className="size-[22px] flex-none" inverted />
           <span className="lm-wave" data-idle={sent || undefined}>

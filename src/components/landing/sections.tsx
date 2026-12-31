@@ -5,11 +5,13 @@ import { LogoMark } from "@/components/brand/logo";
 import { SAFETY_POINTS } from "@/components/site/sections";
 import type { PublicConfig } from "@/lib/viewer";
 import { cn } from "@/lib/cn";
+import { HourWires } from "./hour-wires";
 import s from "./landing.module.css";
+import m from "./motion.module.css";
 
-export function HowSteps() {
+export function HowSteps({ className }: { className?: string }) {
   return (
-    <div className={s.steps}>
+    <div className={cn(s.steps, className)}>
       {[1, 2].map((n) => (
         <span key={n} className={s.flowArrow} style={{ ["--n" as string]: n }} aria-hidden>
           <ArrowRight className="size-[15px]" />
@@ -112,7 +114,7 @@ export function SafetyPoints() {
 export function HoursChain() {
   return (
     <div className={s.hoursGrid}>
-      <div className={cn(s.hoursPhoto, "rv")}>
+      <div className={cn(s.hoursPhoto, m.dawn, "rv")}>
         <Image src="/images/sax-section.jpg" alt="A band’s saxophone section under warm stage lights" fill sizes="(max-width: 1020px) 100vw, 520px" />
         <div className={cn("lm-glass", s.hoursBadge)}>
           <span className="lm-wave" aria-hidden>
@@ -134,6 +136,7 @@ export function HoursChain() {
           Teach the instrument you love on your own schedule. Every hour is logged by you, confirmed by the family and reviewed by our nonprofit partner,
           so your record holds up.
         </p>
+        <HourWires />
         <div className="rv mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
           <Link href="/signup?role=tutor" className="lm-btn lm-btn-ink">
             Volunteer as a tutor <ArrowRight className="size-4" />
